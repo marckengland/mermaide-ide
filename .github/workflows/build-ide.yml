@@ -1,4 +1,5 @@
 name: Build IDE
+# Builds stay manual during the experimental public source release.
 # Automatic triggers are off until v1 or until Actions has budget. Verification is local:
 # `npm run check:full` on macOS, optionally `npm run check:linux` and `npm run check:windows`.
 
