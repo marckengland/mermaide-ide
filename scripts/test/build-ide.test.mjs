@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { substitute } from "../../build/scripts/apply-patches.mjs";
 import { isForbidden } from "../../build/scripts/network-recorder.mjs";
-import { mergeProduct, toExtensionRecommendations } from "../../build/scripts/prepare.mjs";
+import { mergeProduct, replaceBrandingText, toExtensionRecommendations } from "../../build/scripts/prepare.mjs";
 import { scrub } from "../../build/scripts/scrub-telemetry.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -16,6 +16,17 @@ test("mergeProduct deep-merges objects, replaces arrays and scalars, and deletes
   const merged = mergeProduct(base, { $comment: "ignored", nameShort: "Mermaide", gallery: { serviceUrl: "c" }, tips: [], voiceWsUrl: null });
   assert.deepEqual(merged, { nameShort: "Mermaide", gallery: { serviceUrl: "c", itemUrl: "b" }, tips: [] });
   assert.equal(base.nameShort, "Code - OSS", "the input isn't mutated");
+});
+
+test("branding removes an exact metadata block from LF and CRLF checkouts", () => {
+  const appData = "resources/linux/code.appdata.xml";
+  const screenshots = "\t<screenshots>\n\t\t<screenshot />\n\t</screenshots>\n";
+  const input = `<component>\n${screenshots}</component>\n`;
+  const expected = "<component>\n</component>\n";
+  for (const newline of ["\n", "\r\n"]) {
+    assert.equal(replaceBrandingText(input.replaceAll("\n", newline), appData, [[screenshots, ""]]), expected.replaceAll("\n", newline));
+  }
+  assert.throws(() => replaceBrandingText(expected, appData, [[screenshots, ""]]), /code\.appdata\.xml: expected to find/);
 });
 
 test("recommendations become product.json onFileOpen conditions, and bad entries are refused", () => {

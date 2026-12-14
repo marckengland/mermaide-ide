@@ -43,15 +43,20 @@ export function toExtensionRecommendations(registry) {
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, "\t")}\n`);
 
-/** Replace literal text in a file, and fail if the text isn't there (so upstream changes are noticed). */
+/** Replace the expected literals without changing the checkout's line endings. */
+export function replaceBrandingText(text, relative, pairs) {
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  for (const [from, to] of pairs) {
+    const expected = from.replace(/\r?\n/g, newline);
+    if (!text.includes(expected)) throw new Error(`${relative}: expected to find "${from}"`);
+    text = text.split(expected).join(to.replace(/\r?\n/g, newline));
+  }
+  return text;
+}
+
 function replaceIn(relative, pairs) {
   const path = join(vscodeDir, relative);
-  let text = readFileSync(path, "utf8");
-  for (const [from, to] of pairs) {
-    if (!text.includes(from)) throw new Error(`${relative}: expected to find "${from}"`);
-    text = text.split(from).join(to);
-  }
-  writeFileSync(path, text);
+  writeFileSync(path, replaceBrandingText(readFileSync(path, "utf8"), relative, pairs));
 }
 
 const MAINTAINER = "Mermaide contributors";
