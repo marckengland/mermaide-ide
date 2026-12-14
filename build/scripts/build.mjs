@@ -125,5 +125,5 @@ run(npmCommand, ["run", "gulp", task], { cwd: vscodeDir, env });
 step("bundle the Agent Core");
 run(node, [script("bundle-core.mjs")]);
 step("bundle the matching remote server");
-run(node, [script("remote-server.mjs")]);
+run(node, [script("remote-server.mjs")], { env });
 step(`done: ${join(workRoot, `VSCode-${platform}-${arch}`)}`);
