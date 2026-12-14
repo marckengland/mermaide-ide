@@ -1,0 +1,10 @@
+import "../shared/styles.css";
+import "./reviews.css";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { connectHost } from "../shared/host.ts";
+import { loadL10n } from "../shared/l10n.ts";
+import { ReviewsApp } from "./ReviewsApp.tsx";
+declare function acquireVsCodeApi(): {postMessage(message:unknown):void};
+loadL10n();const api=acquireVsCodeApi(),root=document.getElementById("root"),host=connectHost(api);
+if(root)createRoot(root).render(<StrictMode><ReviewsApp host={host} onOpen={(id,finding)=>api.postMessage({type:"review.open",id,finding})}/></StrictMode>);

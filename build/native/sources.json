@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "rust": {
+    "version": "1.95.0",
+    "manifest": "https://static.rust-lang.org/dist/2026-04-16/channel-rust-1.95.0.toml",
+    "manifestSha256": "821ff14e4c4a1cbe1e8915f35aff0a3fbbdf8d293ad48ab8f31e3b0440c581f9",
+    "components": {
+      "aarch64-apple-darwin": {
+        "rustc": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rustc-1.95.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "149e85a285b6eba58eb6c8bdf7deb1b93763890598e62cb635a712e3a8454f04"
+        },
+        "rust-std": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rust-std-1.95.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "9b30089b0f767cb91b2190ffec55a9beeb2a21a1405d8da0f664d7e09d08e6d8"
+        },
+        "cargo": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/cargo-1.95.0-aarch64-apple-darwin.tar.xz",
+          "sha256": "6c2ffed8e1ac9cf4dc9e80f282a869a6b237a153e7c55cca039d33de29d80aaf"
+        }
+      },
+      "x86_64-apple-darwin": {
+        "rustc": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rustc-1.95.0-x86_64-apple-darwin.tar.xz",
+          "sha256": "33db457715446a69ed6f69f78f5fbb9ca8e17a16585d1d7a0060479bfe4c7afc"
+        },
+        "rust-std": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rust-std-1.95.0-x86_64-apple-darwin.tar.xz",
+          "sha256": "2be13c14122b8d4d09b7f7c434fca9ae7215ec72049944189c88c4d9128ce504"
+        },
+        "cargo": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/cargo-1.95.0-x86_64-apple-darwin.tar.xz",
+          "sha256": "e2e1131ade2dddc0d779e0ab3a6a990085c7a654951235742823c3a1ce0f190f"
+        }
+      },
+      "aarch64-unknown-linux-gnu": {
+        "rustc": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rustc-1.95.0-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "0fe3689eeaed603e5ef24572d11597d3edadaefd2cb181674ad621260f2501d2"
+        },
+        "rust-std": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rust-std-1.95.0-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "3a21b271b1ff973b94d69b25e7a39992f9fbcae1ab6d9475844a23e6ad3908ac"
+        },
+        "cargo": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/cargo-1.95.0-aarch64-unknown-linux-gnu.tar.xz",
+          "sha256": "7c070aeba9bbf12073646995a03f36c346bb5f541d0078ba6d9dc2a7adaaf6af"
+        }
+      },
+      "x86_64-unknown-linux-gnu": {
+        "rustc": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rustc-1.95.0-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "8426a3d170a5879f5682f5fbdd024a1779b3951e7baba685af2d6dc32a6dfc15"
+        },
+        "rust-std": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rust-std-1.95.0-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "047ea7098803d3500fa1072e9cee5392697e21525559e4458128a2bf874aa382"
+        },
+        "cargo": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/cargo-1.95.0-x86_64-unknown-linux-gnu.tar.xz",
+          "sha256": "e74edd2cf7d0f1f1383b4f00eb90c843750bc489e2ccf7214e6476678a907425"
+        }
+      },
+      "aarch64-pc-windows-msvc": {
+        "rustc": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rustc-1.95.0-aarch64-pc-windows-msvc.tar.xz",
+          "sha256": "0dbec9739b93427ccdd3948c3b1f83cec42e4c9545d930a8d1e1464ff4092c5f"
+        },
+        "rust-std": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rust-std-1.95.0-aarch64-pc-windows-msvc.tar.xz",
+          "sha256": "be21b5a8a71c49b4dcbc19956233b0de7bfda3ee3c8a199148299f867e95cb42"
+        },
+        "cargo": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/cargo-1.95.0-aarch64-pc-windows-msvc.tar.xz",
+          "sha256": "e645b30fa035a18aa12d28b699052014c7efa9dd4a33dabd223f0d16b5fa28e8"
+        }
+      },
+      "x86_64-pc-windows-msvc": {
+        "rustc": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rustc-1.95.0-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "4cb1f3b578adc6541cbe13a6f85f1fd8c0ce643d90b506a36dee24c680864c67"
+        },
+        "rust-std": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/rust-std-1.95.0-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "7c659bdc88646e7e1befa370881bd311be87b26f006933a28b40dcab2f7cc832"
+        },
+        "cargo": {
+          "url": "https://static.rust-lang.org/dist/2026-04-16/cargo-1.95.0-x86_64-pc-windows-msvc.tar.xz",
+          "sha256": "cab2606cb2d0aa31c55d50512fe07a9f15e893227566fbeb448306760cd0d2bf"
+        }
+      }
+    },
+    "notices": [
+      {
+        "file": "core/licenses/native/rust-std-1.95.0.COPYRIGHT.html",
+        "sha256": "90567e2718bf7fd65a71a3a43c5596488e80e5f51ed02bfea6fec54458b5f3d1"
+      },
+      {
+        "file": "core/licenses/native/rust-1.95.0.LICENSE-MIT",
+        "sha256": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1"
+      },
+      {
+        "file": "core/licenses/native/rust-1.95.0.LICENSE-APACHE",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      }
+    ]
+  },
+  "sources": {
+    "keyring": {
+      "version": "1.3.0",
+      "url": "https://codeload.github.com/Brooooooklyn/keyring-node/tar.gz/e46be75c3ba8d5fde6b88a17c6153b87ffe4b946",
+      "sha256": "abef3ba4fa54514b8efecbeb416169f263505aed0051a4f860986bf356bda268",
+      "package": "@napi-rs/keyring"
+    },
+    "ripgrep": {
+      "version": "15.0.0",
+      "url": "https://codeload.github.com/BurntSushi/ripgrep/tar.gz/3a612f88b805e14aef45bfa43e25a54abc6297fc",
+      "sha256": "f30f2ff3bc91df5750d7a341088862559f1447f7bc278a69e5daf532c71b8e8d",
+      "package": "@vscode/ripgrep",
+      "npmVersion": "1.18.0"
+    },
+    "sqlite": {
+      "version": "13.0.3",
+      "url": "https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-13.0.3.tgz",
+      "sha256": "77e0513dc1a469fb3bceec4c7fb5ad3f403109787eda05be047ec17fd56868cb",
+      "package": "better-sqlite3",
+      "integrity": "sha512-RbOBxmLBG8uvFUc15X9+9SFemKcQ0WBuISBVkpuiaUB2qblC8UWlHEjdWVoZ8AdhSwmoEgsiXKfopX0CQxaACQ==",
+      "nodeAddonApi": "8.9.2"
+    },
+    "pty": {
+      "version": "1.1.0",
+      "url": "https://registry.npmjs.org/node-pty/-/node-pty-1.1.0.tgz",
+      "sha256": "c7517f19083ddcb05f276904680eb2b11a6b5ecab778b8e4e5685a6d645b3f60",
+      "package": "node-pty",
+      "integrity": "sha512-20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==",
+      "nodeAddonApi": "7.1.1"
+    },
+    "watcher": {
+      "version": "2.6.0",
+      "url": "https://registry.npmjs.org/@parcel/watcher/-/watcher-2.6.0.tgz",
+      "sha256": "ab42807be3df24a12d01e31568a7e61def1a4bee636a7c60a397319eff677e95",
+      "package": "@parcel/watcher",
+      "integrity": "sha512-7FNeNl8NCE7aINx7WXiKQrPYZWC/hvrTsmk6zmxbI7LTXE7hVek/n8AfVgpe2y82zl3w0HvCHN0bVKMBoJcC0w==",
+      "nodeAddonApi": "7.1.1",
+      "cxxflags": "-std=c++17"
+    }
+  },
+  "headers": {
+    "7.1.1": {
+      "url": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-7.1.1.tgz",
+      "sha256": "b10455d15a977c0cd17a1cb0eb679e03d939f8ef8d4302eb33e1f78dacc71f82"
+    },
+    "8.9.2": {
+      "url": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-8.9.2.tgz",
+      "sha256": "4cd65698541b19a33f798f1dc25c02c6ed1c9d7749b8824b1a1ccecdd197c8ea"
+    }
+  },
+  "node": {
+    "version": "24.21.0",
+    "url": "https://nodejs.org/dist/v24.21.0/node-v24.21.0-headers.tar.gz",
+    "sha256": "57c6bee2e30bbbee5bd51d6cc343eb992e174b56a2a1d0eab7a7510771c20ea2",
+    "windowsImportLibraries": {
+      "arm64": {
+        "url": "https://nodejs.org/dist/v24.21.0/win-arm64/node.lib",
+        "sha256": "2c0c3215d59c09d7c136da4949696dae121a299e9bdfc64cd9130a58610af63d"
+      },
+      "x64": {
+        "url": "https://nodejs.org/dist/v24.21.0/win-x64/node.lib",
+        "sha256": "a0a84aa03917b578d286010b7521837e9ff1136ffb2e4a406c14316c33fd06f7"
+      }
+    },
+    "license": {
+      "file": "core/licenses/native/node-24.21.0.LICENSE",
+      "sha256": "5888dbb9a1d2b18f2c3e6c5f6af1b39de658372b402a0577b002777f14c62ace"
+    }
+  }
+}

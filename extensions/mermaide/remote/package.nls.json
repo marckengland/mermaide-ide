@@ -1,0 +1,5 @@
+{
+  "displayName": "Mermaide Remote",
+  "description": "Connect Mermaide to a user-controlled remote daemon over SSH.",
+  "connect.title": "Mermaide: Connect to Remote Daemon over SSH…"
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mermaide.dev/schemas/dogfood-issues.schema.json",
+  "title": "Mermaide dogfood issue log",
+  "description": "Every issue found while dogfooding (task 3.10). A fixed issue links to the regression test that proves the fix. scripts/dogfood-issues.mjs checks this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "issues"],
+  "properties": {
+    "version": { "const": 1 },
+    "issues": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/issue" }
+    }
+  },
+  "$defs": {
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "date", "severity", "status", "title", "description", "regressionTests"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^DF-[0-9]{4}$", "description": "DF- and four digits, never reused." },
+        "date": { "type": "string", "format": "date", "description": "When it was found (YYYY-MM-DD)." },
+        "severity": {
+          "enum": ["blocker", "major", "minor"],
+          "description": "blocker: lost work, a security hole, or the build unusable; an open blocker fails the gate. major: a feature broken with a workaround. minor: everything else."
+        },
+        "status": { "enum": ["open", "fixed", "wontfix"] },
+        "security": { "type": "boolean", "default": false, "description": "A security bug. Once fixed, it needs a regression test in a security corpus or under evals/security/ (R51.4)." },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "description": "What happened, how to reproduce it, and (once fixed) what the fix was." },
+        "fixed": { "type": "string", "format": "date", "description": "When the fix landed. Required once status is fixed." },
+        "regressionTests": {
+          "type": "array",
+          "description": "Repository paths of the tests that fail without the fix: `path` or `path::test name`. Required (at least one) once status is fixed.",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        },
+        "links": { "type": "array", "items": { "type": "string" }, "description": "Commits, PRs, logs." }
+      }
+    }
+  }
+}

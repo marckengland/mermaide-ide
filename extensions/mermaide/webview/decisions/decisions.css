@@ -1,0 +1,11 @@
+.decisions-page { max-width: 1000px; margin: 0 auto; padding: 16px; }
+.decisions-page header, .decision-question .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.decision-point, .decision-details { border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder)); padding: 12px; margin-block: 12px; }
+.decisions-page fieldset, .decision-question { min-width: 0; margin-block: 12px; }
+.decisions-page label, .decision-question label { display: inline-flex; flex-direction: column; gap: 4px; margin: 8px; }
+.decision-histogram { display: flex; flex-wrap: wrap; gap: 4px; }
+.decision-histogram span { border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder)); padding: 4px; }
+.decision-histogram strong { display: block; }
+.decision-details summary { cursor: pointer; padding-block: 4px; }
+.decision-details p, .decision-details li { overflow-wrap: anywhere; }
+.decision-details :focus-visible, .decisions-page :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }

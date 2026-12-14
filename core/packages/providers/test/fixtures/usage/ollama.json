@@ -1,0 +1,16 @@
+{
+  "note": "Ollama's OpenAI-compatible endpoint reports prompt and completion tokens, and nothing about caching.",
+  "provider": {
+    "sdk": "ollama",
+    "local": true
+  },
+  "path": "/v1/chat/completions",
+  "body": "data: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [{\"index\": 0, \"delta\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": null}]}\n\ndata: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"stop\"}]}\n\ndata: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [], \"usage\": {\"prompt_tokens\": 42, \"completion_tokens\": 7, \"total_tokens\": 49}}\n\ndata: [DONE]\n\n",
+  "expect": {
+    "input": 42,
+    "cacheRead": null,
+    "cacheWrite": null,
+    "output": 7,
+    "incomplete": false
+  }
+}

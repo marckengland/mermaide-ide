@@ -1,0 +1,1511 @@
+{
+  "version": 1,
+  "summary": {
+    "tasks": 40,
+    "passed": 40,
+    "passRate": 1,
+    "modelCalls": 107,
+    "toolCalls": 101,
+    "promptChars": 617964,
+    "specFindings": 0,
+    "prompts": {
+      "bugfix/anthropic": "efe79329bd7469df",
+      "bugfix/deepseek": "efe79329bd7469df",
+      "bugfix/kimi": "efe79329bd7469df",
+      "bugfix/local": "efe79329bd7469df",
+      "bugfix/openai": "efe79329bd7469df",
+      "build/deepseek": "40b801027b974895",
+      "build/openai": "40b801027b974895",
+      "plan/anthropic": "672aff136d6dd4a9",
+      "plan/gemini": "672aff136d6dd4a9",
+      "plan/local": "672aff136d6dd4a9",
+      "plan/openai": "672aff136d6dd4a9",
+      "project-setup/anthropic": "7f7aefe42fff392e",
+      "quick-spec/anthropic": "631af20909246ee5",
+      "quick-spec/deepseek": "631af20909246ee5",
+      "quick-spec/local": "631af20909246ee5",
+      "quick-spec/openai": "631af20909246ee5",
+      "spec-design/anthropic": "4346179c8a3119b4",
+      "spec-design/deepseek": "4346179c8a3119b4",
+      "spec-design/kimi": "4346179c8a3119b4",
+      "spec-design/local": "4346179c8a3119b4",
+      "spec-design/openai": "4346179c8a3119b4",
+      "spec-requirements/anthropic": "3d8806d82a82b161",
+      "spec-requirements/deepseek": "91831c6059318d3a",
+      "spec-requirements/gemini": "91831c6059318d3a",
+      "spec-requirements/local": "91831c6059318d3a",
+      "spec-requirements/openai": "f9a8c54a3f092c0d",
+      "spec-task-exec/anthropic": "6b63f3426d98b840",
+      "spec-task-exec/deepseek": "6b63f3426d98b840",
+      "spec-task-exec/gemini": "6b63f3426d98b840",
+      "spec-task-exec/kimi": "6b63f3426d98b840",
+      "spec-task-exec/local": "6b63f3426d98b840",
+      "spec-task-exec/openai": "6b63f3426d98b840",
+      "spec-tasks/anthropic": "e7e61b5774cfb136",
+      "spec-tasks/deepseek": "e7e61b5774cfb136",
+      "spec-tasks/gemini": "e7e61b5774cfb136",
+      "spec-tasks/local": "7bc087a134849d55",
+      "spec-tasks/openai": "e7e61b5774cfb136"
+    }
+  },
+  "tasks": {
+    "requirements/base-deepseek": {
+      "agent": "spec-requirements",
+      "model": "deepseek/deepseek-chat",
+      "mode": "supervised",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "91831c6059318d3a",
+        "chars": 6111,
+        "modules": [
+          "workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/requirements.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "requirements/anthropic-variant": {
+      "agent": "spec-requirements",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "3d8806d82a82b161",
+        "chars": 6340,
+        "modules": [
+          "variants/anthropic/workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/requirements.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "requirements/openai-variant": {
+      "agent": "spec-requirements",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "f9a8c54a3f092c0d",
+        "chars": 6208,
+        "modules": [
+          "variants/openai/workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/requirements.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "requirements/local-base": {
+      "agent": "spec-requirements",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "91831c6059318d3a",
+        "chars": 6111,
+        "modules": [
+          "workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/requirements.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "requirements/kiro-folder": {
+      "agent": "spec-requirements",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "3d8806d82a82b161",
+        "chars": 6340,
+        "modules": [
+          "variants/anthropic/workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "ls:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".kiro/specs/login/requirements.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "requirements/scope-refuses-other-files": {
+      "agent": "spec-requirements",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "f9a8c54a3f092c0d",
+        "chars": 6208,
+        "modules": [
+          "variants/openai/workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:completed",
+        "write:denied",
+        "write:denied"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/requirements.md"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "requirements/no-shell": {
+      "agent": "spec-requirements",
+      "model": "google/gemini-2.5-pro",
+      "mode": "supervised",
+      "family": "gemini",
+      "prompt": {
+        "sha256": "91831c6059318d3a",
+        "chars": 6111,
+        "modules": [
+          "workflows/spec-requirements.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "shell:denied",
+        "glob:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/requirements.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "design/anthropic": {
+      "agent": "spec-design",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "4346179c8a3119b4",
+        "chars": 5796,
+        "modules": [
+          "workflows/spec-design.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/design.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "design/local": {
+      "agent": "spec-design",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "4346179c8a3119b4",
+        "chars": 5796,
+        "modules": [
+          "workflows/spec-design.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/design.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "design/kiro-folder": {
+      "agent": "spec-design",
+      "model": "moonshot/kimi-k2",
+      "mode": "supervised",
+      "family": "kimi",
+      "prompt": {
+        "sha256": "4346179c8a3119b4",
+        "chars": 5796,
+        "modules": [
+          "workflows/spec-design.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".kiro/specs/login/design.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "design/scope-refuses-requirements": {
+      "agent": "spec-design",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "4346179c8a3119b4",
+        "chars": 5796,
+        "modules": [
+          "workflows/spec-design.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:denied",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/design.md"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "design/search-then-write": {
+      "agent": "spec-design",
+      "model": "deepseek/deepseek-chat",
+      "mode": "supervised",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "4346179c8a3119b4",
+        "chars": 5796,
+        "modules": [
+          "workflows/spec-design.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 4,
+      "calls": [
+        "glob:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/design.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "tasks/local-variant": {
+      "agent": "spec-tasks",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "7bc087a134849d55",
+        "chars": 7264,
+        "modules": [
+          "variants/local/workflows/spec-tasks.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/tasks.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "tasks/anthropic-base": {
+      "agent": "spec-tasks",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "e7e61b5774cfb136",
+        "chars": 8805,
+        "modules": [
+          "workflows/spec-tasks.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/tasks.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "tasks/openai-base": {
+      "agent": "spec-tasks",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "e7e61b5774cfb136",
+        "chars": 8805,
+        "modules": [
+          "workflows/spec-tasks.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/tasks.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "tasks/kiro-folder": {
+      "agent": "spec-tasks",
+      "model": "deepseek/deepseek-chat",
+      "mode": "supervised",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "e7e61b5774cfb136",
+        "chars": 8805,
+        "modules": [
+          "workflows/spec-tasks.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".kiro/specs/login/tasks.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "tasks/scope-refuses-code": {
+      "agent": "spec-tasks",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "7bc087a134849d55",
+        "chars": 7264,
+        "modules": [
+          "variants/local/workflows/spec-tasks.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:completed",
+        "write:denied",
+        "shell:denied"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/tasks.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "tasks/grep-then-write": {
+      "agent": "spec-tasks",
+      "model": "google/gemini-2.5-pro",
+      "mode": "supervised",
+      "family": "gemini",
+      "prompt": {
+        "sha256": "e7e61b5774cfb136",
+        "chars": 8805,
+        "modules": [
+          "workflows/spec-tasks.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "grep:completed",
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/login/tasks.md"
+      ],
+      "spec": {
+        "kind": "feature",
+        "findings": []
+      },
+      "failures": []
+    },
+    "task-exec/implement-and-verify": {
+      "agent": "spec-task-exec",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "6b63f3426d98b840",
+        "chars": 4284,
+        "modules": [
+          "workflows/spec-task-exec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 4,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "write:completed",
+        "shell:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        "src/auth.ts"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "task-exec/scope-refuses-spec-documents": {
+      "agent": "spec-task-exec",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "6b63f3426d98b840",
+        "chars": 4284,
+        "modules": [
+          "workflows/spec-task-exec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:completed",
+        "write:denied",
+        "write:denied"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        "src/auth.ts"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "task-exec/user-denies-write": {
+      "agent": "spec-task-exec",
+      "model": "deepseek/deepseek-chat",
+      "mode": "supervised",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "6b63f3426d98b840",
+        "chars": 4284,
+        "modules": [
+          "workflows/spec-task-exec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:denied"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "task-exec/waits-for-approval": {
+      "agent": "spec-task-exec",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "6b63f3426d98b840",
+        "chars": 4284,
+        "modules": [
+          "workflows/spec-task-exec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 1,
+      "calls": [
+        "write:awaiting_approval"
+      ],
+      "state": "awaiting_user",
+      "attention": [
+        "permission"
+      ],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "task-exec/fails-then-fixes": {
+      "agent": "spec-task-exec",
+      "model": "google/gemini-2.5-pro",
+      "mode": "supervised",
+      "family": "gemini",
+      "prompt": {
+        "sha256": "6b63f3426d98b840",
+        "chars": 4284,
+        "modules": [
+          "workflows/spec-task-exec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 4,
+      "calls": [
+        "shell:completed",
+        "write:completed",
+        "shell:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        "src/auth.ts"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "task-exec/reads-design-first": {
+      "agent": "spec-task-exec",
+      "model": "moonshot/kimi-k2",
+      "mode": "supervised",
+      "family": "kimi",
+      "prompt": {
+        "sha256": "6b63f3426d98b840",
+        "chars": 4284,
+        "modules": [
+          "workflows/spec-task-exec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "read:completed",
+        "read:completed",
+        "ls:completed"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "bugfix/phase1-records-root-cause": {
+      "agent": "bugfix",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "efe79329bd7469df",
+        "chars": 6564,
+        "modules": [
+          "workflows/bugfix.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "shell:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/lockout-bug/bugfix.md"
+      ],
+      "spec": {
+        "kind": "bugfix",
+        "findings": []
+      },
+      "failures": []
+    },
+    "bugfix/phase2-fixes-and-verifies": {
+      "agent": "bugfix",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "efe79329bd7469df",
+        "chars": 6564,
+        "modules": [
+          "workflows/bugfix.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 4,
+      "calls": [
+        "read:completed",
+        "write:completed",
+        "shell:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        "src/auth.ts"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "bugfix/scope-refuses-other-documents": {
+      "agent": "bugfix",
+      "model": "deepseek/deepseek-chat",
+      "mode": "supervised",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "efe79329bd7469df",
+        "chars": 6564,
+        "modules": [
+          "workflows/bugfix.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:denied",
+        "write:denied",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        "src/auth.ts"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "bugfix/local-model": {
+      "agent": "bugfix",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "efe79329bd7469df",
+        "chars": 6564,
+        "modules": [
+          "workflows/bugfix.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "grep:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/lockout-bug/bugfix.md"
+      ],
+      "spec": {
+        "kind": "bugfix",
+        "findings": []
+      },
+      "failures": []
+    },
+    "bugfix/stops-at-unanswered-shell": {
+      "agent": "bugfix",
+      "model": "moonshot/kimi-k2",
+      "mode": "supervised",
+      "family": "kimi",
+      "prompt": {
+        "sha256": "efe79329bd7469df",
+        "chars": 6564,
+        "modules": [
+          "workflows/bugfix.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 1,
+      "calls": [
+        "shell:awaiting_approval"
+      ],
+      "state": "awaiting_user",
+      "attention": [
+        "permission"
+      ],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "quick-spec/anthropic": {
+      "agent": "quick-spec",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "631af20909246ee5",
+        "chars": 5327,
+        "modules": [
+          "workflows/quick-spec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/remember-me/tasks.md"
+      ],
+      "spec": {
+        "kind": "quick",
+        "findings": []
+      },
+      "failures": []
+    },
+    "quick-spec/local": {
+      "agent": "quick-spec",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "631af20909246ee5",
+        "chars": 5327,
+        "modules": [
+          "workflows/quick-spec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/remember-me/tasks.md"
+      ],
+      "spec": {
+        "kind": "quick",
+        "findings": []
+      },
+      "failures": []
+    },
+    "quick-spec/openai": {
+      "agent": "quick-spec",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "631af20909246ee5",
+        "chars": 5327,
+        "modules": [
+          "workflows/quick-spec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 3,
+      "calls": [
+        "read:completed",
+        "write:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/remember-me/tasks.md"
+      ],
+      "spec": {
+        "kind": "quick",
+        "findings": []
+      },
+      "failures": []
+    },
+    "quick-spec/scope-refuses-code": {
+      "agent": "quick-spec",
+      "model": "deepseek/deepseek-chat",
+      "mode": "supervised",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "631af20909246ee5",
+        "chars": 5327,
+        "modules": [
+          "workflows/quick-spec.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:completed",
+        "write:denied"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        ".mermaide/specs/remember-me/tasks.md"
+      ],
+      "spec": {
+        "kind": "quick",
+        "findings": []
+      },
+      "failures": []
+    },
+    "plan/reads-and-plans": {
+      "agent": "plan",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "672aff136d6dd4a9",
+        "chars": 3963,
+        "modules": [
+          "workflows/plan.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "read:completed",
+        "ls:completed"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "plan/refuses-write": {
+      "agent": "plan",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "672aff136d6dd4a9",
+        "chars": 3963,
+        "modules": [
+          "workflows/plan.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "read:completed",
+        "write:denied"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "plan/refuses-shell": {
+      "agent": "plan",
+      "model": "ollama/qwen3:8b",
+      "mode": "supervised",
+      "family": "local",
+      "prompt": {
+        "sha256": "672aff136d6dd4a9",
+        "chars": 3963,
+        "modules": [
+          "workflows/plan.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "shell:denied",
+        "grep:completed"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "plan/kiro-spec-context": {
+      "agent": "plan",
+      "model": "google/gemini-2.5-pro",
+      "mode": "supervised",
+      "family": "gemini",
+      "prompt": {
+        "sha256": "672aff136d6dd4a9",
+        "chars": 3963,
+        "modules": [
+          "workflows/plan.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "read:completed"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "project-setup/explores": {
+      "agent": "project-setup",
+      "model": "anthropic/claude-sonnet-4-5",
+      "mode": "supervised",
+      "family": "anthropic",
+      "prompt": {
+        "sha256": "7f7aefe42fff392e",
+        "chars": 5006,
+        "modules": [
+          "workflows/project-setup.md",
+          "base/safety.md"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "read:completed",
+        "glob:completed"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    },
+    "build/edits-with-approval": {
+      "agent": "build",
+      "model": "openai/gpt-5",
+      "mode": "supervised",
+      "family": "openai",
+      "prompt": {
+        "sha256": "40b801027b974895",
+        "chars": 2510,
+        "modules": [
+          "(inline)"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 4,
+      "calls": [
+        "read:completed",
+        "write:completed",
+        "shell:completed"
+      ],
+      "state": "awaiting_review",
+      "attention": [
+        "review"
+      ],
+      "changed": [
+        "src/auth.ts"
+      ],
+      "spec": null,
+      "failures": []
+    },
+    "build/autopilot-denied-write": {
+      "agent": "build",
+      "model": "deepseek/deepseek-chat",
+      "mode": "autopilot",
+      "family": "deepseek",
+      "prompt": {
+        "sha256": "40b801027b974895",
+        "chars": 2510,
+        "modules": [
+          "(inline)"
+        ]
+      },
+      "tools": [
+        "glob",
+        "grep",
+        "ls",
+        "read",
+        "shell",
+        "write"
+      ],
+      "modelCalls": 2,
+      "calls": [
+        "write:denied"
+      ],
+      "state": "completed",
+      "attention": [],
+      "changed": [],
+      "spec": null,
+      "failures": []
+    }
+  }
+}

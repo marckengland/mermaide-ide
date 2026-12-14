@@ -1,0 +1,54 @@
+[
+  {
+    "name": "@mermaide/extension-api",
+    "version": "1.0.0",
+    "contract": {
+      "extensionApi": "export declare const extensionApi = \"1\";",
+      "Disposable": "export interface Disposable { dispose(): void; }",
+      "SessionSummary": "export interface SessionSummary { readonly id: string; readonly title: string; }",
+      "SpecSummary": "export interface SpecSummary { readonly id: string; readonly name: string; }",
+      "UsageSummary": "export interface UsageSummary { readonly inputTokens: number | null; readonly outputTokens: number | null; readonly costUsd: number | null; readonly incomplete: boolean; }",
+      "SessionEvent": "export interface SessionEvent { readonly type: string; readonly sessionId: string; }",
+      "ChatReference": "export interface ChatReference { readonly label: string; readonly text: string; readonly paths: readonly string[]; }",
+      "ChatReferenceProvider": "export interface ChatReferenceProvider { readonly label: string; resolve(query: string, signal: AbortSignal): Promise<ChatReference>; }",
+      "SlashCommand": "export interface SlashCommand { readonly description: string; run(args: string, context: { readonly sessionId: string | null; readonly signal: AbortSignal; }): Promise<string>; }",
+      "BoardStatus": "export type BoardStatus = 'queued' | 'working' | 'waiting' | 'review' | 'done';",
+      "BoardItem": "export interface BoardItem { readonly id: string; readonly title: string; readonly status: BoardStatus; }",
+      "BoardSource": "export interface BoardSource { readonly label: string; items(signal: AbortSignal): Promise<readonly BoardItem[]>; }",
+      "View": "export interface View { readonly title: string; render(signal: AbortSignal): Promise<string>; }",
+      "MermaideApi": "export interface MermaideApi { readonly version: string; readonly extensionApi: '1'; registerChatReference(id: string, provider: ChatReferenceProvider): Disposable; registerSlashCommand(id: string, command: SlashCommand): Disposable; registerBoardSource(id: string, source: BoardSource): Disposable; registerView(id: string, view: View): Disposable; onSessionEvent(listener: (event: SessionEvent) => void): Disposable; readonly sessions: { list(): Promise<readonly SessionSummary[]>; }; readonly specs: { list(): Promise<readonly SpecSummary[]>; }; readonly usage: { read(): Promise<UsageSummary>; }; }",
+      "requireApi": "export declare function requireApi(value: unknown): MermaideApi;"
+    },
+    "deprecations": {}
+  },
+  {
+    "name": "@mermaide/plugin-api",
+    "version": "1.0.0",
+    "contract": {
+      "export type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider';": "export type { LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider';",
+      "pluginApi": "export declare const pluginApi = \"1\";",
+      "Json": "export type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json; };",
+      "PluginContext": "export interface PluginContext { callTool(name: 'read' | 'write' | 'edit' | 'apply_patch' | 'shell' | 'data_read' | 'data_write', args: unknown): Promise<PluginOutput>; secret(name: string): Promise<string>; fetch: typeof globalThis.fetch; }",
+      "PluginOutput": "export interface PluginOutput { readonly output: string; readonly isError?: boolean; }",
+      "Definition": "export interface Definition { readonly name: string; readonly description: string; }",
+      "Operation": "export interface Operation extends Definition { readonly run: (input: unknown, context: PluginContext) => Promise<PluginOutput>; }",
+      "ToolDefinition": "export interface ToolDefinition extends Operation { readonly kind: 'tool'; readonly inputSchema: Readonly<Record<string, unknown>>; }",
+      "ProviderDefinition": "export interface ProviderDefinition extends Definition { readonly kind: 'provider'; readonly createModel: (modelId: string, context: PluginContext) => LanguageModelV4 | Promise<LanguageModelV4>; }",
+      "HookTrigger": "export type HookTrigger = 'PreToolUse' | 'PostToolUse' | 'UserPromptSubmit' | 'Stop' | 'PreCompact' | 'SessionStart' | 'PreTaskExec' | 'PostTaskExec';",
+      "HookDefinition": "export interface HookDefinition extends Operation { readonly kind: 'hook'; readonly trigger: HookTrigger; }",
+      "ConnectorDefinition": "export interface ConnectorDefinition extends Operation { readonly kind: 'connector'; }",
+      "ContextSourceDefinition": "export interface ContextSourceDefinition extends Operation { readonly kind: 'context'; }",
+      "UsageExporterDefinition": "export interface UsageExporterDefinition extends Operation { readonly kind: 'usage'; }",
+      "Contribution": "export type Contribution = ToolDefinition | ProviderDefinition | HookDefinition | ConnectorDefinition | ContextSourceDefinition | UsageExporterDefinition;",
+      "Plugin": "export interface Plugin { readonly apiVersion: '1'; readonly contributions: readonly Contribution[]; }",
+      "defineTool": "export declare function defineTool(value: Omit<ToolDefinition, 'kind'>): ToolDefinition;",
+      "defineProvider": "export declare function defineProvider(value: Omit<ProviderDefinition, 'kind'>): ProviderDefinition;",
+      "onHook": "export declare function onHook(value: Omit<HookDefinition, 'kind'>): HookDefinition;",
+      "defineConnector": "export declare function defineConnector(value: Omit<ConnectorDefinition, 'kind'>): ConnectorDefinition;",
+      "defineContextSource": "export declare function defineContextSource(value: Omit<ContextSourceDefinition, 'kind'>): ContextSourceDefinition;",
+      "defineUsageExporter": "export declare function defineUsageExporter(value: Omit<UsageExporterDefinition, 'kind'>): UsageExporterDefinition;",
+      "definePlugin": "export declare function definePlugin(value: Plugin): Plugin;"
+    },
+    "deprecations": {}
+  }
+]

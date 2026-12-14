@@ -1,0 +1,14 @@
+# Local-only: models served on this machine by LM Studio. Nothing leaves the machine; pair it
+# with mermaide.network.localOnly. Load the models in LM Studio first.
+# A starting point, not a tested result (R13.5).
+version: 1
+roles:
+  default: [lmstudio/qwen/qwen3-coder-30b, lmstudio/openai/gpt-oss-20b]
+  frontend: [lmstudio/qwen/qwen3-coder-30b]
+  backend: [lmstudio/qwen/qwen3-coder-30b]
+  spec: [lmstudio/openai/gpt-oss-20b, lmstudio/qwen/qwen3-30b-a3b-2507]
+  review: [lmstudio/openai/gpt-oss-20b]
+  research: [lmstudio/qwen/qwen3-30b-a3b-2507]
+  summarize: [lmstudio/qwen/qwen3-30b-a3b-2507]
+  cheap: [lmstudio/qwen/qwen3-30b-a3b-2507]
+  escalation: [lmstudio/openai/gpt-oss-20b]

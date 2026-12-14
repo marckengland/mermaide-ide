@@ -1,0 +1,36 @@
+# Local candidates are recommendations, not installed-model claims. No model is downloaded.
+# Rounded weight sizes: official Ollama Qwen2.5-Coder library pages, reviewed 2026-11-06.
+# KV assumes FP16 keys/values at full selected context; runtime reserve is added separately.
+version: 1
+providers:
+  ollama:
+    name: Ollama
+    api: http://127.0.0.1:11434/v1
+    sdk: ollama
+    local: true
+    docs: https://github.com/ollama/ollama/blob/main/docs/openai.md
+models:
+  ollama/qwen2.5-coder:1.5b:
+    displayName: Qwen2.5 Coder 1.5B
+    local: true
+    contextWindow: 32768
+    maxOutput: 8192
+    price: { input: 0, output: 0 }
+    training: { status: unknown }
+    source: https://ollama.com/library/qwen2.5-coder:1.5b
+    localModel:
+      parametersBillions: 1.54
+      quantizations:
+        - { name: Q4_K_M, weightBytes: 986000000, kvBytesPerToken: 28672 }
+  ollama/qwen2.5-coder:7b:
+    displayName: Qwen2.5 Coder 7B
+    local: true
+    contextWindow: 32768
+    maxOutput: 8192
+    price: { input: 0, output: 0 }
+    training: { status: unknown }
+    source: https://ollama.com/library/qwen2.5-coder:7b
+    localModel:
+      parametersBillions: 7.62
+      quantizations:
+        - { name: Q4_K_M, weightBytes: 4700000000, kvBytesPerToken: 57344 }

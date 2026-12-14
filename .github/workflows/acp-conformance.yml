@@ -1,0 +1,33 @@
+name: ACP conformance
+
+# Automatic ACP conformance triggers are enabled as the approved task 12.2 exception.
+# Local verification: npm run check:full; optional npm run check:linux and npm run check:windows.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '31 18 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acp-conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiro-handshake:
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      MERMAIDE_TEST: '1'
+      MERMAIDE_KEYCHAIN: memory
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --no-audit --no-fund
+      - name: Prepare only the pinned Kiro CLI in a private directory
+        run: node evals/acp/prepare.mjs --output "$RUNNER_TEMP/acp-conformance" --vendors kiro
+      - name: Verify initialization and session setup with no credentials or model prompt
+        run: node evals/acp/run.mjs --config "$RUNNER_TEMP/acp-conformance/manifest.json" --output "$RUNNER_TEMP/acp-conformance/result.json"

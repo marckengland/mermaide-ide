@@ -1,0 +1,41 @@
+Mermaide patch 00-brand-binary-name: name the CLI launcher after applicationName instead of 'code'
+
+Ported from VSCodium/vscodium@5a73682ca091082675b10c9dc3f348c1d824d94f patches/00-binary-fix-name.patch
+(MIT, see build/licenses/VSCodium.LICENSE), refreshed for Code-OSS 1.136.2.
+git apply ignores this header.
+
+diff --git a/build/gulpfile.vscode.ts b/build/gulpfile.vscode.ts
+index ac122c37..54a9cfcc 100644
+--- a/build/gulpfile.vscode.ts
++++ b/build/gulpfile.vscode.ts
+@@ -493,7 +493,7 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
+ 			const shortcut = gulp.src('resources/darwin/bin/code.sh')
+ 				.pipe(replace('@@APPNAME@@', product.applicationName))
+ 				.pipe(replace('@@NAME@@', product.nameShort))
+-				.pipe(rename('bin/code'));
++				.pipe(rename('bin/' + product.applicationName));
+ 			const policyDest = gulp.src('.build/policies/darwin/**', { base: '.build/policies/darwin' })
+ 				.pipe(rename(f => f.dirname = `policies/${f.dirname}`));
+ 			all = es.merge(all, shortcut, policyDest);
+diff --git a/src/vs/platform/native/electron-main/nativeHostMainService.ts b/src/vs/platform/native/electron-main/nativeHostMainService.ts
+index b1fb89e2..a5f8ed4c 100644
+--- a/src/vs/platform/native/electron-main/nativeHostMainService.ts
++++ b/src/vs/platform/native/electron-main/nativeHostMainService.ts
+@@ -565,7 +565,7 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
+ 	}
+ 
+ 	private async getShellCommandLink(): Promise<{ readonly source: string; readonly target: string }> {
+-		const target = resolve(this.environmentMainService.appRoot, 'bin', 'code');
++		const target = resolve(this.environmentMainService.appRoot, 'bin', this.productService.applicationName);
+ 		const source = `/usr/local/bin/${this.productService.applicationName}`;
+ 
+ 		// Ensure source exists
+@@ -850,7 +850,7 @@ export class NativeHostMainService extends Disposable implements INativeHostMain
+ 
+ 		// macOS
+ 		if (this.environmentMainService.isBuilt) {
+-			return join(this.environmentMainService.appRoot, 'bin', 'code');
++			return join(this.environmentMainService.appRoot, 'bin', `${this.productService.applicationName}`);
+ 		}
+ 
+ 		return join(this.environmentMainService.appRoot, 'scripts', 'code-cli.sh');

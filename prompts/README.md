@@ -1,0 +1,11 @@
+# prompts
+
+Versioned system-prompt modules for the Agent Core (Requirement 18; design: "Prompt library").
+
+- `manifest.yaml` lists every module with its version, owning agent (`*` for shared), family variants, source, and license; the model families; and each agent's modules in order. Its schema is `schemas/v1/prompt-manifest.schema.json`.
+- `base/` holds modules several agents share (`safety.md` and `communication.md`); `workflows/` holds one module per workflow agent: `plan`, `project-setup`, `spec-requirements`, `spec-design`, `spec-tasks`, `spec-task-exec`, `bugfix`, and `quick-spec`.
+- `variants/<family>/<module>.md` is a full replacement of a module for one model family (`anthropic`, `openai`, `local`, …). The Core picks the family from the catalog for each model call (model ID pattern, provider, SDK, or "runs locally"; first match in `manifest.yaml` wins) and uses the base module when the family has no variant.
+- `rules` lists shared system-rule modules applied by the prompt builder to native agents, including inline and custom agents. Entries belong to `*` and cannot also be agent modules or user templates. The default communication module uses plain language and useful visuals while preserving user formats and safety. An explicitly supplied embedding library controls its own shared rules.
+- Every file starts with a provenance header in an HTML comment: `module`, `version`, `agent`, `source`, `license`, and `variant` for a variant. The Core strips it. `checkPromptLibrary` (`core/packages/engine/src/prompt/library.ts`) fails when a header and the manifest disagree, a file has no entry, or an entry has no file; the Core won't start with such a library, and `core/packages/engine/test/prompt-library.test.ts` runs the check in the local suite included in `npm run check`. CI is currently manual-only; see [verification](../.kiro/steering/verification.md).
+
+Changing a module: edit the text, bump `version` in its header, its variants' headers, and `manifest.yaml`. The modules are original Apache-2.0 text. Text derived from elsewhere needs an MIT or Apache-2.0 source, recorded in the header's `source` and in `core/PORTED.md`; leaked or proprietary prompts are never allowed (R18.4). The spec fixtures the workflow prompts are checked against are in `evals/spec/fixtures/`.

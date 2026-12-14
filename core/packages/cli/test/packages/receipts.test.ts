@@ -1,0 +1,8 @@
+import { afterEach, expect, it } from "vitest";
+import { mkdtempSync, rmSync, symlinkSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path"; import { tmpdir } from "node:os";
+import { PublishReceipts } from "../../src/packages/receipts.ts";
+const roots: string[] = []; afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
+const fixture = () => { const root = mkdtempSync(join(tmpdir(), "mpkg-receipts-")); roots.push(root); return { root, store: new PublishReceipts(root) }; };
+it("claims a publication once across independent instances and retains uncertain work after restart", () => { const h = fixture(), first = h.store.claim("acme/registry", "a".repeat(64)); expect(first.kind).toBe("claimed"); expect(new PublishReceipts(h.root).claim("acme/registry", "a".repeat(64)).kind).toBe("existing"); h.store.settle(first.record, "uncertain", null); expect(new PublishReceipts(h.root).claim("acme/registry", "a".repeat(64)).record.state).toBe("uncertain"); });
+it("retains a submitted PR without package bytes or credentials and refuses receipt links", () => { const h = fixture(), claim = h.store.claim("acme/registry", "a".repeat(64)); h.store.settle(claim.record, "submitted", "https://github.com/acme/registry/pull/7"); expect(new PublishReceipts(h.root).claim("acme/registry", "a".repeat(64)).record.url).toMatch(/pull\/7$/); const file = join(h.store.directory, readdirSync(h.store.directory)[0]!); const text = readFileSync(file, "utf8"); expect(text).not.toContain("token"); rmSync(file); symlinkSync(join(h.root, "elsewhere"), file); expect(() => h.store.claim("acme/registry", "a".repeat(64))).toThrow(); });

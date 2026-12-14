@@ -1,0 +1,59 @@
+{
+  "$schema": "./mcp-starter.schema.json",
+  "version": 1,
+  "entries": [
+    {
+      "id": "github",
+      "name": "GitHub",
+      "description": "Issues, pull requests, code search, and Actions through GitHub's own remote MCP server. Needs a fine-grained personal access token.",
+      "category": "starter",
+      "license": "MIT",
+      "source": "https://github.com/github/github-mcp-server",
+      "keys": ["GITHUB_PERSONAL_ACCESS_TOKEN"],
+      "mcpServer": {
+        "url": "https://api.githubcopilot.com/mcp/",
+        "headers": { "Authorization": "Bearer $env:GITHUB_PERSONAL_ACCESS_TOKEN" }
+      }
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright",
+      "description": "Drive a browser from the agent: open pages, click, fill forms, and read the accessibility tree. Microsoft's Playwright MCP server, run with npx.",
+      "category": "starter",
+      "license": "Apache-2.0",
+      "source": "https://github.com/microsoft/playwright-mcp",
+      "keys": [],
+      "mcpServer": {
+        "command": "npx",
+        "args": ["-y", "@playwright/mcp@0.0.79"]
+      }
+    },
+    {
+      "id": "dbhub",
+      "name": "DBHub (databases)",
+      "description": "Query and inspect PostgreSQL, MySQL, MariaDB, SQL Server, or SQLite through one server, read-only by default. The connection string comes from $env:DATABASE_URL.",
+      "category": "starter",
+      "license": "MIT",
+      "source": "https://github.com/bytebase/dbhub",
+      "keys": ["DATABASE_URL"],
+      "mcpServer": {
+        "command": "npx",
+        "args": ["-y", "@bytebase/dbhub@1.2.1", "--transport", "stdio", "--readonly"],
+        "env": { "DSN": "$env:DATABASE_URL" }
+      }
+    },
+    {
+      "id": "context7",
+      "name": "Context7 (optional)",
+      "description": "Hosted library docs from Upstash. Optional: Mermaide's own docs tool covers library docs; add this only if you want Context7's index too. Your queries go to Upstash.",
+      "category": "add-on",
+      "license": "MIT",
+      "source": "https://github.com/upstash/context7",
+      "keys": [],
+      "mcpServer": {
+        "command": "npx",
+        "args": ["-y", "@upstash/context7-mcp@4.0.4"]
+      }
+    }
+  ]
+}

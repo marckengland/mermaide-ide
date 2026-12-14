@@ -1,0 +1,19 @@
+{
+  "name": "@mermaide/companion-app",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "main": "index.ts",
+  "scripts": { "start": "node scripts/expo.mjs start", "ios": "node scripts/expo.mjs run:ios", "android": "node scripts/expo.mjs run:android", "typecheck": "tsc -p tsconfig.json", "export:ios": "node scripts/export-ios.mjs", "check:ios": "node scripts/check-ios.mjs", "check:protocol": "node test/native/probe.mjs" },
+  "dependencies": {
+    "@mermaide/companion": "0.0.0",
+    "expo": "58.0.23",
+    "expo-camera": "58.0.14",
+    "expo-crypto": "58.0.7",
+    "expo-notifications": "58.1.8",
+    "expo-secure-store": "58.0.2",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "devDependencies": { "@types/react": "19.2.18" }
+}

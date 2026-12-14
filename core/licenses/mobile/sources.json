@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "evidence": "React Native v0.88.1 scripts/releases/ios-prebuild/configuration.js; Hermes hermes-v260318099.0.5; Expo Camera 58.0.14 spm.config.json. Conservative Hermes original notices include optional components.",
+  "entries": [
+    {
+      "identity": "glog@0.3.5",
+      "license": "BSD-3-Clause",
+      "repository": "google/glog",
+      "commit": "a6a166db069520dbbd653c97c2e5b12e08a8bb26",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/glog-0.3.5-COPYING",
+          "source": "https://github.com/google/glog/blob/a6a166db069520dbbd653c97c2e5b12e08a8bb26/COPYING",
+          "sha256": "0fc497129c5c69ff6f22da6933c7e4aaef082fde8437fd57680c2780100772a4"
+        }
+      ]
+    },
+    {
+      "identity": "double-conversion@1.1.6",
+      "license": "BSD-3-Clause",
+      "repository": "google/double-conversion",
+      "commit": "361924fb61c043627d4179e941a102d543f6efa0",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/double-conversion-1.1.6-LICENSE",
+          "source": "https://github.com/google/double-conversion/blob/361924fb61c043627d4179e941a102d543f6efa0/LICENSE",
+          "sha256": "4af93c12062c58058378de2397dc1c92bbff9ddfb1d583a01c84127557ce97ca"
+        }
+      ]
+    },
+    {
+      "identity": "fmt@12.1.0",
+      "license": "MIT",
+      "repository": "fmtlib/fmt",
+      "commit": "407c905e45ad75fc29bf0f9bb7c5c2fd3475976f",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/fmt-12.1.0-LICENSE",
+          "source": "https://github.com/fmtlib/fmt/blob/407c905e45ad75fc29bf0f9bb7c5c2fd3475976f/LICENSE",
+          "sha256": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8"
+        }
+      ]
+    },
+    {
+      "identity": "boost@1.84.0",
+      "license": "BSL-1.0",
+      "repository": "react-native-community/boost-for-react-native",
+      "commit": "59ed9e589e222fb6d54b3e0a81d510190801b1d9",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/boost-1.84.0-LICENSE_1_0.txt",
+          "source": "https://github.com/react-native-community/boost-for-react-native/blob/59ed9e589e222fb6d54b3e0a81d510190801b1d9/LICENSE_1_0.txt",
+          "sha256": "beb8e42e9d6b4284e03304d05a81a0755200a965fc8d0a5e0aea1e84cf805d6e"
+        }
+      ]
+    },
+    {
+      "identity": "fast_float@8.0.0",
+      "license": "MIT",
+      "repository": "fastfloat/fast_float",
+      "commit": "77cc847c842c49e7e3477c1e95da2b6540166d66",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/fast_float-8.0.0-LICENSE-MIT",
+          "source": "https://github.com/fastfloat/fast_float/blob/77cc847c842c49e7e3477c1e95da2b6540166d66/LICENSE-MIT",
+          "sha256": "e562f3f974ced7e69dd1db77b820b36bcf8f30377f1aa105723fba449c53c4e6"
+        }
+      ]
+    },
+    {
+      "identity": "SocketRocket@0.7.1",
+      "license": "BSD-3-Clause",
+      "repository": "facebookincubator/SocketRocket",
+      "commit": "21ac000390781823dd4bd87fdc419976e05dd7a6",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/SocketRocket-0.7.1-LICENSE",
+          "source": "https://github.com/facebookincubator/SocketRocket/blob/21ac000390781823dd4bd87fdc419976e05dd7a6/LICENSE",
+          "sha256": "41c74b84758ab303b091b0afbf958de909559556c8f1591dc4d687ea184356ab"
+        }
+      ]
+    },
+    {
+      "identity": "folly@2024.11.18.00",
+      "license": "Apache-2.0",
+      "repository": "facebook/folly",
+      "commit": "0660ead5b610047a279cc291129e98e3f2a1fc37",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/folly-2024.11.18.00-LICENSE",
+          "source": "https://github.com/facebook/folly/blob/0660ead5b610047a279cc291129e98e3f2a1fc37/LICENSE",
+          "sha256": "2206c00af7013581ae0d7c8c8a0089f02fab621913daac019b32336bd4d1e1db"
+        }
+      ]
+    },
+    {
+      "identity": "ZXingObjC@510db5f",
+      "license": "Apache-2.0",
+      "repository": "zxingify/zxingify-objc",
+      "commit": "510db5f6ed293bf2f9e1905d3b8268c502f3fb55",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/ZXingObjC-510db5f-COPYING",
+          "source": "https://github.com/zxingify/zxingify-objc/blob/510db5f6ed293bf2f9e1905d3b8268c502f3fb55/COPYING",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "file": "core/licenses/mobile/ZXingObjC-510db5f-NOTICE",
+          "source": "https://github.com/zxingify/zxingify-objc/blob/510db5f6ed293bf2f9e1905d3b8268c502f3fb55/NOTICE",
+          "sha256": "51771c45e75552741f1d781a1663b5f144daaf2d4e0e052e4afc091b3c6a58cd"
+        }
+      ]
+    },
+    {
+      "identity": "Hermes@260318099.0.5",
+      "license": "MIT AND BSD-3-Clause AND Apache-2.0 WITH LLVM-exception AND BSL-1.0 AND ICU AND Zlib AND Unlicense",
+      "repository": "facebook/hermes",
+      "commit": "9a115f15785851f4ff2747ebb090ddd066fc8ad2",
+      "documents": [
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-LICENSE",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/LICENSE",
+          "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-doc_icu_license.txt",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/doc/icu_license.txt",
+          "sha256": "4efd0445de1976f59f435b884312d43dfdd3c21d309ec66d5b755362a81aaa10"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_asmjit_asmjit_LICENSE.md",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/asmjit/asmjit/LICENSE.md",
+          "sha256": "c8d30b463d35bd5a14b868bae5d8345a1a77cbc6b4a94669f437c619f2ebef61"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_boost_boost_1_86_0_LICENSE_1_0.txt",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/boost/boost_1_86_0/LICENSE_1_0.txt",
+          "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_esprima_LICENSE.BSD",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/esprima/LICENSE.BSD",
+          "sha256": "94bcb9959136723aa4fb36e1a6c4d5c662a2369978cfae344dabfb83ae619e79"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_icu_decls_license.html",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/icu_decls/license.html",
+          "sha256": "0f6b1df0f0deedbe33e0a371314e9c32249a0a539c5c2be9609211d6dbe0dc10"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_llvh_LICENSE.txt",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/llvh/LICENSE.txt",
+          "sha256": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_llvh_include_llvh_Support_LICENSE.TXT",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/llvh/include/llvh/Support/LICENSE.TXT",
+          "sha256": "a012d664e4e01df52a65b2eeafdfb8aeb856fec0e6c372265d01b0109c3f5e2a"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-external_zip_UNLICENSE",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/zip/UNLICENSE",
+          "sha256": "6a872e74952f8f332fc8eec087bf08ada61c4ef5cab5266de3a6dfb3e0ee309e"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-260318099.0.5-include_hermes_Regex_LICENSE.TXT",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/include/hermes/Regex/LICENSE.TXT",
+          "sha256": "c1938c0e9e90639d1e8f5a7f6bebaab83a3642e0ee44295a4c69934686d0bda8"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-dtoa.LICENSE",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/dtoa/dtoa.c",
+          "sha256": "d04360743ae3338bb08ab2106b51e24309e3ca4b1c6b1186139531ade351b7e3"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-fast-float.LICENSE",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/fast_float/fast_float/fast_float.h",
+          "sha256": "56c90b7114414b40d0ee2d64ccb2dfd96dbc833cda223f1c5c1b784787fb2a25"
+        },
+        {
+          "file": "core/licenses/mobile/Hermes-dragonbox.NOTICE",
+          "source": "https://github.com/facebook/hermes/blob/9a115f15785851f4ff2747ebb090ddd066fc8ad2/external/dragonbox/dragonbox/dragonbox.h",
+          "sha256": "2334574691beda9b7ffb00c875ca6206052081f30fa6dea268134873fb1c096e"
+        }
+      ]
+    }
+  ]
+}

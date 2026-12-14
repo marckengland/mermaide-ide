@@ -1,0 +1,32 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, expect, it } from "vitest";
+import { PolicyEngine } from "@mermaide/policy";
+import type { ConfigItem } from "@mermaide/config";
+import { approvedConfigReadAccess } from "../src/config-read-access.ts";
+
+const dirs: string[] = [];
+afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+it("admits only reviewed instruction sources past the built-in external-directory default", async () => {
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "config-read-"))); dirs.push(dir);
+  const workspace = path.join(dir, "ws"), userConfigDir = path.join(dir, "user"); mkdirSync(workspace); mkdirSync(userConfigDir);
+  const file = path.join(userConfigDir, "skills/review/SKILL.md");
+  const item: ConfigItem = { kind: "skill", id: "skill:review", scope: "user", source: { connector: "mermaide", path: file }, data: {} };
+  const git = { info: async () => ({}) } as never;
+  const policy = await PolicyEngine.create({ workspace, userConfigDir, layers: [], git });
+  let approved = true;
+  const gate = { observedItems: () => [item], isApproved: () => approved };
+  const read = approvedConfigReadAccess({ policy, gate, inspectionRead: () => ({ allowed: true }) });
+  expect(policy.evaluate({ kind: "read", target: file }).decision).toBe("ask");
+  expect(read(file).allowed).toBe(true);
+  expect(read(path.dirname(file)).allowed).toBe(true);
+  expect(read(path.join(path.dirname(file), "references/guide.md")).allowed).toBe(true);
+  expect(read(path.join(userConfigDir, "secrets.txt")).allowed).toBe(false);
+  approved = false; expect(read(file).allowed).toBe(false); approved = true;
+  expect(approvedConfigReadAccess({ policy, gate, inspectionRead: () => ({ allowed: false }) })(file).allowed).toBe(false);
+  const explicit = await PolicyEngine.create({ workspace, userConfigDir, git, layers: [{ source: "user", file: "permissions", config: { version: 1, defaults: { external_directory: "ask" } } }] });
+  expect(approvedConfigReadAccess({ policy: explicit, gate, inspectionRead: () => ({ allowed: true }) })(file).allowed).toBe(false);
+  const denied = await PolicyEngine.create({ workspace, userConfigDir, git, layers: [{ source: "user", file: "permissions", config: { version: 1, rules: [{ kind: "read", pattern: "**", decision: "deny" }] } }] });
+  expect(approvedConfigReadAccess({ policy: denied, gate, inspectionRead: () => ({ allowed: true }) })(file).allowed).toBe(false);
+});

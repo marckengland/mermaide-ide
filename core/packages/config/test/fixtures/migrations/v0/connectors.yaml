@@ -1,0 +1,3 @@
+# Which tools' config Mermaide reads.
+connectors:
+  kiro: { mode: read }

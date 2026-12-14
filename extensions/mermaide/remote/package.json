@@ -1,0 +1,36 @@
+{
+  "name": "mermaide-remote",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "publisher": "mermaide",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.134.0"
+  },
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "enabledApiProposals": [
+    "resolvers"
+  ],
+  "activationEvents": [
+    "onResolveRemoteAuthority:mermaide-ssh"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "mermaide.remote.connect",
+        "title": "%connect.title%"
+      }
+    ]
+  },
+  "l10n": "./l10n"
+}

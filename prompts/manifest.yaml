@@ -1,0 +1,148 @@
+# The prompt library's manifest (Requirement 18; design: "Prompt library (R18)").
+# Schema: schemas/v1/prompt-manifest.schema.json. Checked by checkPromptLibrary
+# (core/packages/engine/src/prompt/library.ts): every module file here has an entry, every entry
+# has its file, and each file's provenance header says the same version, agent, source, and
+# license as its entry. Bump a module's version when it or one of its variants changes.
+version: 1
+
+# Model families, checked in order; the first that matches picks the variants (R18.2). A family
+# matches a model the catalog marks local (local: true), a catalog provider ID or SDK, or a
+# pattern on the model part of the ID (after provider/), so Claude on Bedrock or OpenRouter is
+# still anthropic. A model no family matches gets the base modules.
+families:
+  - id: local
+    local: true
+    sdks: [ollama, lmstudio]
+  - id: anthropic
+    providers: [anthropic]
+    sdks: [anthropic]
+    models: ["(^|[/.])claude"]
+  - id: openai
+    providers: [openai, azure]
+    sdks: [openai, azure]
+    models: ["(^|/)(gpt-|o[1-9]|codex)"]
+  - id: gemini
+    providers: [google]
+    sdks: [google]
+    models: ["(^|/)gemini"]
+  - id: deepseek
+    providers: [deepseek]
+    sdks: [deepseek]
+    models: ["deepseek"]
+  - id: kimi
+    providers: [moonshot]
+    models: ["kimi"]
+  - id: glm
+    providers: [zai]
+    models: ["(^|/)glm"]
+  - id: qwen
+    providers: [alibaba]
+    models: ["qwen"]
+
+rules: [base/communication]
+
+modules:
+  - id: base/communication
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: base/safety
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: workflows/plan
+    version: 1
+    agent: plan
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: workflows/project-setup
+    version: 1
+    agent: project-setup
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: workflows/spec-requirements
+    version: 1
+    agent: spec-requirements
+    variants: [anthropic, openai]
+    source: "Mermaide, written for this project (no upstream text). The document format follows Kiro's spec folders (this repo's .kiro/specs/mermaide-ide is the fixture); the prioritized stories, explicit assumptions, and measurable criteria are ideas also found in github/spec-kit's spec template (MIT), with no text copied."
+    license: Apache-2.0
+  - id: workflows/spec-design
+    version: 1
+    agent: spec-design
+    source: "Mermaide, written for this project (no upstream text). The document format follows Kiro's spec folders (this repo's .kiro/specs/mermaide-ide is the fixture); grounding the design in the codebase and recording research are ideas also found in github/spec-kit's plan template (MIT), with no text copied."
+    license: Apache-2.0
+  - id: workflows/spec-tasks
+    version: 1
+    agent: spec-tasks
+    variants: [local]
+    source: "Mermaide, written for this project (no upstream text). The tasks.md grammar is Mermaide's superset of Kiro's (core/packages/specs/src/tasks.ts; this repo's .kiro/specs/mermaide-ide/tasks.md is the fixture); ordering tasks by dependency with tests first and checkpoints are ideas also found in github/spec-kit's tasks template (MIT), with no text copied."
+    license: Apache-2.0
+  - id: workflows/spec-task-exec
+    version: 1
+    agent: spec-task-exec
+    source: "Mermaide, written for this project (no upstream text)"
+    license: Apache-2.0
+  - id: workflows/bugfix
+    version: 2
+    agent: bugfix
+    source: "Mermaide, written for this project (no upstream text). The bugfix.md sections (current, expected, and unchanged behavior) follow the layout of Kiro's bugfix specs."
+    license: Apache-2.0
+  - id: workflows/quick-spec
+    version: 1
+    agent: quick-spec
+    source: "Mermaide, written for this project (no upstream text). The requirements and task formats follow Kiro's spec folders and Mermaide's tasks.md grammar (core/packages/specs/src/tasks.ts; this repo's .kiro/specs/mermaide-ide is the fixture)."
+    license: Apache-2.0
+
+  - id: editor/explain
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: editor/fix
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: editor/comment
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: editor/optimize
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: editor/tests
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+  - id: editor/fix-diagnostic
+    version: 1
+    agent: "*"
+    source: Mermaide, written for this project (no upstream text)
+    license: Apache-2.0
+# Each agent's system prompt: these modules in this order, each as the model family's variant
+# when it has one. The workflow module comes first and the shared safety rules last, as before.
+agents:
+  plan: [workflows/plan, base/safety]
+  project-setup: [workflows/project-setup, base/safety]
+  spec-requirements: [workflows/spec-requirements, base/safety]
+  spec-design: [workflows/spec-design, base/safety]
+  spec-tasks: [workflows/spec-tasks, base/safety]
+  spec-task-exec: [workflows/spec-task-exec, base/safety]
+  bugfix: [workflows/bugfix, base/safety]
+  quick-spec: [workflows/quick-spec, base/safety]
+# User-prompt templates (R35.2, R35.3): the editor's quick actions and "Ask Mermaide to fix". The
+# IDE fills in {{location}} (the file and lines) and {{diagnostic}}, and attaches the code as a
+# reference; the prompt goes to the session's own agent, so no system prompt is built from these.
+templates:
+  - editor/explain
+  - editor/fix
+  - editor/comment
+  - editor/optimize
+  - editor/tests
+  - editor/fix-diagnostic

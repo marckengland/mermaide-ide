@@ -1,0 +1,98 @@
+Mermaide
+Copyright 2026 Marck England and the Mermaide contributors
+
+This product includes software developed by the Mermaide contributors,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Code ported from other open-source projects keeps its original license
+header and is listed, with its source repository, commit, and license, in
+core/PORTED.md. Their license texts are in core/licenses/.
+
+Portions of core/packages/engine/src/turn/tool-runtime.ts are derived from
+OpenAI Codex (https://github.com/openai/codex), licensed under the Apache
+License, Version 2.0:
+  OpenAI Codex
+  Copyright 2025 OpenAI
+
+Portions of core/packages/engine/src/turn/recovery-ladder.ts are derived from
+Cline (https://github.com/cline/cline), Copyright 2026 Cline Bot Inc.,
+licensed under the Apache License, Version 2.0.
+
+Portions of core/packages/engine/src/turn/history-repair.ts are derived from
+Codewhale (https://github.com/Hmbown/Codewhale), Copyright (c) 2024-2025
+DeepSeek-TUI Contributors, licensed under the MIT License
+(core/licenses/Hmbown-Codewhale.LICENSE).
+
+Portions of core/packages/providers/src/quirks.ts are derived from Kilo Code
+(https://github.com/Kilo-Org/kilocode), Copyright (c) 2026 Kilo Code and
+Copyright (c) 2025 opencode, licensed under the MIT License
+(core/licenses/Kilo-Org-kilocode.LICENSE).
+
+Portions of core/packages/providers/src/host-rules.ts are derived from Open
+Interpreter (https://github.com/openinterpreter/openinterpreter), a fork of
+OpenAI Codex, licensed under the Apache License, Version 2.0:
+  OpenAI Codex
+  Copyright 2025 OpenAI
+
+Portions of core/packages/providers/src/tool-shim.ts are derived from goose
+(https://github.com/block/goose), licensed under the Apache License,
+Version 2.0 (core/licenses/block-goose.LICENSE).
+
+Portions of core/packages/engine/src/goal/loop-detection.ts and its tests are
+derived from Gemini CLI (https://github.com/google-gemini/gemini-cli),
+Copyright 2025 Google LLC, licensed under the Apache License, Version 2.0
+(core/licenses/google-gemini-gemini-cli.LICENSE). Gemini CLI has no NOTICE file.
+Portions of core/packages/snapshot/src/snapshot.ts and its tests are derived
+from opencode (https://github.com/sst/opencode), Copyright (c) 2025 opencode,
+licensed under the MIT License (core/licenses/sst-opencode.LICENSE).
+
+Portions of core/packages/policy/src/prefix-rule.ts and its tests are derived
+from OpenAI Codex (https://github.com/openai/codex), licensed under the Apache
+License, Version 2.0:
+
+  OpenAI Codex
+  Copyright 2025 OpenAI
+
+Portions of core/packages/sandbox/src/seatbelt-policies.ts, seatbelt.ts,
+bwrap.ts, seccomp.ts, and core/packages/sandbox/native/landlock-helper.c are
+derived from OpenAI Codex
+(https://github.com/openai/codex), licensed under the Apache License,
+Version 2.0:
+  OpenAI Codex
+  Copyright 2025 OpenAI
+Portions of core/packages/policy/src/command-safety.ts and its tests are
+derived from Gemini CLI (https://github.com/google-gemini/gemini-cli),
+Copyright 2026 Google LLC, licensed under the Apache License, Version 2.0
+(core/licenses/google-gemini-gemini-cli.LICENSE).
+
+Portions of core/packages/policy/src/wildcard.ts, arity.ts, hierarchy.ts, and
+their tests are derived from Kilo Code (https://github.com/Kilo-Org/kilocode),
+Copyright (c) 2026 Kilo Code and Copyright (c) 2025 opencode, licensed under
+the MIT License (core/licenses/Kilo-Org-kilocode.LICENSE).
+
+Portions of core/packages/policy/src/deny-match.ts, unwrap.ts, and their tests
+are derived from Codewhale (https://github.com/Hmbown/Codewhale), Copyright (c)
+2024-2025 DeepSeek-TUI Contributors, licensed under the MIT License
+(core/licenses/Hmbown-Codewhale.LICENSE).
+
+Portions of core/packages/policy/src/redact.ts, gitleaks-rules.ts, and their
+tests and test data are derived from gitleaks
+(https://github.com/gitleaks/gitleaks), Copyright (c) 2019 Zachary Rice,
+licensed under the MIT License (core/licenses/gitleaks-gitleaks.LICENSE).
+
+Portions of core/packages/policy/src/untrusted.ts and its tests are derived
+from Gemini CLI (https://github.com/google-gemini/gemini-cli), Copyright 2026
+Google LLC, licensed under the Apache License, Version 2.0
+(core/licenses/google-gemini-gemini-cli.LICENSE).
+
+Third-party components bundled in release builds are listed
+in ThirdPartyNotices.txt, which is generated for each release.
+
+The IDE build (build/scripts, build/patches) is derived from VSCodium
+(https://github.com/VSCodium/vscodium), licensed under the MIT License
+(build/licenses/VSCodium.LICENSE):
+  Copyright (c) 2018-present The VSCodium contributors
+  Copyright (c) 2018-present Peter Squicciarini
+  Copyright (c) 2015-present Microsoft Corporation
+The IDE itself is built from Code-OSS (https://github.com/microsoft/vscode),
+Copyright (c) Microsoft Corporation, licensed under the MIT License.

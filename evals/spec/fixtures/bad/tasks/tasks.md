@@ -1,0 +1,19 @@
+# Implementation Plan: Login
+- [ ] 1. Sign-in
+  - [ ] 1.1 Add `AuthService.signIn`
+    - _Requirements: 1.1_
+    - _Role: backend_
+  - [ ] 2.2 A sub-task numbered under the wrong parent
+    - _Requirements: 1.1_
+- [ ] 1. A second task 1
+  - _Requirements: 1.1_
+- [ ] A task without an id
+  - _Requirements: 1.1_
+- [ ] 4. Parent
+   - [ ] 4.1 Indented three spaces
+     - _Requirements: 1.1_
+- [ ] 5. A role that isn't a Model Role
+  - _Requirements: 1.1_
+  - _Role: wizard_
+-[ ] 6. No space after the dash
+  - _Requirements: 1.1_

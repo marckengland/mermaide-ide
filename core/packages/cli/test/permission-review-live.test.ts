@@ -1,0 +1,61 @@
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, expect, it } from "vitest";
+import { Handshake } from "@mermaide/protocol";
+import { approveFixtureTrust } from "./fixture-trust.ts";
+import { removeDir, stopChild } from "./support.ts";
+
+const closes: (() => void | Promise<void>)[] = [];
+afterEach(async () => { for (const close of closes.splice(0).reverse()) await close(); });
+it("uses reviewed native settings and the review role through a real Core process", async () => {
+  const bodies: { model: string; tools?: unknown[]; messages: { role: string }[] }[] = [];
+  const provider = createServer((request, response) => {
+    let data = ""; request.on("data", (chunk: Buffer) => { data += chunk.toString(); });
+    request.on("end", () => {
+      const body = JSON.parse(data) as typeof bodies[number]; bodies.push(body);
+      const review = body.model === "review";
+      const done = body.messages.some((message) => message.role === "tool");
+      const delta = review ? { content: '{"decision":"approve","reason":"The user requested this ordinary file read."}' } : done ? { content: "Read completed." } : { tool_calls: [{ index: 0, id: "read-source", type: "function", function: { name: "read", arguments: '{"path":"src/a.txt"}' } }] };
+      const chunk = (value: unknown, finish: string | null = null) => ({ id: "review-live", object: "chat.completion.chunk", created: 1, model: body.model, choices: [{ index: 0, delta: value, finish_reason: finish }] });
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      for (const event of [chunk({ role: "assistant", ...delta }), chunk({}, review || done ? "stop" : "tool_calls"), { id: "review-live", object: "chat.completion.chunk", created: 1, model: body.model, choices: [], usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 } }]) response.write(`data: ${JSON.stringify(event)}\n\n`);
+      response.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((resolve) => provider.listen(0, "127.0.0.1", resolve));
+  closes.push(() => new Promise<void>((resolve) => provider.close(() => resolve())));
+  const address = provider.address(); if (!address || typeof address === "string") throw new Error("Missing provider port.");
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "review-live-"))), workspace = join(root, "workspace"), home = join(root, "home");
+  closes.push(() => removeDir(root));
+  mkdirSync(join(workspace, "src"), { recursive: true }); mkdirSync(join(workspace, ".mermaide")); mkdirSync(home);
+  writeFileSync(join(workspace, "src/a.txt"), "ordinary fixture content");
+  writeFileSync(join(workspace, ".mermaide/permissions.yaml"), "version: 1\ndefaults: {read: ask}\nreviewer: {enabled: true, kinds: [read], maxDenials: 3}\n");
+  const models = join(root, "models.yaml");
+  writeFileSync(models, `version: 1\nproviders:\n  fake: {name: Fake, sdk: openai-compatible, api: "http://127.0.0.1:${address.port}/v1", env: [FAKE_API_KEY]}\nmodels:\n  fake/primary: {}\n  fake/review: {}\nroles:\n  default: [fake/primary]\n  review: [fake/review]\n`);
+  const token = randomBytes(32).toString("base64url");
+  const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, MERMAIDE_CONFIG_DIR: join(home, ".mermaide"), MERMAIDE_MODELS_FILE: models, MERMAIDE_CORE_TOKEN: token, MERMAIDE_TEST: "1", MERMAIDE_KEYCHAIN: "memory", FAKE_API_KEY: "sk-fixture-only" };
+  delete env.MERMAIDE_DEFAULT_MODEL;
+  const main = join(dirname(fileURLToPath(import.meta.url)), "../src/main.ts");
+  const child = spawn(process.execPath, [main, "serve", "--handshake", "--workspace", workspace, "--data-dir", join(root, "data")], { env, stdio: ["pipe", "pipe", "pipe"] });
+  closes.push(() => stopChild(child));
+  let stdout = "", stderr = ""; child.stdout.on("data", (chunk: Buffer) => { stdout += chunk.toString(); }); child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+  for (let index = 0; index < 500 && !stdout.includes("\n") && child.exitCode === null; index++) await new Promise((resolve) => setTimeout(resolve, 20));
+  if (!stdout.includes("\n")) throw new Error(`Core did not start: ${stderr}`);
+  const base = `http://127.0.0.1:${Handshake.parse(JSON.parse(stdout.split("\n")[0]!)).port}`, headers = { authorization: `Bearer ${token}`, "content-type": "application/json" };
+  await approveFixtureTrust(base, token);
+  const session = await (await fetch(`${base}/v1/sessions`, { method: "POST", headers, body: "{}" })).json() as { id: string };
+  const turn = await (await fetch(`${base}/v1/sessions/${session.id}/turns`, { method: "POST", headers, body: JSON.stringify({ prompt: "Read src/a.txt." }) })).json() as { id: string };
+  let state = "";
+  for (let index = 0; index < 200 && !["completed", "failed", "awaiting_user"].includes(state); index++) { await new Promise((resolve) => setTimeout(resolve, 50)); state = (await (await fetch(`${base}/v1/turns/${turn.id}`, { headers })).json() as { state: string }).state; }
+  expect(state).toBe("completed");
+  const reviews = bodies.filter((body) => body.model === "review"); expect(reviews).toHaveLength(1); expect(reviews[0]?.tools ?? []).toEqual([]);
+  expect(bodies.filter((body) => body.model === "primary")).toHaveLength(2);
+  const usage = await (await fetch(`${base}/mermaide/v1/usage?group=role&scope=workspace`, { headers })).json() as { rows: { key: string; calls: number }[] };
+  expect(usage.rows).toContainEqual(expect.objectContaining({ key: "review", calls: 1 }));
+  expect(stderr).toContain("permission review recorded");
+}, 30_000);

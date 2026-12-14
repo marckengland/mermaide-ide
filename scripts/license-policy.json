@@ -1,0 +1,25 @@
+{
+  "$comment": "Dependency license policy (Requirements 1.9, 43, and the licensing rules in design.md). A license is allowed if it matches no deny pattern. Deny patterns are case-insensitive regular expressions matched against a whole SPDX identifier. Exceptions allow one exact package@version with a written reason.",
+  "deny": [
+    "^A?GPL-.*",
+    "^LGPL-.*",
+    "^SSPL-.*",
+    "^Elastic-.*",
+    "^ELv2$",
+    "^FSL-.*",
+    "^BUSL-.*",
+    "^CC-BY-NC.*",
+    "^CC-BY-.*-NC.*",
+    "^Commons-Clause.*",
+    "^PolyForm-Noncommercial.*",
+    "^UNLICENSED$",
+    "^SEE LICENSE IN .*"
+  ],
+  "exceptions": [
+    {
+      "package": "khroma",
+      "version": "2.1.0",
+      "reason": "Mermaid's color library. Its package.json has no license field, but the package ships an MIT license file (node_modules/khroma/license, Copyright (c) 2019-present Fabio Spampinato, Andrew Maney). Reviewed for task 3.1."
+    }
+  ]
+}

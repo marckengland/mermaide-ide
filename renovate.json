@@ -1,0 +1,32 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Dependency updates under the stability rule (Requirement 46): exact pins, stable releases only, a 30-day minimum age (60 days for new majors), one PR per update, and security fixes allowed through without waiting.",
+  "extends": ["config:recommended"],
+  "rangeStrategy": "pin",
+  "ignoreUnstable": true,
+  "respectLatest": true,
+  "minimumReleaseAge": "30 days",
+  "internalChecksFilter": "strict",
+  "separateMajorMinor": true,
+  "separateMinorPatch": true,
+  "separateMultipleMajor": true,
+  "prConcurrentLimit": 5,
+  "commitBody": "Signed-off-by: Renovate Bot <bot@renovateapp.com>",
+  "packageRules": [
+    {
+      "description": "A new major waits 60 days.",
+      "matchUpdateTypes": ["major"],
+      "minimumReleaseAge": "60 days"
+    },
+    {
+      "description": "Pin GitHub Actions to commit SHAs.",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "minimumReleaseAge": null,
+    "labels": ["security"]
+  }
+}

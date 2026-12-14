@@ -1,0 +1,105 @@
+/* The Privacy page. Native form controls styled with theme variables only, like the hook form. */
+main {
+  max-width: 1100px;
+}
+section > p.hint {
+  max-width: 72ch;
+}
+h3 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 18px 0 6px;
+}
+ul.scope {
+  max-width: 80ch;
+  padding-inline-start: 20px;
+  margin: 0;
+}
+ul.scope li {
+  margin: 4px 0;
+}
+label.choice {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0;
+}
+label.toggle {
+  font-weight: 600;
+}
+input[type="checkbox"] {
+  accent-color: var(--vscode-checkbox-selectBackground, var(--vscode-focusBorder));
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+ul.hosts {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+}
+ul.hosts li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 0;
+}
+code {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+.field > label {
+  font-weight: 600;
+}
+.field p.hint {
+  margin: 0;
+}
+.row-actions.start {
+  justify-content: start;
+}
+.field-error {
+  margin: 0;
+  padding-inline-start: 6px;
+  border-inline-start: 3px solid var(--vscode-errorForeground);
+}
+input[type="text"],
+select {
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-editorWidget-border, var(--vscode-panel-border)));
+  border-radius: 2px;
+  padding: 4px 6px;
+  max-width: 100%;
+}
+select {
+  color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground));
+  background: var(--vscode-dropdown-background, var(--vscode-input-background));
+}
+input[aria-invalid="true"] {
+  border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+}
+input:focus-visible,
+select:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+input:disabled {
+  opacity: 0.7;
+}
+td.text {
+  text-align: start;
+  max-width: 24em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+tr.blocked th,
+tr.blocked td {
+  font-weight: 600;
+}

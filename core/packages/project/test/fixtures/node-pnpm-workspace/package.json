@@ -1,0 +1,11 @@
+{
+  "name": "monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "jest": "30.0.0"
+  }
+}

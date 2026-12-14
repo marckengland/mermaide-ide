@@ -1,0 +1,13 @@
+import { expect, it } from "vitest";
+import { validateData } from "../../../../../schemas/validate.mjs";
+import { validateManifest } from "../../src/packages/manifest.ts";
+
+export const manifest = (extra: Record<string, unknown> = {}) => ({ name: "fixture", publisher: "acme", version: "1.2.3", type: "skill", license: "Apache-2.0", engines: { mermaide: ">=1.0.0 <2" }, capabilities: {}, files: ["LICENSE", "skills/**"], contributes: { skills: ["skills/*"] }, ...extra });
+it.each(["pearl", "skill", "agent", "command-pack", "hook-pack", "steering-pack", "prompt-pack", "connector", "model-provider", "plugin", "theme"])("validates the published and runtime manifest for %s", type => { const value = manifest({ type, ...(["plugin", "connector", "model-provider"].includes(type) ? { main: "index.js" } : {}) }); expect(validateData("package", value)).toEqual([]); expect(validateManifest(value).type).toBe(type); });
+it("requires explicit capabilities and an entry point for executable kinds", () => { const value = manifest(); delete (value as any).capabilities; expect(validateData("package", value).length).toBeGreaterThan(0); expect(() => validateManifest(value)).toThrow(); for (const type of ["plugin", "connector", "model-provider"]) expect(() => validateManifest(manifest({ type }))).toThrow(); });
+it.each(["01.2.3", "1.2", "1.2.3-01", "1.2.3-a..b"])("refuses invalid semver %s", version => expect(() => validateManifest(manifest({ version }))).toThrow());
+it.each(["../private", "/etc/passwd", "x\\y", "x/../secret", "C:/private", "x//y"])("refuses unsafe declared file paths %s", path => { expect(() => validateManifest(manifest({ files: [path] }))).toThrow(); expect(() => validateManifest(manifest({ main: path }))).toThrow(); expect(() => validateManifest(manifest({ contributes: { skills: [path] } }))).toThrow(); });
+it("rejects ambiguous or unsafe capability declarations without accepting URL credentials", () => { for (const capabilities of [{ network: ["https://user:secret@example.com"] }, { fs: { read: ["${workspace}/../private"] } }, { shell: ["echo ok\nrm -rf ."] }, { secrets: ["token=value"] }]) expect(() => validateManifest(manifest({ capabilities }))).toThrow(); });
+it("keeps the schema's legacy missing-version semantics without accepting a future version", () => { expect(validateManifest(manifest()).manifestVersion).toBeUndefined(); expect(() => validateManifest(manifest({ manifestVersion: 2 }))).toThrow(); });
+it("refuses invalid UTF-8 path spellings",()=>expect(()=>validateManifest(manifest({files:["skills/\ud800.md"]}))).toThrow());
+it("rejects brace expansion without attempting to expand the declared pattern",()=>expect(()=>validateManifest(manifest({files:["{a,b}".repeat(12)]}))).toThrow());

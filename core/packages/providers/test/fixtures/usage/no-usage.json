@@ -1,0 +1,13 @@
+{
+  "note": "An OpenAI-compatible server that ignores include_usage: every count is null and the record is incomplete.",
+  "provider": {
+    "sdk": "openai-compatible"
+  },
+  "path": "/v1/chat/completions",
+  "body": "data: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [{\"index\": 0, \"delta\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": null}]}\n\ndata: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"stop\"}]}\n\ndata: [DONE]\n\n",
+  "expect": {
+    "input": null,
+    "output": null,
+    "incomplete": true
+  }
+}

@@ -1,0 +1,35 @@
+Mermaide patch 00-cloud-build-cross-spawn
+Written for Mermaide (Apache-2.0). Pin the Code-OSS build tools to cross-spawn
+7.1.1 for GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f on Windows.
+
+diff --git a/build/package-lock.json b/build/package-lock.json
+index 903a655..65cc00f 100644
+--- a/build/package-lock.json
++++ b/build/package-lock.json
+@@ -2922,9 +2922,9 @@
+       "devOptional": true
+     },
+     "node_modules/cross-spawn": {
+-      "version": "7.0.6",
+-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
+-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
++      "version": "7.1.1",
++      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.1.tgz",
++      "integrity": "sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==",
+       "dev": true,
+       "license": "MIT",
+       "dependencies": {
+diff --git a/build/package.json b/build/package.json
+index b642b42..abce2c9 100644
+--- a/build/package.json
++++ b/build/package.json
+@@ -79,7 +79,8 @@
+     "path-scurry": {
+       "lru-cache": "11.2.1"
+     },
+-    "yauzl": "^3.3.1"
++    "yauzl": "^3.3.1",
++    "cross-spawn": "7.1.1"
+   },
+   "allowScripts": {
+     "@vscode/vsce-sign@2.1.0": true,

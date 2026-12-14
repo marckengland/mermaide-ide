@@ -1,0 +1,74 @@
+Mermaide patch 20-builtin-localization
+SPDX-License-Identifier: MIT
+Written for Mermaide; the surrounding Code-OSS source retains its MIT license.
+Source: microsoft/vscode, pinned by build/upstream.json (MIT).
+Changes: keep built-in Mermaide community bundles on the native display-language
+path. Other built-ins remain unchanged.
+
+diff --git a/src/vs/workbench/api/common/extHostLocalizationService.ts b/src/vs/workbench/api/common/extHostLocalizationService.ts
+--- a/src/vs/workbench/api/common/extHostLocalizationService.ts
++++ b/src/vs/workbench/api/common/extHostLocalizationService.ts
+@@ -12,6 +12,7 @@
+ import { ExtHostLocalizationShape, IStringDetails, MainContext, MainThreadLocalizationShape } from './extHost.protocol.js';
+ import { IExtHostInitDataService } from './extHostInitDataService.js';
+ import { IExtHostRpcService } from './extHostRpcService.js';
++import { loadMermaideMessages } from './mermaideLocalization.js';
+ 
+ export class ExtHostLocalizationService implements ExtHostLocalizationShape {
+ 	readonly _serviceBrand: undefined;
+@@ -68,6 +69,18 @@
+ 			return;
+ 		}
+ 
++		if (extension.isBuiltin && extension.identifier.value === 'mermaide.mermaide' && extension.l10n) {
++			const bundle = await loadMermaideMessages(this.currentLanguage, async locale => {
++				const uri = URI.revive(await this._proxy.$fetchBuiltInBundleUri(extension.identifier.value, locale));
++				return uri ? { uri, text: await this._proxy.$fetchBundleContents(uri) } : undefined;
++			}, async locale => {
++				const uri = URI.joinPath(extension.extensionLocation, extension.l10n!, `bundle.l10n.${locale}.json`);
++				return { uri, text: await this._proxy.$fetchBundleContents(uri) };
++			});
++			if (bundle) { this.bundleCache.set(extension.identifier.value, bundle); }
++			return;
++		}
++
+ 		let contents: { [key: string]: string } | undefined;
+ 		const bundleUri = await this.getBundleLocation(extension);
+ 		if (!bundleUri) {
+diff --git a/src/vs/workbench/api/common/mermaideLocalization.ts b/src/vs/workbench/api/common/mermaideLocalization.ts
+new file mode 100644
+--- /dev/null
++++ b/src/vs/workbench/api/common/mermaideLocalization.ts
+@@ -0,0 +1,32 @@
++/*---------------------------------------------------------------------------------------------
++ * Copyright (c) Mermaide contributors. All rights reserved.
++ * Licensed under the MIT License. See License.txt in the project root for license information.
++ *--------------------------------------------------------------------------------------------*/
++
++type BundleSource<T> = { uri: T; text: string };
++/** A Mermaide-only fallback; other built-ins retain Code-OSS language-pack lookup. */
++export async function loadMermaideMessages<T>(language: string, readPack: (locale: string) => Promise<BundleSource<T> | undefined>, readEmbedded: (locale: string) => Promise<BundleSource<T> | undefined>): Promise<{ uri: T; contents: Record<string, string> } | undefined> {
++	if (!/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(language)) { return undefined; }
++	const parts = language.toLowerCase().split('-');
++	while (parts.length) {
++		const locale = parts.join('-');
++		for (const [read, packed] of [[readPack, true], [readEmbedded, false]] as const) {
++			try {
++				const source = await read(locale);
++				if (!source || source.text.length > 2 * 1024 * 1024) { continue; }
++				const parsed = JSON.parse(source.text);
++				const values = packed ? parsed?.contents?.bundle : parsed;
++				if (!values || typeof values !== 'object' || Array.isArray(values)) { continue; }
++				const contents: Record<string, string> = Object.create(null);
++				const placeholders = (value: string) => [...value.matchAll(/\{(\d+)\}/g)].map(match => match[1]).sort().join(',');
++				for (const [key, value] of Object.entries(values).slice(0, 10000)) {
++					if (['__proto__', 'prototype', 'constructor'].includes(key) || key.length > 4096 || typeof value !== 'string' || !value.trim() || value.length > 65536 || placeholders(key) !== placeholders(value)) { continue; }
++					contents[key] = value;
++				}
++				if (Object.keys(contents).length) { return { uri: source.uri, contents }; }
++			} catch { /* Missing or malformed community text falls back to the next source, then English. */ }
++		}
++		parts.pop();
++	}
++	return undefined;
++}

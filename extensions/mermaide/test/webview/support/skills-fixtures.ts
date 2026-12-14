@@ -1,0 +1,14 @@
+import type { SkillInventory, SkillUpdatePlan } from "@mermaide/protocol";
+const manual = { mode: "manual" as const, patterns: [], reason: "Manual invocation only." };
+const source = { kind: "repository" as const, location: "https://example.invalid/skills", ref: "main", revision: "revision-1", sha256: "a".repeat(64) };
+const shadow = { key: "user:example", source: { ...source, kind: "folder" as const, location: "/user/skills/example", sha256: "b".repeat(64) }, activation: manual, version: "0.9", status: "shadowed" as const };
+export const skillsFixture: SkillInventory = {
+  skills: [{ key: "workspace:example", name: "Example skill", description: "A reusable workflow for reviewing TypeScript projects with explicit user approval.", scope: "workspace", source, activation: manual, version: "1.0", status: "manual", findings: [], missingTools: [], warnings: ["The source permits manual invocation only."], shadows: [shadow] }],
+  suggestions: [{ id: "suggestion-1", name: "TypeScript helper", description: "A workflow matched to this project's TypeScript stack.", stack: ["typescript"], source: { kind: "repository", location: "https://example.invalid/typescript-skills", ref: "stable" }, reason: "TypeScript was detected." }], stack: ["typescript"],
+  workspaceTrusted: false, externalAgentNotice: "External agents must use the reviewed config transaction API.",
+  reviews: [{ id: "config-1", kind: "steering", scope: "workspace", source: { connector: "mermaide", path: ".mermaide/steering/rules.md" }, reviewId: "review-1", reviewHash: "c".repeat(64), files: { ".mermaide/steering/rules.md": "d".repeat(64) }, findingsHash: "e".repeat(64), findings: [{ id: "finding-1", category: "network", severity: "warn", file: "rules.md", line: 3, message: "References a network host.", hosts: ["example.invalid"] }], status: "quarantined", changes: [{ path: "rules.md", beforeSha256: "a".repeat(64), afterSha256: "d".repeat(64), before: "Trusted instructions", after: "Changed instructions" }] }],
+};
+export const skillPlanFixture: SkillUpdatePlan = {
+  id: "plan-1", approvalHash: "f".repeat(64), operation: "update", skillKey: "workspace:example", name: "Example skill", source: { ...source, revision: "revision-2", sha256: "b".repeat(64) }, target: ".mermaide/skills/example", beforeActivation: manual, afterActivation: manual,
+  files: [{ path: "SKILL.md", beforeSha256: "a".repeat(64), afterSha256: "b".repeat(64), before: "# Before\nKeep manually maintained instructions.", after: "# After\nReviewed replacement instructions." }], conflicts: [], missingTools: ["AskQuestion"], findings: [{ id: "scan-1", category: "audit", severity: "info", file: "SKILL.md", line: null, message: "Optional audit unavailable.", hosts: [] }], shadows: [shadow], restoreVersions: [{ id: "locked-1", revision: "revision-1", sha256: "a".repeat(64) }], canApply: true,
+};

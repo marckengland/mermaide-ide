@@ -1,0 +1,1402 @@
+{
+  "name": "mermaide",
+  "displayName": "%manifest.displayName%",
+  "description": "%manifest.description%",
+  "version": "0.0.0",
+  "private": true,
+  "publisher": "mermaide",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/marckengland/mermaide-ide"
+  },
+  "engines": {
+    "vscode": "^1.134.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onView:mermaide.chat",
+    "onWebviewPanel:mermaide.chat.editor",
+    "onView:mermaide.changes",
+    "onView:mermaide.mcp",
+    "onView:mermaide.specs",
+    "onView:mermaide.skills",
+    "onView:mermaide.processes",
+    "onView:mermaide.doctor"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "mermaide.messaging.setup",
+        "title": "%command.messaging.setup%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.routing.configure",
+        "title": "%command.routing.configure%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.routing.scorecard",
+        "title": "%command.routing.scorecard%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.externalAgents.open",
+        "title": "%command.externalAgents.open%",
+        "category": "%command.category%",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "mermaide.board.open",
+        "title": "%command.board.open%",
+        "category": "%command.category%",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "mermaide.companion.pair",
+        "title": "%command.companion.pair%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.companion.review",
+        "title": "%command.companion.review%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.companion.copyCode",
+        "title": "%command.companion.copyCode%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.companion.handoff",
+        "title": "%command.companion.handoff%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.specs.map",
+        "title": "%command.specs.map%",
+        "category": "Mermaide",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "mermaide.core.showLogs",
+        "title": "%command.core.showLogs%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.core.restart",
+        "title": "%command.core.restart%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.core.status",
+        "title": "%command.core.status%",
+        "category": "%command.category%",
+        "enablement": "false"
+      },
+      {
+        "command": "mermaide.memory.open",
+        "title": "%command.memory.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.decisions.open",
+        "title": "%command.decisions.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.usage.open",
+        "title": "%command.usage.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.settings.open",
+        "title": "%command.settings.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.connectors.open",
+        "title": "%command.connectors.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.privacy.open",
+        "title": "%command.privacy.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.setup.project",
+        "title": "%command.setup.project%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.project.review",
+        "title": "%command.project.review%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.specs.runTask",
+        "title": "%command.specs.runTask%",
+        "category": "%command.category%",
+        "icon": "$(play)"
+      },
+      {
+        "command": "mermaide.specs.runTaskWith",
+        "title": "%command.specs.runTaskWith%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.specs.runAllTasks",
+        "title": "%command.specs.runAllTasks%",
+        "category": "%command.category%",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "mermaide.specs.stopTasks",
+        "title": "%command.specs.stopTasks%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.specs.showReceipt",
+        "title": "%command.specs.showReceipt%",
+        "category": "%command.category%",
+        "icon": "$(output)"
+      },
+      {
+        "command": "mermaide.specs.offerPropertyTests",
+        "title": "%command.specs.offerPropertyTests%",
+        "category": "%command.category%",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "mermaide.specs.executePlan",
+        "title": "%command.specs.executePlan%",
+        "category": "%command.category%",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "mermaide.specs.reproduceBug",
+        "title": "%command.specs.reproduceBug%",
+        "category": "%command.category%",
+        "icon": "$(bug)"
+      },
+      {
+        "command": "mermaide.specs.fixBug",
+        "title": "%command.specs.fixBug%",
+        "category": "%command.category%",
+        "icon": "$(wrench)"
+      },
+      {
+        "command": "mermaide.specs.stopBugFix",
+        "title": "%command.specs.stopBugFix%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.specs.refresh",
+        "title": "%command.specs.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.specs.draft",
+        "title": "%command.specs.draft%",
+        "category": "%command.category%",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "mermaide.specs.approve",
+        "title": "%command.specs.approve%",
+        "category": "%command.category%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "mermaide.specs.requestChanges",
+        "title": "%command.specs.requestChanges%",
+        "category": "%command.category%",
+        "icon": "$(comment)"
+      },
+      {
+        "command": "mermaide.specs.reapprove",
+        "title": "%command.specs.reapprove%",
+        "category": "%command.category%",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "mermaide.specs.regenerate",
+        "title": "%command.specs.regenerate%",
+        "category": "%command.category%",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "mermaide.usage.status",
+        "title": "%command.usage.status%",
+        "category": "%command.category%",
+        "enablement": "false"
+      },
+      {
+        "command": "mermaide.sandbox.status",
+        "title": "%command.sandbox.status%",
+        "category": "%command.category%",
+        "enablement": "false"
+      },
+      {
+        "command": "mermaide.focus.toggle",
+        "title": "%command.focus.toggle%",
+        "category": "%command.category%",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "mermaide.chat.openInEditor",
+        "title": "%command.chat.openInEditor%",
+        "category": "%command.category%",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "mermaide.changes.openDiff",
+        "title": "%command.changes.openDiff%",
+        "category": "%command.category%",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "mermaide.changes.acceptHunk",
+        "title": "%command.changes.acceptHunk%",
+        "category": "%command.category%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "mermaide.changes.rejectHunk",
+        "title": "%command.changes.rejectHunk%",
+        "category": "%command.category%",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "mermaide.changes.acceptAll",
+        "title": "%command.changes.acceptAll%",
+        "category": "%command.category%",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "mermaide.changes.rejectAll",
+        "title": "%command.changes.rejectAll%",
+        "category": "%command.category%",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "mermaide.changes.refresh",
+        "title": "%command.changes.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.dogfood.report",
+        "title": "%command.dogfood.report%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.hooks.refresh",
+        "title": "%command.hooks.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.hooks.create",
+        "title": "%command.hooks.create%",
+        "category": "%command.category%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mermaide.hooks.createFromDescription",
+        "title": "%command.hooks.createFromDescription%",
+        "category": "%command.category%",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "mermaide.hooks.addStarter",
+        "title": "%command.hooks.addStarter%",
+        "category": "%command.category%",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "mermaide.hooks.openFile",
+        "title": "%command.hooks.openFile%",
+        "category": "%command.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "mermaide.hooks.enable",
+        "title": "%command.hooks.enable%",
+        "category": "%command.category%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "mermaide.hooks.disable",
+        "title": "%command.hooks.disable%",
+        "category": "%command.category%",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "mermaide.hooks.run",
+        "title": "%command.hooks.run%",
+        "category": "%command.category%",
+        "icon": "$(play)"
+      },
+      {
+        "command": "mermaide.hooks.delete",
+        "title": "%command.hooks.delete%",
+        "category": "%command.category%",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "mermaide.mcp.refresh",
+        "title": "%command.mcp.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.mcp.enable",
+        "title": "%command.mcp.enable%",
+        "category": "%command.category%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "mermaide.mcp.disable",
+        "title": "%command.mcp.disable%",
+        "category": "%command.category%",
+        "icon": "$(circle-slash)"
+      },
+      {
+        "command": "mermaide.mcp.reconnect",
+        "title": "%command.mcp.reconnect%",
+        "category": "%command.category%",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "mermaide.mcp.signIn",
+        "title": "%command.mcp.signIn%",
+        "category": "%command.category%",
+        "icon": "$(sign-in)"
+      },
+      {
+        "command": "mermaide.mcp.openConfig",
+        "title": "%command.mcp.openConfig%",
+        "category": "%command.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "mermaide.mcp.addStarter",
+        "title": "%command.mcp.addStarter%",
+        "category": "%command.category%",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mermaide.addSelectionToChat",
+        "title": "%command.editor.addSelection%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.newSessionWithSelection",
+        "title": "%command.editor.newSession%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.editor.explain",
+        "title": "%command.editor.explain%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.editor.fix",
+        "title": "%command.editor.fix%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.editor.comment",
+        "title": "%command.editor.comment%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.editor.optimize",
+        "title": "%command.editor.optimize%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.editor.tests",
+        "title": "%command.editor.tests%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.editor.askToFix",
+        "title": "%command.editor.askToFix%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.pearls.open",
+        "title": "%command.pearls.open%",
+        "category": "%command.category%",
+        "icon": "$(package)"
+      },
+      {
+        "command": "mermaide.pearls.installFolder",
+        "title": "%command.pearls.installFolder%",
+        "category": "%command.category%",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "mermaide.skills.open",
+        "title": "%command.skills.open%",
+        "category": "%command.category%",
+        "icon": "$(book)"
+      },
+      {
+        "command": "mermaide.skills.refresh",
+        "title": "%command.skills.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.skills.reviewConfig",
+        "title": "%command.skills.reviewConfig%",
+        "category": "%command.category%",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "mermaide.skills.installFolder",
+        "title": "%command.skills.installFolder%",
+        "category": "%command.category%",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "mermaide.editor.generateCommitMessage",
+        "title": "%command.editor.generateCommitMessage%",
+        "category": "Mermaide",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "mermaide.specs.openSource",
+        "title": "%command.specs.openSource%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.processes.refresh",
+        "title": "%command.processes.refresh%",
+        "category": "Mermaide",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.processes.stop",
+        "title": "%command.processes.stop%",
+        "category": "Mermaide",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "mermaide.processes.openOutput",
+        "title": "%command.processes.openOutput%",
+        "category": "Mermaide",
+        "icon": "$(output)"
+      },
+      {
+        "command": "mermaide.processes.keep",
+        "title": "%command.processes.keep%",
+        "category": "Mermaide",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "mermaide.processes.endSession",
+        "title": "%command.processes.endSession%",
+        "category": "Mermaide",
+        "icon": "$(close-all)"
+      },
+      {
+        "command": "mermaide.chat.openInCli",
+        "title": "%command.chat.openInCli%",
+        "category": "%command.category%",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "mermaide.onboarding.start",
+        "title": "%command.onboarding.start%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.storage.open",
+        "title": "%command.storage.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.prepare",
+        "title": "%command.worktrees.prepare%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.open",
+        "title": "%command.worktrees.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.terminal",
+        "title": "%command.worktrees.terminal%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.complete",
+        "title": "%command.worktrees.complete%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.review",
+        "title": "%command.worktrees.review%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.merge",
+        "title": "%command.worktrees.merge%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.remove",
+        "title": "%command.worktrees.remove%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.worktrees.settings",
+        "title": "%command.worktrees.settings%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.billing.storeCredential",
+        "title": "%command.billing.storeCredential%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.reviews.open",
+        "title": "%command.reviews.open%",
+        "category": "Mermaide"
+      },
+      {
+        "command": "mermaide.specs.gitWorkflow",
+        "title": "%command.specs.gitWorkflow%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.localModels.open",
+        "title": "%command.localModels.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.crew.setup",
+        "title": "%command.crew.setup%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.crew.dispatch",
+        "title": "%command.crew.dispatch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.crew.dashboard",
+        "title": "%command.crew.dashboard%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.audit.open",
+        "title": "%command.audit.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.doctor.open",
+        "title": "%command.doctor.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.doctor.refresh",
+        "title": "%command.doctor.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mermaide.doctor.exportSupport",
+        "title": "%command.doctor.exportSupport%",
+        "category": "%command.category%",
+        "icon": "$(export)"
+      },
+      {
+        "command": "mermaide.api.open",
+        "title": "%command.api.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "mermaide.marketplace.open",
+        "title": "%command.marketplace.open%",
+        "category": "%command.category%"
+      }
+    ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "mermaide",
+          "title": "%container.mermaide%",
+          "icon": "$(comment-discussion)"
+        }
+      ]
+    },
+    "views": {
+      "mermaide": [
+        {
+          "type": "webview",
+          "id": "mermaide.chat",
+          "name": "%view.chat%",
+          "icon": "$(comment-discussion)"
+        },
+        {
+          "id": "mermaide.changes",
+          "name": "%view.changes%",
+          "icon": "$(diff-multiple)"
+        },
+        {
+          "id": "mermaide.hooks",
+          "name": "%view.hooks%",
+          "icon": "$(zap)",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "mermaide.mcp",
+          "name": "%view.mcp%",
+          "icon": "$(plug)"
+        },
+        {
+          "id": "mermaide.specs",
+          "name": "%view.specs%",
+          "icon": "$(notebook)"
+        },
+        {
+          "id": "mermaide.skills",
+          "name": "%view.skills%",
+          "icon": "$(book)",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "mermaide.processes",
+          "name": "%view.processes%",
+          "icon": "$(terminal)"
+        },
+        {
+          "id": "mermaide.doctor",
+          "name": "%view.doctor%",
+          "icon": "$(pulse)"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "mermaide.chat.openInEditor",
+          "when": "view == mermaide.chat",
+          "group": "navigation"
+        },
+        {
+          "command": "mermaide.changes.acceptAll",
+          "when": "view == mermaide.changes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.changes.rejectAll",
+          "when": "view == mermaide.changes",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mermaide.changes.refresh",
+          "when": "view == mermaide.changes",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mermaide.hooks.create",
+          "when": "view == mermaide.hooks",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.hooks.createFromDescription",
+          "when": "view == mermaide.hooks",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mermaide.hooks.refresh",
+          "when": "view == mermaide.hooks",
+          "group": "navigation@3"
+        },
+        {
+          "command": "mermaide.hooks.addStarter",
+          "when": "view == mermaide.hooks",
+          "group": "more@1"
+        },
+        {
+          "command": "mermaide.mcp.addStarter",
+          "when": "view == mermaide.mcp",
+          "group": "navigation@0"
+        },
+        {
+          "command": "mermaide.mcp.openConfig",
+          "when": "view == mermaide.mcp",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.mcp.refresh",
+          "when": "view == mermaide.mcp",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mermaide.specs.refresh",
+          "when": "view == mermaide.specs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.skills.open",
+          "when": "view == mermaide.skills",
+          "group": "navigation"
+        },
+        {
+          "command": "mermaide.skills.refresh",
+          "when": "view == mermaide.skills",
+          "group": "navigation"
+        },
+        {
+          "command": "mermaide.processes.refresh",
+          "when": "view == mermaide.processes",
+          "group": "navigation"
+        },
+        {
+          "command": "mermaide.doctor.refresh",
+          "when": "view == mermaide.doctor",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.doctor.exportSupport",
+          "when": "view == mermaide.doctor",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "mermaide.specs.map",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide[.](spec|specDocument|specTask);/",
+          "group": "spec@0"
+        },
+        {
+          "command": "mermaide.changes.acceptHunk",
+          "when": "view == mermaide.changes && viewItem == mermaide.hunk",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.changes.rejectHunk",
+          "when": "view == mermaide.changes && viewItem == mermaide.hunk",
+          "group": "inline@2"
+        },
+        {
+          "command": "mermaide.changes.acceptHunk",
+          "when": "view == mermaide.changes && viewItem == mermaide.hunk",
+          "group": "review@1"
+        },
+        {
+          "command": "mermaide.changes.rejectHunk",
+          "when": "view == mermaide.changes && viewItem == mermaide.hunk",
+          "group": "review@2"
+        },
+        {
+          "command": "mermaide.changes.acceptAll",
+          "when": "view == mermaide.changes && viewItem == mermaide.turn.pending",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.changes.rejectAll",
+          "when": "view == mermaide.changes && viewItem == mermaide.turn.pending",
+          "group": "inline@2"
+        },
+        {
+          "command": "mermaide.changes.acceptAll",
+          "when": "view == mermaide.changes && viewItem == mermaide.turn.pending",
+          "group": "review@1"
+        },
+        {
+          "command": "mermaide.changes.rejectAll",
+          "when": "view == mermaide.changes && viewItem == mermaide.turn.pending",
+          "group": "review@2"
+        },
+        {
+          "command": "mermaide.changes.openDiff",
+          "when": "view == mermaide.changes && viewItem == mermaide.file",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.hooks.run",
+          "when": "view == mermaide.hooks && viewItem =~ /^mermaide\\.hook;enabled;command;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.hooks.addStarter",
+          "when": "view == mermaide.hooks && viewItem == mermaide.hookStarter;addable",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.hooks.openFile",
+          "when": "view == mermaide.hooks && viewItem =~ /^mermaide\\.hook;/",
+          "group": "hook@1"
+        },
+        {
+          "command": "mermaide.hooks.run",
+          "when": "view == mermaide.hooks && viewItem =~ /^mermaide\\.hook;enabled;command;/",
+          "group": "hook@2"
+        },
+        {
+          "command": "mermaide.hooks.enable",
+          "when": "view == mermaide.hooks && viewItem =~ /^mermaide\\.hook;disabled;.*;editable$/",
+          "group": "hook@3"
+        },
+        {
+          "command": "mermaide.hooks.disable",
+          "when": "view == mermaide.hooks && viewItem =~ /^mermaide\\.hook;enabled;.*;editable$/",
+          "group": "hook@3"
+        },
+        {
+          "command": "mermaide.hooks.delete",
+          "when": "view == mermaide.hooks && viewItem =~ /^mermaide\\.hook;.*;editable$/",
+          "group": "hook@4"
+        },
+        {
+          "command": "mermaide.hooks.addStarter",
+          "when": "view == mermaide.hooks && viewItem == mermaide.hookStarter;addable",
+          "group": "hook@1"
+        },
+        {
+          "command": "mermaide.mcp.signIn",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;needs_auth;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.mcp.reconnect",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;failed;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.mcp.enable",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;disabled;/",
+          "group": "mcp@1"
+        },
+        {
+          "command": "mermaide.mcp.disable",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;(connected|connecting|failed|needs_auth);/",
+          "group": "mcp@1"
+        },
+        {
+          "command": "mermaide.mcp.reconnect",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;(connected|connecting|failed|needs_auth);/",
+          "group": "mcp@2"
+        },
+        {
+          "command": "mermaide.mcp.signIn",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;(connected|connecting|failed|needs_auth);http$/",
+          "group": "mcp@3"
+        },
+        {
+          "command": "mermaide.mcp.openConfig",
+          "when": "view == mermaide.mcp && viewItem =~ /^mermaide\\.mcpServer;/",
+          "group": "mcp@4"
+        },
+        {
+          "command": "mermaide.mcp.disable",
+          "when": "view == mermaide.mcp && viewItem == mermaide.mcpSuggestion",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.mcp.disable",
+          "when": "view == mermaide.mcp && viewItem == mermaide.mcpSuggestion",
+          "group": "mcp@1"
+        },
+        {
+          "command": "mermaide.specs.runAllTasks",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.spec;[^;]+;[^;]+;editable;tasks$/",
+          "group": "spec@1"
+        },
+        {
+          "command": "mermaide.specs.offerPropertyTests",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.spec;[^;]+;[^;]+;editable;tasks$/",
+          "group": "spec@2"
+        },
+        {
+          "command": "mermaide.specs.showReceipt",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.spec;.*;tasks$/",
+          "group": "spec@3"
+        },
+        {
+          "command": "mermaide.specs.executePlan",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.spec;plan;(plan|executing|done);editable;/",
+          "group": "spec@1"
+        },
+        {
+          "command": "mermaide.specs.reproduceBug",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.spec;bugfix;(bugfix|executing|stale);editable;/",
+          "group": "spec@1"
+        },
+        {
+          "command": "mermaide.specs.fixBug",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.spec;bugfix;(bugfix|executing);editable;/",
+          "group": "spec@2"
+        },
+        {
+          "command": "mermaide.specs.draft",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;continuation;editable$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.specs.approve",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;review;editable$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.specs.approve",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;review;editable$/",
+          "group": "document@1"
+        },
+        {
+          "command": "mermaide.specs.requestChanges",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;review;editable$/",
+          "group": "document@2"
+        },
+        {
+          "command": "mermaide.specs.reapprove",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;stale;editable$/",
+          "group": "document@1"
+        },
+        {
+          "command": "mermaide.specs.regenerate",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;stale;editable$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.specs.regenerate",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specDocument;[^;]+;stale;editable$/",
+          "group": "document@2"
+        },
+        {
+          "command": "mermaide.specs.runTask",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specTask;(open|in_progress);editable$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.specs.runTask",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specTask;(open|in_progress);editable$/",
+          "group": "task@1"
+        },
+        {
+          "command": "mermaide.specs.runTaskWith",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specTask;(open|in_progress);editable$/",
+          "group": "task@2"
+        },
+        {
+          "command": "mermaide.specs.showReceipt",
+          "when": "view == mermaide.specs && viewItem =~ /^mermaide\\.specTask;/",
+          "group": "task@2"
+        },
+        {
+          "command": "mermaide.processes.stop",
+          "when": "view == mermaide.processes && viewItem =~ /^mermaideProcess[.]running/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mermaide.processes.openOutput",
+          "when": "view == mermaide.processes && viewItem =~ /^mermaideProcess[.]/",
+          "group": "process@1"
+        },
+        {
+          "command": "mermaide.processes.keep",
+          "when": "view == mermaide.processes && viewItem =~ /^mermaideProcess[.]running/",
+          "group": "process@2"
+        },
+        {
+          "command": "mermaide.processes.endSession",
+          "when": "view == mermaide.processes && viewItem =~ /^mermaideProcess[.]running/",
+          "group": "process@3"
+        },
+        {
+          "command": "mermaide.specs.gitWorkflow",
+          "when": "view == mermaide.specs && viewItem =~ /mermaide\\.spec;/",
+          "group": "workflow@9"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "mermaide.changes.openDiff",
+          "when": "false"
+        },
+        {
+          "command": "mermaide.hooks.openFile",
+          "when": "focusedView == mermaide.hooks"
+        },
+        {
+          "command": "mermaide.hooks.enable",
+          "when": "focusedView == mermaide.hooks"
+        },
+        {
+          "command": "mermaide.hooks.disable",
+          "when": "focusedView == mermaide.hooks"
+        },
+        {
+          "command": "mermaide.hooks.run",
+          "when": "focusedView == mermaide.hooks"
+        },
+        {
+          "command": "mermaide.hooks.delete",
+          "when": "focusedView == mermaide.hooks"
+        },
+        {
+          "command": "mermaide.specs.draft",
+          "when": "focusedView == mermaide.specs"
+        },
+        {
+          "command": "mermaide.specs.approve",
+          "when": "mermaide.specs.banner == approve || focusedView == mermaide.specs"
+        },
+        {
+          "command": "mermaide.specs.requestChanges",
+          "when": "mermaide.specs.banner == approve || focusedView == mermaide.specs"
+        },
+        {
+          "command": "mermaide.specs.reapprove",
+          "when": "mermaide.specs.banner == stale || focusedView == mermaide.specs"
+        },
+        {
+          "command": "mermaide.specs.regenerate",
+          "when": "mermaide.specs.banner == stale || focusedView == mermaide.specs"
+        },
+        {
+          "command": "mermaide.addSelectionToChat",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.newSessionWithSelection",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.editor.explain",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.editor.fix",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.editor.comment",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.editor.optimize",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.editor.tests",
+          "when": "editorIsOpen && resourceScheme == file"
+        },
+        {
+          "command": "mermaide.editor.askToFix",
+          "when": "false"
+        },
+        {
+          "command": "mermaide.specs.openSource",
+          "when": "false"
+        },
+        {
+          "command": "mermaide.processes.stop",
+          "when": "focusedView == mermaide.processes"
+        },
+        {
+          "command": "mermaide.processes.openOutput",
+          "when": "focusedView == mermaide.processes"
+        },
+        {
+          "command": "mermaide.processes.keep",
+          "when": "focusedView == mermaide.processes"
+        },
+        {
+          "command": "mermaide.processes.endSession",
+          "when": "focusedView == mermaide.processes"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "mermaide.specs.approve",
+          "when": "mermaide.specs.banner == approve",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.specs.requestChanges",
+          "when": "mermaide.specs.banner == approve",
+          "group": "navigation@2"
+        },
+        {
+          "command": "mermaide.specs.reapprove",
+          "when": "mermaide.specs.banner == stale",
+          "group": "navigation@1"
+        },
+        {
+          "command": "mermaide.specs.regenerate",
+          "when": "mermaide.specs.banner == stale",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "mermaide.editor.actions",
+          "group": "1_mermaide",
+          "when": "resourceScheme == file"
+        }
+      ],
+      "mermaide.editor.actions": [
+        {
+          "command": "mermaide.addSelectionToChat",
+          "group": "1_chat@1"
+        },
+        {
+          "command": "mermaide.newSessionWithSelection",
+          "group": "1_chat@2"
+        },
+        {
+          "command": "mermaide.editor.explain",
+          "group": "2_actions@1"
+        },
+        {
+          "command": "mermaide.editor.fix",
+          "group": "2_actions@2"
+        },
+        {
+          "command": "mermaide.editor.comment",
+          "group": "2_actions@3"
+        },
+        {
+          "command": "mermaide.editor.optimize",
+          "group": "2_actions@4"
+        },
+        {
+          "command": "mermaide.editor.tests",
+          "group": "2_actions@5"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "mermaide.editor.generateCommitMessage",
+          "when": "scmProvider == git",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "mermaide.hooks.delete",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == mermaide.hooks && !inputFocus"
+      },
+      {
+        "command": "mermaide.changes.acceptHunk",
+        "key": "ctrl+alt+y",
+        "mac": "cmd+alt+y",
+        "when": "editorTextFocus && mermaide.changes.hunkAtCursor || focusedView == mermaide.changes"
+      },
+      {
+        "command": "mermaide.changes.rejectHunk",
+        "key": "ctrl+alt+n",
+        "mac": "cmd+alt+n",
+        "when": "editorTextFocus && mermaide.changes.hunkAtCursor || focusedView == mermaide.changes"
+      },
+      {
+        "command": "mermaide.addSelectionToChat",
+        "key": "ctrl+l",
+        "mac": "cmd+l",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "mermaide.newSessionWithSelection",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configurationDefaults": {
+      "diffEditor.codeLens": true
+    },
+    "configuration": {
+      "title": "%manifest.contributes.configuration.title%",
+      "properties": {
+        "mermaide.notifications.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.notifications.enabled.markdownDescription%"
+        },
+        "mermaide.mcp.schemaTokenThreshold": {
+          "type": "integer",
+          "default": 8000,
+          "minimum": 1,
+          "scope": "window",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.mcp.schemaTokenThreshold.markdownDescription%"
+        },
+        "mermaide.core.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.core.path.markdownDescription%"
+        },
+        "mermaide.gallery.serviceUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.gallery.serviceUrl.markdownDescription%"
+        },
+        "mermaide.gallery.itemUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.gallery.itemUrl.markdownDescription%"
+        },
+        "mermaide.gallery.latestUrlTemplate": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.gallery.latestUrlTemplate.markdownDescription%"
+        },
+        "mermaide.gallery.controlUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.gallery.controlUrl.markdownDescription%"
+        },
+        "mermaide.network.localOnly": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.network.localOnly.markdownDescription%"
+        },
+        "mermaide.network.localOnlyAllowHosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.network.localOnlyAllowHosts.markdownDescription%"
+        },
+        "mermaide.agent.replyLanguage": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.replyLanguage.markdownDescription%"
+        },
+        "mermaide.agent.loopGuards.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.loopGuards.enabled.markdownDescription%"
+        },
+        "mermaide.agent.loopGuards.readOnlyLimit": {
+          "type": "integer",
+          "default": 15,
+          "minimum": 0,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.loopGuards.readOnlyLimit.markdownDescription%"
+        },
+        "mermaide.agent.loopGuards.toolCallRepeats": {
+          "type": "integer",
+          "default": 5,
+          "minimum": 0,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.loopGuards.toolCallRepeats.markdownDescription%"
+        },
+        "mermaide.agent.loopGuards.textRepeats": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 0,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.loopGuards.textRepeats.markdownDescription%"
+        },
+        "mermaide.agent.loopGuards.modelCheck": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.loopGuards.modelCheck.markdownDescription%"
+        },
+        "mermaide.network.caFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.network.caFiles.markdownDescription%"
+        },
+        "mermaide.dogfood.record": {
+          "type": "boolean",
+          "default": true,
+          "scope": "machine",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.dogfood.record.markdownDescription%"
+        },
+        "mermaide.shell.defaultTimeoutSec": {
+          "type": "integer",
+          "default": 120,
+          "minimum": 1,
+          "maximum": 600,
+          "scope": "window",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.shell.defaultTimeoutSec.markdownDescription%"
+        },
+        "mermaide.agent.maxRewriteTokens": {
+          "type": "integer",
+          "default": 10000,
+          "minimum": 1,
+          "maximum": 1000000,
+          "scope": "window",
+          "markdownDescription": "%manifest.contributes.configuration.properties.mermaide.agent.maxRewriteTokens.markdownDescription%"
+        }
+      }
+    },
+    "submenus": [
+      {
+        "id": "mermaide.editor.actions",
+        "label": "%submenu.editor.actions%"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@mermaide/hooks": "0.0.0",
+    "@mermaide/lsp": "0.0.0",
+    "@mermaide/protocol": "0.0.0",
+    "@mermaide/telemetry": "0.0.0",
+    "@types/react": "19.2.18",
+    "@types/qrcode": "1.5.6",
+    "qrcode": "1.5.4",
+    "@types/react-dom": "19.2.7",
+    "@vitejs/plugin-react": "6.1.1",
+    "@vscode-elements/elements": "2.5.1",
+    "@vscode-elements/react-elements": "2.4.0",
+    "@vscode/l10n": "0.0.18",
+    "mermaid": "12.2.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "shiki": "4.4.3",
+    "vite": "8.2.4",
+    "zod": "4.6.7",
+    "zustand": "5.0.15",
+    "@mermaide/extension-api": "1.0.0"
+  },
+  "l10n": "./l10n",
+  "extensionKind": [
+    "workspace"
+  ]
+}

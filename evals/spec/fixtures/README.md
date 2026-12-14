@@ -1,0 +1,7 @@
+# Spec fixtures
+
+Inputs for the spec workflow agents' tests (task 5.2) and the prompt regression suite (task 5.8). R3.9 asks for the spec prompts to be derived from real Kiro spec folders and from github/spec-kit's templates; these are those sources.
+
+- `kiro/mermaide-ide/`: `requirements.md`, `design.md`, and `tasks.md` copied from this repo's `.kiro/specs/mermaide-ide/` (Apache-2.0, like the rest of the repo). It's a snapshot; the live spec keeps changing. `core/packages/engine/test/spec-fixtures.test.ts` checks that the formats the prompts prescribe are the ones this folder uses.
+- `spec-kit/`: `spec-template.md`, `plan-template.md`, and `tasks-template.md`, unmodified, from [github/spec-kit](https://github.com/github/spec-kit) at commit `68b94af0079b48071a6596568190997836e1290e` (`templates/`). They're MIT-licensed, Copyright GitHub, Inc.; the license text is in `spec-kit/LICENSE`. They're test data only: no prompt module copies their text, and the tests check which of their ideas the prompts cover.
+- `good/` and `bad/`: inputs for the spec lint (`core/packages/specs/src/lint.ts`, task 5.8). `npm run eval:spec` (`evals/spec/run.ts`, part of `npm run check`) requires every `good/<name>/` to lint clean and every `bad/<name>/` to produce exactly the finding keys in its `expected.json` (`bad/document/` has no documents on purpose). It then reports this repo's `.kiro/specs/mermaide-ide` per rule; that report fails the run only with `-- --strict`.

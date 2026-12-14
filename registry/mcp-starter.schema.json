@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mermaide:schema:v1:mcp-starter",
+  "title": "Starter MCP pack",
+  "description": "registry/mcp-starter.json (Requirement 6.6): the servers the MCP view offers to add in one click. Each mcpServer is a settings/mcp.json server entry; secrets appear only as $env:NAME references listed in keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "entries"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "envName": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description", "category", "license", "source", "keys", "mcpServer"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$", "description": "The server's name in settings/mcp.json." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "category": { "enum": ["starter", "add-on"], "description": "add-on marks optional hosted services, such as docs services (Requirement 6.6)." },
+        "license": { "type": "string", "pattern": "^[A-Za-z0-9.+-]+( (AND|OR) [A-Za-z0-9.+-]+)*$", "description": "SPDX expression." },
+        "source": { "type": "string", "format": "uri", "pattern": "^https://" },
+        "keys": { "type": "array", "items": { "$ref": "#/$defs/envName" }, "uniqueItems": true, "description": "The $env: names the entry uses; empty when it needs no key." },
+        "mcpServer": {
+          "allOf": [
+            { "$ref": "urn:mermaide:schema:v1:mcp#/$defs/server" },
+            {
+              "type": "object",
+              "properties": {
+                "url": { "type": "string", "pattern": "^https://" },
+                "disabled": false,
+                "autoApprove": false,
+                "env": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\$env:" } },
+                "headers": { "type": "object", "additionalProperties": { "type": "string", "pattern": "\\$env:" } }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

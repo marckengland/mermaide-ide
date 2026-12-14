@@ -1,0 +1,5 @@
+{
+  "$comment": "The official Node LTS release bundled with Mermaide for the Agent Core and the CLI (Requirement 46.4). Bump through the dependency policy.",
+  "version": "24.21.0",
+  "targets": ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "win-x64", "win-arm64"]
+}

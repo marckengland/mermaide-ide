@@ -1,0 +1,43 @@
+import { execFileSync } from "node:child_process";
+import { createServer } from "node:https";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import pino from "pino";
+import { createClient } from "@mermaide/protocol";
+import { serve } from "../../src/serve.ts";
+import { approveFixtureTrust } from "../fixture-trust.ts";
+import { marketplaceFixture } from "./support.ts";
+it("uses audited HTTPS and real Core configuration consumers for review, restart and signed revocation", async () => {
+ const seed = await marketplaceFixture(), cert = join(seed.root, "certificate.pem"), key = join(seed.root, "private.pem");
+ const priorKeychain = process.env.MERMAIDE_KEYCHAIN, priorCA = process.env.MERMAIDE_CA_FILES;
+ let core: import("../../src/serve.ts").RunningCore | undefined;
+ let fixture: Awaited<ReturnType<typeof marketplaceFixture>> | undefined;
+ const server = createServer({ key: "", cert: "" });
+ try {
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
+  server.setSecureContext({ key: readFileSync(key), cert: readFileSync(cert) });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve)); const address = server.address(); if (!address || typeof address === "string") throw Error("No registry fixture port");
+  fixture = await marketplaceFixture({ baseUrl: `https://127.0.0.1:${address.port}/registry/v1/`, now: new Date() });
+  server.on("request", (request, response) => { const bytes = fixture!.responses.get(fixture!.settings.baseUrl + request.url!.slice("/registry/v1/".length)); if (!bytes) { response.writeHead(404); response.end(); } else { response.writeHead(200); response.end(bytes); } });
+  const workspace = join(seed.root, "workspace"), dataDir = join(seed.root, "data"), configDir = join(seed.root, "config"); mkdirSync(workspace); mkdirSync(configDir, { mode: 0o700 });
+  const models = join(seed.root, "models.yaml"); writeFileSync(models, "version: 1\nproviders: {}\nmodels: {}\n");
+  process.env.MERMAIDE_KEYCHAIN = "memory"; process.env.MERMAIDE_CA_FILES = cert;
+  const token = "marketplace-fixture-token-0123456789-abcdefghijklm";
+  const options = { home: seed.root, workspace, dataDir, configDir, catalog: { bundledPath: undefined, trustedKeys: [], feedUrl: "", userPath: models }, port: 0, token, version: "1.0.0", logger: pino({ level: "silent" }), marketplace: { settings: fixture.settings, editorGallery: false as const } };
+  const start = async () => { const started = await serve(options); if (!started.ok) throw Error(started.error.message); core = started.core; return createClient({ baseUrl: `http://127.0.0.1:${core.handshake.port}`, token }); };
+  let client = await start(); await approveFixtureTrust(`http://127.0.0.1:${core!.handshake.port}`, token);
+  expect(await client.call("refreshMarketplace", { body: {} })).toMatchObject({ ok: true, value: { registry: { sequence: 1, fresh: true } } });
+  const prepared = await client.call("prepareMarketplace", { body: { id: "package:acme/hello", operation: "install" } }); if (!prepared.ok) throw Error(prepared.error.message);
+  expect(await client.call("applyMarketplace", { body: { review: prepared.value.id, digest: prepared.value.digest, reviewed: true } })).toMatchObject({ ok: true, value: { applied: true } });
+  expect(await client.call("getEffectiveConfig", {})).toMatchObject({ ok: true, value: { items: expect.arrayContaining([expect.objectContaining({ id: "skill:hello" })]) } });
+  await core!.close(); core = undefined; client = await start();
+  expect(await client.call("refreshMarketplace", { body: {} })).toMatchObject({ ok: true });
+  expect(await client.call("listMarketplace", { query: { kind: "skill" } })).toMatchObject({ ok: true, value: { items: [{ installed: { enabled: true, active: true } }] } });
+  fixture.revoke(); await fixture.publish(); expect(await client.call("refreshMarketplace", { body: {} })).toMatchObject({ ok: true });
+  expect(await client.call("listMarketplace", { query: { kind: "skill" } })).toMatchObject({ ok: true, value: { items: [{ installed: { enabled: false, active: false, reason: "Unsafe test release" } }] } });
+  expect(await client.call("getEgressLog", { query: {} })).toMatchObject({ ok: true, value: { records: expect.arrayContaining([expect.objectContaining({ purpose: "registry", host: new URL(fixture.settings.baseUrl).host, outcome: "ok" })]) } });
+  const audited = await client.call("getEgressLog", { query: {} }); if (!audited.ok) throw Error(audited.error.message);
+  expect(audited.value.records.filter(record => record.purpose.startsWith("model:"))).toEqual([]);
+ } finally { await core?.close(); await new Promise<void>(resolve => server.close(() => resolve())); fixture?.close(); seed.close(); if (priorKeychain === undefined) delete process.env.MERMAIDE_KEYCHAIN; else process.env.MERMAIDE_KEYCHAIN = priorKeychain; if (priorCA === undefined) delete process.env.MERMAIDE_CA_FILES; else process.env.MERMAIDE_CA_FILES = priorCA; }
+}, 30000);

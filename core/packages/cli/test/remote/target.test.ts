@@ -1,0 +1,11 @@
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {expect,it} from 'vitest';
+import {PROTOCOL_VERSION} from '@mermaide/protocol';
+import {RemoteTarget,parseRemoteHandshake,quoteRemote,remoteCommand} from '../../src/remote/target.ts';
+const target={host:'user@build-host',workspace:'/srv/project',core:'/srv/mermaide/core'};
+const token='x'.repeat(43),nonce='a'.repeat(64);
+const frame=()=>({nonce,requestedWorkspace:target.workspace,run:{port:12345,pid:42,protocol:PROTOCOL_VERSION,version:'1.0.0',owner:'daemon',workspace:'/srv/project',workspaceHash:'0'.repeat(32),startedAt:'2026-11-06T00:00:00.000Z',tokenSha256:createHash('sha256').update(token).digest('hex')},token});
+it('refuses option injection, control characters, relative remote roots and credential-bearing SSH URLs',()=>{expect(RemoteTarget.parse(target)).toEqual(target);for(const host of ['-oProxyCommand=bad','ssh://user:secret@host','host\nother','host;touch /tmp/bad'])expect(RemoteTarget.safeParse({...target,host}).success).toBe(false);for(const workspace of ['relative','/srv/project\nother','/srv/../other'])expect(RemoteTarget.safeParse({...target,workspace}).success).toBe(false);});
+it('quotes literal shell metacharacters without executing them',()=>{const input="a'b $(printf HACKED); & \"literal\"";expect(execFileSync('/bin/sh',['-c','printf %s '+quoteRemote(input)],{encoding:'utf8'})).toBe(input);const command=remoteCommand({...target,core:"/srv/a'b $(printf HACKED)"});expect(command).toContain("'daemon' 'remote-attach'");expect(command).not.toContain(token);});
+it('accepts only nonce/workspace/token-bound compatible daemon handshakes without disclosing invalid frames',()=>{expect(parseRemoteHandshake(JSON.stringify(frame()),nonce,target).run.pid).toBe(42);for(const patch of [{nonce:'b'.repeat(64)},{requestedWorkspace:'/other'},{token:'y'.repeat(43)},{run:{...frame().run,protocol:999}},{run:{...frame().run,owner:undefined}}])expect(()=>parseRemoteHandshake(JSON.stringify({...frame(),...patch}),nonce,target)).toThrow(/^Remote daemon returned an invalid or incompatible identity\.$/);expect(()=>parseRemoteHandshake('x'.repeat(65537),nonce,target)).toThrow(/bounded|invalid/);});

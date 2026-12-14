@@ -1,0 +1,113 @@
+Mermaide patch 22-builtin-marketplace-editor
+SPDX-License-Identifier: MIT
+Written for Mermaide; surrounding Code-OSS source retains its MIT license.
+Source: microsoft/vscode, pinned by build/upstream.json (MIT).
+Changes: reviewed native editor lifecycle and workspace-scoped metadata-only themes.
+
+diff --git a/src/vs/workbench/contrib/extensions/browser/extensions.contribution.ts b/src/vs/workbench/contrib/extensions/browser/extensions.contribution.ts
+--- a/src/vs/workbench/contrib/extensions/browser/extensions.contribution.ts
++++ b/src/vs/workbench/contrib/extensions/browser/extensions.contribution.ts
+@@ -3,6 +3,12 @@
+  *  Licensed under the MIT License. See License.txt in the project root for license information.
+  *--------------------------------------------------------------------------------------------*/
+ 
++import * as semver from '../../../../base/common/semver/semver.js';
++import { IWorkspaceTrustManagementService } from '../../../../platform/workspace/common/workspaceTrust.js';
++import { IEnvironmentService } from '../../../../platform/environment/common/environment.js';
++import { IFileService } from '../../../../platform/files/common/files.js';
++import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
++import { VSBuffer } from '../../../../base/common/buffer.js';
+ import { IAction } from '../../../../base/common/actions.js';
+ import { CancellationToken } from '../../../../base/common/cancellation.js';
+ import { onUnexpectedError } from '../../../../base/common/errors.js';
+@@ -2153,3 +2159,90 @@
+ 			return { value: 'on' };
+ 		}
+ 	}]);
++
++// Mermaide Marketplace: fixed editor lifecycle operations, never arbitrary commands or paths.
++let mermaideMarketplaceQueue: Promise<unknown> = Promise.resolve();
++CommandsRegistry.registerCommand('mermaide.marketplace.editor', (accessor: ServicesAccessor, input: unknown) => {
++ const service = accessor.get(IExtensionsWorkbenchService), enablement = accessor.get(IWorkbenchExtensionEnablementService), trust = accessor.get(IWorkspaceTrustManagementService), environment = accessor.get(IEnvironmentService), files = accessor.get(IFileService), management = accessor.get(IWorkbenchExtensionManagementService), galleryService = accessor.get(IExtensionGalleryService), configuration = accessor.get(IConfigurationService);
++ const run = async () => {
++  if (!input || typeof input !== 'object' || Array.isArray(input)) { throw new Error('Invalid Marketplace operation'); }
++  const request = input as Record<string, unknown>;
++  if (Object.keys(request).some(key => !['operation', 'id', 'version', 'before', 'reviewed', 'beforeEnabled', 'themes', 'scope', 'candidates'].includes(key))) { throw new Error('Unsupported Marketplace field'); }
++  const local = await service.queryLocal();
++  const updates = new Map<string, string>();
++  if (request.candidates !== undefined) {
++   if (!Array.isArray(request.candidates) || request.candidates.length > 100) { throw new Error('Invalid Marketplace update candidates'); }
++   for (const value of request.candidates) { if (!value || typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/.test(value.id) || typeof value.version !== 'string' || !semver.valid(value.version)) { throw new Error('Invalid editor update candidate'); } updates.set(value.id, value.version); }
++  }
++  const rows = () => service.local.filter(item => !item.isBuiltin && item.local && !item.identifier.id.toLowerCase().startsWith('mermaide-managed.package-')).map(item => ({ id: item.identifier.id.toLowerCase(), version: item.version, name: item.name, publisher: item.publisher, description: item.description ?? '', enabled: enablement.isEnabled(item.local!), updateAvailable: !!updates.get(item.identifier.id.toLowerCase()) && !!semver.valid(item.version) && semver.gt(updates.get(item.identifier.id.toLowerCase())!, item.version), reloadRequired: !!item.runtimeState }));
++  if (request.operation === 'syncThemes') {
++   if (typeof request.scope !== 'string' || !/^[a-f0-9]{32}$/.test(request.scope) || !Array.isArray(request.themes) || request.themes.length > 50 || JSON.stringify(request.themes).length > 4194304) { throw new Error('Invalid managed theme registration'); }
++   const themes = request.themes as { id: string; name: string; json: string }[];
++   if (themes.length && !trust.isWorkspaceTrusted()) { throw new Error('Theme activation requires workspace trust'); }
++   const ownedRoot = URI.joinPath(URI.file(environment.userRoamingDataHome.fsPath), 'mermaide-marketplace-themes'), root = URI.joinPath(ownedRoot, request.scope), desired = new Map<string, { name: string; version: string; themes: { name: string; json: string }[] }>();
++   const digest = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))).map(value => value.toString(16).padStart(2, '0')).join('');
++   for (const item of themes) {
++    if (!item || typeof item.id !== 'string' || !/^package:[a-z0-9-]+\/[a-z0-9-]+$/.test(item.id) || typeof item.name !== 'string' || !item.name || item.name.length > 256 || typeof item.json !== 'string' || item.json.length > 1048576) { throw new Error('Invalid theme identity or bytes'); }
++    const value = JSON.parse(item.json);
++    if (!value || typeof value !== 'object' || Array.isArray(value) || value.include !== undefined || typeof value.tokenColors === 'string') { throw new Error('External theme resources are refused'); }
++    const name = 'package-' + (await digest(request.scope + ':' + item.id)).slice(0, 32), id = 'mermaide-managed.' + name;
++    let entry = desired.get(id); if (!entry) { entry = { name, version: '', themes: [] }; desired.set(id, entry); }
++    if (entry.themes.some(theme => theme.name === item.name)) { throw new Error('Duplicate theme name'); }
++    entry.themes.push({ name: item.name, json: item.json });
++   }
++   for (const entry of desired.values()) { entry.version = '1.0.0-h' + (await digest(JSON.stringify(entry.themes))).slice(0, 32); }
++   for (const item of [...local]) {
++    if (!item.local?.location.path.startsWith(ownedRoot.path + '/') || !item.identifier.id.toLowerCase().startsWith('mermaide-managed.package-')) { continue; }
++    if (!item.isWorkspaceScoped) { await service.uninstall(item); continue; }
++    if (!item.local.location.path.startsWith(root.path + '/')) { continue; }
++    if (!desired.has(item.identifier.id.toLowerCase()) || desired.get(item.identifier.id.toLowerCase())!.version !== item.version) { await service.uninstall(item); }
++   }
++   for (const [id, entry] of desired) {
++    if (local.some(item => item.identifier.id.toLowerCase() === id && item.version === entry.version && item.isWorkspaceScoped)) { continue; }
++    const directory = URI.joinPath(root, entry.name + '-' + entry.version);
++    await files.createFolder(directory);
++    for (const [index, theme] of entry.themes.entries()) { await files.writeFile(URI.joinPath(directory, 'theme-' + index + '.json'), VSBuffer.fromString(theme.json)); }
++    const manifest = { name: entry.name, publisher: 'mermaide-managed', version: entry.version, engines: { vscode: '*' }, displayName: 'Reviewed Mermaide themes', contributes: { themes: entry.themes.map((theme, index) => ({ label: theme.name, uiTheme: JSON.parse(theme.json).type === 'light' ? 'vs' : JSON.parse(theme.json).type === 'hc' ? 'hc-black' : 'vs-dark', path: './theme-' + index + '.json' })) } };
++    await files.writeFile(URI.joinPath(directory, 'package.json'), VSBuffer.fromString(JSON.stringify(manifest)));
++    const resources = await management.getExtensions([directory]);
++    if (resources.length !== 1 || await management.canInstall(resources[0]) !== true) { throw new Error('Workspace theme registration is unavailable'); }
++    await management.installResourceExtension(resources[0], { isWorkspaceScoped: true, donotIncludePackAndDependencies: true, pinned: true });
++   }
++   await service.queryLocal();
++   const registered = service.local.filter(item => item.isWorkspaceScoped && desired.get(item.identifier.id.toLowerCase())?.version === item.version).length;
++   if (registered !== desired.size) { throw new Error('Workspace theme registration is incomplete'); }
++   return { registered };
++  }
++  if (request.operation === 'list') { return rows(); }
++  if (!trust.isWorkspaceTrusted() || request.reviewed !== true || typeof request.id !== 'string' || !/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/.test(request.id) || typeof request.version !== 'string' || !/^\d+\.\d+\.\d+(?:[-+][a-zA-Z0-9.-]+)?$/.test(request.version)) { throw new Error('A trusted, exact reviewed editor operation is required'); }
++  const id = request.id, operation = request.operation, prior = local.find(item => item.identifier.id.toLowerCase() === id);
++  if (request.beforeEnabled !== (prior?.local ? enablement.isEnabled(prior.local) : null)) { throw new Error('Editor enablement changed after review'); }
++  if (prior?.isBuiltin) { throw new Error('Built-in extensions are protected'); }
++  if (operation === 'install' || operation === 'update') {
++   if (operation === 'install' ? !!prior || request.before !== null : !prior || request.before !== prior.version) { throw new Error('Editor installation changed after review'); }
++   if (operation === 'update' && (!prior || !semver.valid(request.version) || !semver.valid(prior.version) || !semver.gt(request.version, prior.version))) { throw new Error('Editor updates must advance the installed version'); }
++   const wasEnabled = prior?.local ? enablement.isEnabled(prior.local) : true;
++   if (configuration.getValue<boolean>('mermaide.network.localOnly')) { throw new Error('Marketplace downloads are disabled in local-only mode'); }
++   const gallery = await galleryService.getExtensions([{ id, version: request.version }], { compatible: true }, CancellationToken.None);
++   const selected = gallery.find(item => item.identifier.id.toLowerCase() === id && item.version === request.version);
++   if (!selected || selected.properties.targetPlatform !== 'universal' || await management.canInstall(selected) !== true) { throw new Error('The reviewed editor version cannot be installed'); }
++   const manifest = await galleryService.getManifest(selected, CancellationToken.None);
++   if (!manifest || manifest.extensionDependencies?.length || manifest.extensionPack?.length) { throw new Error('Editor dependencies require separate review'); }
++   const current = (await service.queryLocal()).find(item => item.identifier.id.toLowerCase() === id);
++   if (configuration.getValue<boolean>('mermaide.network.localOnly') || !trust.isWorkspaceTrusted() || (current?.version ?? null) !== (request.before ?? null) || (current?.local ? enablement.isEnabled(current.local) : null) !== request.beforeEnabled) { throw new Error('Editor state changed during gallery inspection'); }
++   await management.installFromGallery(selected, { installGivenVersion: true, donotIncludePackAndDependencies: true, pinned: true });
++   await service.queryLocal();
++   const installed = service.local.find(item => item.identifier.id.toLowerCase() === id);
++   if (!installed || installed.version !== request.version) { throw new Error('The installed editor version differs from the approval'); }
++   await service.updateAutoUpdateEnablementFor(installed, false);
++   await service.setEnablement(installed, wasEnabled ? EnablementState.EnabledGlobally : EnablementState.DisabledGlobally);
++  } else {
++   if (!prior || !prior.local || prior.version !== request.version) { throw new Error('The reviewed editor installation changed'); }
++   if (operation === 'remove') { await service.uninstall(prior); }
++   else if (operation === 'enable' || operation === 'disable') { await service.setEnablement(prior, operation === 'enable' ? EnablementState.EnabledGlobally : EnablementState.DisabledGlobally); }
++   else { throw new Error('Unsupported Marketplace operation'); }
++  }
++  await service.queryLocal(); return rows();
++ };
++ const result = mermaideMarketplaceQueue.then(run); mermaideMarketplaceQueue = result.catch(() => {}); return result;
++});

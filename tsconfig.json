@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": [
+      "ES2024"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": [
+    "core/packages/*/src/**/*.ts",
+    "core/packages/*/test/**/*.ts",
+    "relay/src/**/*.ts",
+    "relay/test/**/*.ts",
+    "evals/**/*.ts",
+    "extensions/*/src/**/*.ts",
+    "extensions/*/test/**/*.ts",
+    "vitest.config.ts",
+    "registry/service/**/*.ts"
+  ],
+  "exclude": ["extensions/*/test/webview/**"]
+}

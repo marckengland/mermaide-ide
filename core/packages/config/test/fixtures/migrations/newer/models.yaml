@@ -1,0 +1,3 @@
+version: 2
+roles:
+  cheap: [ollama/qwen3:4b]

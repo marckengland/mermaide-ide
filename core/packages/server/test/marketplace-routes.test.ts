@@ -1,0 +1,55 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MockAgent } from "undici";
+import { afterEach, expect, it } from "vitest";
+import { Egress, egressPrivacy, readOpenVsxMetadata } from "@mermaide/egress";
+import { Engine } from "@mermaide/engine";
+import { Keychain } from "@mermaide/keychain";
+import { createClient } from "@mermaide/protocol";
+import { ProviderDirectory } from "@mermaide/providers";
+import { createSessionStore, createTurnStore, migrate, openDatabase } from "@mermaide/storage";
+import { openTelemetryStore } from "@mermaide/telemetry";
+import { memoryBackend } from "../../keychain/test/support/memory.ts";
+import { ScriptedModel } from "../../engine/test/support/scripted.ts";
+import { createServer, listenLoopback } from "../src/index.ts";
+import { testCatalog } from "./support/catalog.ts";
+import { MarketplaceService } from "../../cli/src/marketplace/service.ts";
+import { marketplaceFixture } from "../../cli/test/marketplace/support.ts";
+const TOKEN = "test-token-0123456789-abcdefghijklmnopqrstuv", ORIGIN = "vscode-webview://allowed";
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
+async function start(withReader = true) {
+  const dir = mkdtempSync(join(tmpdir(), "mermaide-registry-route-"));
+  const db = openDatabase(":memory:"); migrate(db);
+  const engine = new Engine({ sessions: createSessionStore(db), turns: createTurnStore(db), model: new ScriptedModel([]) });
+  const telemetry = openTelemetryStore(":memory:"), keychain = new Keychain({ backend: memoryBackend() });
+  const catalog = testCatalog();
+  const dispatcher = new MockAgent(); dispatcher.disableNetConnect();
+  const network = new Egress({ auditLog: join(dir, "audit.jsonl"), dispatcher });
+  const providers = new ProviderDirectory({ catalog: catalog.service.catalog, keychain, egress: catalog.egress, env: {} });
+  const fixture = await marketplaceFixture(), marketplace = new MarketplaceService(fixture.options); await marketplace.refresh();
+  const app = createServer({ engine, version: "1.2.3", token: TOKEN, allowedOrigins: [ORIGIN], status: { pid: 1, workspace: dir, workspaceHash: "0".repeat(32), startedAt: "2026-10-01T12:00:00.000Z" }, secrets: keychain, catalog: catalog.service, telemetry, providers, privacy: egressPrivacy(network), ...(withReader ? { marketplace, openVsxMetadata: (namespace: string, extension?: string) => readOpenVsxMetadata(network, namespace, extension) } : {}) });
+  const base = `http://127.0.0.1:${await listenLoopback(app, 0)}`;
+  cleanup.push(async () => { await marketplace.close(); fixture.close(); await app.close(); await engine.close(); await network.close(); await catalog.egress.close(); telemetry.close(); db.close(); rmSync(dir, { recursive: true, force: true }); rmSync(catalog.dir, { recursive: true, force: true }); });
+  return { base, fixture, marketplace, remote: dispatcher.get("https://open-vsx.org"), client: createClient({ baseUrl: base, token: TOKEN }) };
+}
+it("authenticates Marketplace operations and binds a one-use package review to its exact digest", async () => {
+ const h = await start();
+ expect((await fetch(h.base + "/mermaide/v1/marketplace")).status).toBe(401);
+ const listed = await h.client.call("listMarketplace", { query: {} });
+ expect(listed).toMatchObject({ ok: true, value: { items: [{ id: "package:acme/hello", installed: null }] } });
+ const prepared = await h.client.call("prepareMarketplace", { body: { id: "package:acme/hello", operation: "install" } });
+ expect(prepared.ok).toBe(true); if (!prepared.ok) throw Error("Review unavailable");
+ expect(h.fixture.active.size).toBe(0);
+ expect(await h.client.call("applyMarketplace", { body: { review: prepared.value.id, digest: "0".repeat(64), reviewed: true } })).toMatchObject({ ok: false });
+ expect(h.fixture.active.size).toBe(0);
+ expect(await h.client.call("applyMarketplace", { body: { review: prepared.value.id, digest: prepared.value.digest, reviewed: true } })).toMatchObject({ ok: true, value: { applied: true } });
+ expect(h.fixture.active.size).toBe(1);
+ expect(await h.client.call("applyMarketplace", { body: { review: prepared.value.id, digest: prepared.value.digest, reviewed: true } })).toMatchObject({ ok: false });
+});
+it("rejects arbitrary proxy inputs and reports unavailable without the Marketplace service", async () => {
+ const h = await start(false);
+ expect(await h.client.call("listMarketplace", { query: {} })).toMatchObject({ ok: false, error: { status: 503 } });
+ expect((await fetch(h.base + "/mermaide/v1/marketplace?url=https://evil.invalid", { headers: { authorization: `Bearer ${TOKEN}` } })).status).toBe(400);
+});

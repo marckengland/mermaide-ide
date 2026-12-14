@@ -1,0 +1,12 @@
+@import "../shared/styles.css";
+.storage-page { max-width: 960px; margin: 0 auto; padding: 20px; }
+.storage-page header, .storage-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.storage-page header { justify-content: space-between; }
+.storage-page section { margin-top: 24px; }
+.storage-page table { width: 100%; border-collapse: collapse; }
+.storage-page th, .storage-page td { padding: 10px 6px; text-align: left; border-bottom: 1px solid var(--vscode-widget-border); }
+.storage-page fieldset { display: grid; gap: 12px; border: 1px solid var(--vscode-widget-border); padding: 12px; }
+.storage-page label { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(80px, 180px); gap: 12px; align-items: center; }
+.storage-page input { width: 100%; box-sizing: border-box; }
+.storage-page [role="alert"] { color: var(--vscode-errorForeground); }
+@media (max-width: 500px) { .storage-page { padding: 12px; } .storage-page label { grid-template-columns: 1fr; } .storage-page th, .storage-page td { padding: 8px 3px; } }

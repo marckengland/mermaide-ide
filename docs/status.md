@@ -1,0 +1,59 @@
+# Development status
+
+Snapshot: **2026-11-22**. Mermaide is pre-v1 and experimental. The IDE and native agent engine work together on the locally verified macOS path. Release readiness remains unfinished.
+
+The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It keeps dependencies, per-task check results and platform gaps. This page summarizes that record; it does not replace it or turn historical checks into new evidence.
+
+## Implemented within the recorded local scope
+
+| Area | Delivered behavior | Guide |
+|---|---|---|
+| Core and IDE foundation | Authenticated Core, extension, native builds and packaged checks | [Architecture](architecture.md), [build](../build/README.md) |
+| Models and usage | Provider catalog, role chains, routing, shared budgets and billing reconciliation | [Models](models.md), [budgets](budgets-and-pairing.md), [billing](billing-and-metrics.md) |
+| Chat and editing | Sessions, checked tools, compaction, review, slash commands, terminal handoff, tables and charts | [CLI](cli.md), [chat quality](chat-quality.md), [code reviews](code-reviews.md) |
+| Spec execution | Document approvals, task verification, receipts and Spec Map | [Spec workflow](spec-workflow.md) |
+| Configuration | Reviewed skills, connectors, Pearls, custom agents and commands | [Skills](skills.md), [Pearls](pearls.md), [agents](custom-agents.md), [commands](custom-commands.md) |
+| Parallel work | Independent worktrees, Task Board, Focus layout and saved artifacts | [Worktrees](worktrees.md), [board](task-board.md), [Focus](agent-focus.md) |
+| ACP | Mermaide as an agent server and supervised external agents as clients | [ACP server](acp.md), [external agents](external-agents.md) |
+| Ongoing work | Durable jobs, daemon, monitors, memory, remote attachment and messaging | [Jobs](jobs.md), [daemon](daemon.md), [monitors](monitors.md), [memory](memory.md), [remote](remote-daemons.md), [messaging](messaging-surfaces.md) |
+| Extension ecosystem | Package format, isolated plugin host, public 1.0.0 SDKs, signed Git index and Marketplace | [Packages](packages.md), [plugins](plugins.md), [registry](registry.md), [Marketplace](marketplace.md) |
+| Operations | Doctor, support bundles, audit integrity, retention and portable backups | [Doctor](doctor.md), [audit](audit-log.md), [storage](storage.md) |
+| Advisory decisions | Fifteen workflow consumers with explicit modes, fallbacks and source checks; all start Off | [Decisions](decisions.md) |
+
+“Implemented” refers to each task's evidence and limits. It does not mean every provider, third-party agent, operating system or failure path has been tested.
+
+## Remaining work
+
+| Gate or capability | Open task IDs | Current limit |
+|---|---|---|
+| Dogfood gate | 3.10 | The M2 group remains open until its required evidence is met |
+| Signed and maintained releases | 8.1, 8.2, 8.4, 8.5, 8.7 | Signing/notarization, updates, performance, platform/security audit and release supply-chain evidence remain open |
+| Graph context engine | 9.1–9.5 | Pinned-input preparation is not an implemented graph service; Doctor reports it unavailable |
+| Windows sandbox and platform checks | 15.8, group 27 | Local macOS checks do not certify Linux or Windows support |
+| Optional decision backends | 22.3 | The built-in service and fifteen consumers are locally verified under 22.2. Kev and Jev remain planned backend work. See [Decisions](decisions.md). |
+| Broader remote development | 24.1–24.3 | Daemon attachment does not finish the remote-server, container/WSL or library-docs tasks |
+| Native Kiro Crew backend | 19.7 | The local Gateway connection is verified; the upstream backend contribution remains pending |
+| Later product work | Groups 16–18, 21, 23, 25, 26 and remaining group 24 tasks | See the task log for frontend/design tools, hosted services, evaluation, improvement and model-training work |
+
+Use the [release blockers](../.kiro/specs/mermaide-ide/tasks.md#release-blockers-and-priority-conflicts) and task prerequisites to choose implementation order. The registry's signed Git index is delivered under task 20.4; the later hosted Marketplace service in group 21 is still planned.
+
+## Recorded implementation verification
+
+The **2026-11-22 decision-point integration** verified implementation commit `26fa9116b33e94bc566183254ef9089972d17ac0` on macOS (local), Node 24.21.0. `MERMAIDE_CHECK_WORKERS=3 npm run check:full -- --ide` passed in 19m 13s: 4,465 Core tests across 758 files, 177 script tests, four-theme webview checks, the IDE build and complete packaged verification. Fifteen existing platform/keychain tests were skipped. OS credential-backend loads were zero. All model requests used local fixtures; live-provider quality, Linux, Windows and manual screen-reader use remain unverified. The [Decisions guide](decisions.md) describes the fifteen consumers and their limits.
+
+The **2026-11-18 main integration** verified commit `01ecbf8d5f2c9f803f2f9a6b73bb921ffa6d8bec` on macOS (local). The normal main pre-push hook passed `npm run check:full` in 18m 35s: 4,215 Core tests across 751 files, 176 script tests, webview checks, the IDE build and packaged verification. The run recorded zero OS credential-backend loads. Fifteen existing platform/keychain tests were skipped; Linux, Windows and live-provider checks were not part of that integration run.
+
+Separate production dependency audits **did not pass**: the Code-OSS desktop root reported 12 affected package entries (1 low, 3 moderate, 8 high), and the remote root reported 5 (1 low, 4 high). These root-graph totals do not describe every bundled extension dependency tree. Task 8.5 remains open; a passing configured build gate is not a clean vulnerability audit. Dependency upgrades need their own review and verification.
+
+The [chat-quality guide](chat-quality.md) records the separate November 16 OpenAI GPT-6.1 Sol smoke: seven cases passed in eight calls, with a catalog-computed subtotal of $0.01626. That small check covers reply behavior and rendering; it is not a general quality, speed or billing benchmark. Standard checks make no paid model calls.
+
+## Read the evidence at the right scope
+
+| Evidence | Establishes | Does not establish |
+|---|---|---|
+| Local full check | The configured checks passed for that revision on that host | Signed release, clean audit or all-platform support |
+| Spec task receipt | Captured attempts and checks for the recorded inputs | Every linked acceptance criterion without an explicit claim |
+| Provider usage record | Reported counters and calculable charges | A complete invoice when billable usage or prices are missing |
+| SDK or registry publication record | The named artifact was published and checked at that time | Current service uptime or third-party package safety |
+
+Historical task runs remain in [tasks.md](../.kiro/specs/mermaide-ide/tasks.md). The [completed-task review](task-review.md) is an earlier audit, not a continuously refreshed status page. Current verification commands and skip rules live in [Contributing](../CONTRIBUTING.md#local-verification).

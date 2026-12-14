@@ -1,0 +1,3488 @@
+# Amazon Bedrock models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  amazon-bedrock:
+    name: Amazon Bedrock
+    sdk: amazon-bedrock
+    env:
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+      - AWS_REGION
+      - AWS_BEARER_TOKEN_BEDROCK
+    docs: https://docs.aws.amazon.com/bedrock/latest/userguide/models-supported.html
+models:
+  amazon-bedrock/amazon.nova-2-lite-v1:0:
+    displayName: Nova 2 Lite
+    contextWindow: 1000000
+    maxOutput: 65535
+    price:
+      input: 0.33
+      output: 2.75
+      cacheRead: 0.0825
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/amazon.nova-lite-v1:0:
+    displayName: Nova Lite
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.06
+      output: 0.24
+      cacheRead: 0.015
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/amazon.nova-micro-v1:0:
+    displayName: Nova Micro
+    contextWindow: 128000
+    maxOutput: 10000
+    price:
+      input: 0.035
+      output: 0.14
+      cacheRead: 0.00875
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/amazon.nova-pro-v1:0:
+    displayName: Nova Pro
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.8
+      output: 3.2
+      cacheRead: 0.2
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-fable-5:
+    displayName: Claude Fable 5
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 10
+      output: 50
+      cacheRead: 1
+      cacheWrite5m: 12.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-fable-5-1:
+    displayName: Claude Fable 5.1
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 10
+      output: 50
+      cacheRead: 0.25
+      cacheWrite5m: 12.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-haiku-4-5-20251001-v1:0:
+    displayName: Claude Haiku 4.5
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 1
+      output: 5
+      cacheRead: 0.1
+      cacheWrite5m: 1.25
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-opus-4-5-20251101-v1:0:
+    displayName: Claude Opus 4.5
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-opus-4-6-v1:
+    displayName: Claude Opus 4.6
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-opus-4-7:
+    displayName: Claude Opus 4.7
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-opus-4-8:
+    displayName: Claude Opus 4.8
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-05-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-opus-5:
+    displayName: Claude Opus 5
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-opus-5-5:
+    displayName: Claude Opus 5.5
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 4
+      output: 20
+      cacheRead: 0.2
+      cacheWrite5m: 5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0:
+    displayName: Claude Sonnet 4.5
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 3
+      output: 15
+      cacheRead: 0.3
+      cacheWrite5m: 3.75
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-sonnet-4-6:
+    displayName: Claude Sonnet 4.6
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/anthropic.claude-sonnet-5:
+    displayName: Claude Sonnet 5
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 10
+      cacheRead: 0.2
+      cacheWrite5m: 2.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/apac.amazon.nova-lite-v1:0:
+    displayName: Nova Lite (APAC)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.063
+      output: 0.252
+      cacheRead: 0.01575
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/apac.amazon.nova-micro-v1:0:
+    displayName: Nova Micro (APAC)
+    contextWindow: 128000
+    maxOutput: 10000
+    price:
+      input: 0.037
+      output: 0.148
+      cacheRead: 0.00925
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/apac.amazon.nova-pro-v1:0:
+    displayName: Nova Pro (APAC)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.84
+      output: 3.36
+      cacheRead: 0.21
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-haiku-4-5-20251001-v1:0:
+    displayName: Claude Haiku 4.5 (AU)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 1.1
+      output: 5.5
+      cacheRead: 0.11
+      cacheWrite5m: 1.375
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-opus-4-6-v1:
+    displayName: AU Anthropic Claude Opus 4.6
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-opus-4-7:
+    displayName: Claude Opus 4.7 (AU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-opus-4-8:
+    displayName: Claude Opus 4.8 (AU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-05-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-opus-5:
+    displayName: Claude Opus 5 (AU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-opus-5-5:
+    displayName: Claude Opus 5.5 (AU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 4.4
+      output: 22
+      cacheRead: 0.22
+      cacheWrite5m: 5.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-sonnet-4-5-20250929-v1:0:
+    displayName: Claude Sonnet 4.5 (AU)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-sonnet-4-6:
+    displayName: AU Anthropic Claude Sonnet 4.6
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/au.anthropic.claude-sonnet-5:
+    displayName: Claude Sonnet 5 (AU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 11
+      cacheRead: 0.22
+      cacheWrite5m: 2.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/ca.amazon.nova-lite-v1:0:
+    displayName: Nova Lite (CA)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.064
+      output: 0.256
+      cacheRead: 0.016
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/deepseek.r1-v1:0:
+    displayName: DeepSeek-R1
+    contextWindow: 128000
+    maxOutput: 32768
+    price:
+      input: 1.35
+      output: 5.4
+    capabilities:
+      tools: false
+      vision: false
+    status: active
+    released: 2025-01-20
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/deepseek.v3-v1:0:
+    displayName: DeepSeek-V3.1
+    contextWindow: 163840
+    maxOutput: 81920
+    price:
+      input: 0.58
+      output: 1.68
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-08-21
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/deepseek.v3.2:
+    displayName: DeepSeek V3.2
+    contextWindow: 163840
+    maxOutput: 81920
+    price:
+      input: 0.62
+      output: 1.85
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.amazon.nova-2-lite-v1:0:
+    displayName: Nova 2 Lite (EU)
+    contextWindow: 1000000
+    maxOutput: 65535
+    price:
+      input: 0.374
+      output: 3.157
+      cacheRead: 0.0935
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.amazon.nova-lite-v1:0:
+    displayName: Nova Lite (EU)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.069
+      output: 0.276
+      cacheRead: 0.01725
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.amazon.nova-micro-v1:0:
+    displayName: Nova Micro (EU)
+    contextWindow: 128000
+    maxOutput: 10000
+    price:
+      input: 0.04
+      output: 0.16
+      cacheRead: 0.01
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.amazon.nova-pro-v1:0:
+    displayName: Nova Pro (EU)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.92
+      output: 3.68
+      cacheRead: 0.23
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-fable-5:
+    displayName: Claude Fable 5 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 11
+      output: 55
+      cacheRead: 1.1
+      cacheWrite5m: 13.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-haiku-4-5-20251001-v1:0:
+    displayName: Claude Haiku 4.5 (EU)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 1.1
+      output: 5.5
+      cacheRead: 0.11
+      cacheWrite5m: 1.375
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-opus-4-5-20251101-v1:0:
+    displayName: Claude Opus 4.5 (EU)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-opus-4-6-v1:
+    displayName: Claude Opus 4.6 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-opus-4-7:
+    displayName: Claude Opus 4.7 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-opus-4-8:
+    displayName: Claude Opus 4.8 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-05-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-opus-5:
+    displayName: Claude Opus 5 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-opus-5-5:
+    displayName: Claude Opus 5.5 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 4.4
+      output: 22
+      cacheRead: 0.22
+      cacheWrite5m: 5.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-sonnet-4-5-20250929-v1:0:
+    displayName: Claude Sonnet 4.5 (EU)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-sonnet-4-6:
+    displayName: Claude Sonnet 4.6 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.anthropic.claude-sonnet-5:
+    displayName: Claude Sonnet 5 (EU)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 11
+      cacheRead: 0.22
+      cacheWrite5m: 2.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/eu.mistral.pixtral-large-2502-v1:0:
+    displayName: Pixtral Large (25.02) (EU)
+    contextWindow: 128000
+    maxOutput: 8192
+    price:
+      input: 2
+      output: 6
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-08
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.amazon.nova-2-lite-v1:0:
+    displayName: Nova 2 Lite (Global)
+    contextWindow: 1000000
+    maxOutput: 65535
+    price:
+      input: 0.3
+      output: 2.5
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-fable-5:
+    displayName: Claude Fable 5 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 10
+      output: 50
+      cacheRead: 1
+      cacheWrite5m: 12.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-fable-5-1:
+    displayName: Claude Fable 5.1 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 10
+      output: 50
+      cacheRead: 0.25
+      cacheWrite5m: 12.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0:
+    displayName: Claude Haiku 4.5 (Global)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 1
+      output: 5
+      cacheRead: 0.1
+      cacheWrite5m: 1.25
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-opus-4-5-20251101-v1:0:
+    displayName: Claude Opus 4.5 (Global)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-opus-4-6-v1:
+    displayName: Claude Opus 4.6 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-opus-4-7:
+    displayName: Claude Opus 4.7 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-opus-4-8:
+    displayName: Claude Opus 4.8 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-05-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-opus-5:
+    displayName: Claude Opus 5 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 25
+      cacheRead: 0.5
+      cacheWrite5m: 6.25
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-opus-5-5:
+    displayName: Claude Opus 5.5 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 4
+      output: 20
+      cacheRead: 0.2
+      cacheWrite5m: 5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0:
+    displayName: Claude Sonnet 4.5 (Global)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 3
+      output: 15
+      cacheRead: 0.3
+      cacheWrite5m: 3.75
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-sonnet-4-6:
+    displayName: Claude Sonnet 4.6 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 3
+      output: 15
+      cacheRead: 0.3
+      cacheWrite5m: 3.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.anthropic.claude-sonnet-5:
+    displayName: Claude Sonnet 5 (Global)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 10
+      cacheRead: 0.2
+      cacheWrite5m: 2.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.moonshotai.kimi-k3:
+    displayName: Kimi K3 (Global)
+    contextWindow: 1048576
+    maxOutput: 128000
+    price:
+      input: 3
+      output: 15
+      cacheRead: 0.3
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-07-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.openai.gpt-5.6-luna:
+    displayName: GPT-5.6 Luna (Global)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.2
+      output: 1.2
+      cacheRead: 0.02
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.4
+        output: 1.8
+        cacheRead: 0.04
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.4
+        output: 1.8
+        cacheRead: 0.04
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.openai.gpt-5.6-sol:
+    displayName: GPT-5.6 Sol (Global)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 4
+      output: 20
+      cacheRead: 0.4
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 8
+        output: 30
+        cacheRead: 0.8
+      - aboveInputTokens: 272000
+        scope: request
+        input: 8
+        output: 30
+        cacheRead: 0.8
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.openai.gpt-5.6-terra:
+    displayName: GPT-5.6 Terra (Global)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 12
+      cacheRead: 0.2
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.openai.gpt-6-astra:
+    displayName: GPT-6 Astra (Global)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 10
+      output: 50
+      cacheRead: 1
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 20
+        output: 75
+        cacheRead: 2
+      - aboveInputTokens: 272000
+        scope: request
+        input: 20
+        output: 75
+        cacheRead: 2
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-04
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.openai.gpt-6-luna:
+    displayName: GPT-6 Luna (Global)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.1
+      output: 0.5
+      cacheRead: 0.01
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.2
+        output: 0.75
+        cacheRead: 0.02
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.2
+        output: 0.75
+        cacheRead: 0.02
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.openai.gpt-6-sol:
+    displayName: GPT-6 Sol (Global)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 10
+      cacheRead: 0.2
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 15
+        cacheRead: 0.4
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4
+        output: 15
+        cacheRead: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/global.xai.grok-4.6:
+    displayName: Grok 4.6 (Global)
+    contextWindow: 500000
+    maxOutput: 500000
+    price:
+      input: 2
+      output: 6
+      cacheRead: 0.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-08-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/google.gemma-3-12b-it:
+    displayName: Gemma 3 12B IT
+    contextWindow: 131072
+    maxOutput: 8192
+    price:
+      input: 0.09
+      output: 0.29
+    capabilities:
+      tools: false
+      vision: true
+    status: active
+    released: 2025-03-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/google.gemma-3-27b-it:
+    displayName: Gemma 3 27B IT
+    contextWindow: 131072
+    maxOutput: 8192
+    price:
+      input: 0.23
+      output: 0.38
+    capabilities:
+      tools: false
+      vision: true
+    status: active
+    released: 2025-03-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/google.gemma-3-4b-it:
+    displayName: Gemma 3 4B IT
+    contextWindow: 131072
+    maxOutput: 4096
+    price:
+      input: 0.04
+      output: 0.08
+    capabilities:
+      tools: false
+      vision: true
+    status: active
+    released: 2025-03-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/google.gemma-4-26b-a4b:
+    displayName: Gemma 4 26B A4B IT
+    contextWindow: 262144
+    maxOutput: 32768
+    price:
+      input: 0.13
+      output: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-04-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/google.gemma-4-31b:
+    displayName: Gemma 4 31B IT
+    contextWindow: 262144
+    maxOutput: 32768
+    price:
+      input: 0.14
+      output: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-04-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/google.gemma-4-e2b:
+    displayName: Gemma 4 E2B IT
+    contextWindow: 131072
+    maxOutput: 8192
+    price:
+      input: 0.04
+      output: 0.08
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-04-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/in.openai.gpt-5.6-luna:
+    displayName: GPT-5.6 Luna (India)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.22
+      output: 1.32
+      cacheRead: 0.022
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.44
+        output: 1.98
+        cacheRead: 0.044
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.44
+        output: 1.98
+        cacheRead: 0.044
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/in.openai.gpt-5.6-terra:
+    displayName: GPT-5.6 Terra (India)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 13.2
+      cacheRead: 0.22
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4.4
+        output: 19.8
+        cacheRead: 0.44
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4.4
+        output: 19.8
+        cacheRead: 0.44
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.amazon.nova-2-lite-v1:0:
+    displayName: Nova 2 Lite (JP)
+    contextWindow: 1000000
+    maxOutput: 65535
+    price:
+      input: 0.396
+      output: 3.311
+      cacheRead: 0.099
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-haiku-4-5-20251001-v1:0:
+    displayName: Claude Haiku 4.5 (JP)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 1.1
+      output: 5.5
+      cacheRead: 0.11
+      cacheWrite5m: 1.375
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-opus-4-7:
+    displayName: Claude Opus 4.7 (JP)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-opus-4-8:
+    displayName: Claude Opus 4.8 (JP)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-05-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-opus-5:
+    displayName: Claude Opus 5 (JP)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-opus-5-5:
+    displayName: Claude Opus 5.5 (JP)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 4.4
+      output: 22
+      cacheRead: 0.22
+      cacheWrite5m: 5.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-sonnet-4-5-20250929-v1:0:
+    displayName: Claude Sonnet 4.5 (JP)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-sonnet-4-6:
+    displayName: Claude Sonnet 4.6 (JP)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/jp.anthropic.claude-sonnet-5:
+    displayName: Claude Sonnet 5 (JP)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 11
+      cacheRead: 0.22
+      cacheWrite5m: 2.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/meta.llama3-1-70b-instruct-v1:0:
+    displayName: Llama 3.1 70B Instruct
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.72
+      output: 0.72
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-07-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/meta.llama3-1-8b-instruct-v1:0:
+    displayName: Llama 3.1 8B Instruct
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.22
+      output: 0.22
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-07-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/meta.llama3-3-70b-instruct-v1:0:
+    displayName: Llama 3.3 70B Instruct
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.72
+      output: 0.72
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-12-06
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/meta.llama4-maverick-17b-instruct-v1:0:
+    displayName: Llama 4 Maverick 17B Instruct
+    contextWindow: 1000000
+    maxOutput: 8192
+    price:
+      input: 0.24
+      output: 0.97
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/meta.llama4-scout-17b-instruct-v1:0:
+    displayName: Llama 4 Scout 17B Instruct
+    contextWindow: 10000000
+    maxOutput: 8192
+    price:
+      input: 0.17
+      output: 0.66
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/minimax.minimax-m2:
+    displayName: MiniMax-M2
+    contextWindow: 204608
+    maxOutput: 128000
+    price:
+      input: 0.3
+      output: 1.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-10-27
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/minimax.minimax-m2.1:
+    displayName: MiniMax-M2.1
+    contextWindow: 196608
+    maxOutput: 131072
+    price:
+      input: 0.3
+      output: 1.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/minimax.minimax-m2.5:
+    displayName: MiniMax-M2.5
+    contextWindow: 196608
+    maxOutput: 98304
+    price:
+      input: 0.3
+      output: 1.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-02-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.devstral-2-123b:
+    displayName: Devstral 2 123B
+    contextWindow: 262144
+    maxOutput: 8192
+    price:
+      input: 0.4
+      output: 2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.magistral-small-2509:
+    displayName: Magistral Small 1.2
+    contextWindow: 128000
+    maxOutput: 40000
+    price:
+      input: 0.5
+      output: 1.5
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-18
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.ministral-3-14b-instruct:
+    displayName: Ministral 14B 3.0
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.2
+      output: 0.2
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.ministral-3-3b-instruct:
+    displayName: Ministral 3 3B
+    contextWindow: 256000
+    maxOutput: 8192
+    price:
+      input: 0.1
+      output: 0.1
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.ministral-3-8b-instruct:
+    displayName: Ministral 3 8B
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.15
+      output: 0.15
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.mistral-large-3-675b-instruct:
+    displayName: Mistral Large 3
+    contextWindow: 262144
+    maxOutput: 8192
+    price:
+      input: 0.5
+      output: 1.5
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.pixtral-large-2502-v1:0:
+    displayName: Pixtral Large (25.02)
+    contextWindow: 128000
+    maxOutput: 8192
+    price:
+      input: 2
+      output: 6
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-08
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.voxtral-mini-3b-2507:
+    displayName: Voxtral Mini 3B 2507
+    contextWindow: 32768
+    maxOutput: 4096
+    price:
+      input: 0.04
+      output: 0.04
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-07-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/mistral.voxtral-small-24b-2507:
+    displayName: Voxtral Small 24B 2507
+    contextWindow: 32768
+    maxOutput: 8192
+    price:
+      input: 0.1
+      output: 0.3
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-07-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/moonshot.kimi-k2-thinking:
+    displayName: Kimi K2 Thinking
+    contextWindow: 262144
+    maxOutput: 16000
+    price:
+      input: 0.6
+      output: 2.5
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-11-06
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/moonshotai.kimi-k2.5:
+    displayName: Kimi K2.5
+    contextWindow: 262144
+    maxOutput: 16384
+    price:
+      input: 0.6
+      output: 3
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-01-27
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/nvidia.nemotron-nano-12b-v2:
+    displayName: NVIDIA Nemotron Nano 12B v2 VL BF16
+    contextWindow: 131072
+    maxOutput: 8192
+    price:
+      input: 0.2
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/nvidia.nemotron-nano-3-30b:
+    displayName: NVIDIA Nemotron Nano 3 30B
+    contextWindow: 262144
+    maxOutput: 8192
+    price:
+      input: 0.06
+      output: 0.24
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/nvidia.nemotron-nano-9b-v2:
+    displayName: NVIDIA Nemotron Nano 9B v2
+    contextWindow: 131072
+    maxOutput: 8192
+    price:
+      input: 0.06
+      output: 0.23
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-08-18
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/nvidia.nemotron-super-3-120b:
+    displayName: NVIDIA Nemotron 3 Super 120B A12B
+    contextWindow: 262144
+    maxOutput: 131072
+    price:
+      input: 0.15
+      output: 0.65
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-03-11
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-5.4:
+    displayName: GPT-5.4
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2.75
+      output: 16.5
+      cacheRead: 0.275
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-03-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-5.5:
+    displayName: GPT-5.5
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 33
+      cacheRead: 0.55
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-04-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-5.6-luna:
+    displayName: GPT-5.6 Luna
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.22
+      output: 1.32
+      cacheRead: 0.022
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.44
+        output: 1.98
+        cacheRead: 0.044
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.44
+        output: 1.98
+        cacheRead: 0.044
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-5.6-sol:
+    displayName: GPT-5.6 Sol
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 4.4
+      output: 22
+      cacheRead: 0.44
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 8.8
+        output: 33
+        cacheRead: 0.88
+      - aboveInputTokens: 272000
+        scope: request
+        input: 8.8
+        output: 33
+        cacheRead: 0.88
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-5.6-terra:
+    displayName: GPT-5.6 Terra
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 13.2
+      cacheRead: 0.22
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4.4
+        output: 19.8
+        cacheRead: 0.44
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4.4
+        output: 19.8
+        cacheRead: 0.44
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-6-astra:
+    displayName: GPT-6 Astra
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 11
+      output: 55
+      cacheRead: 1.1
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 22
+        output: 82.5
+        cacheRead: 2.2
+      - aboveInputTokens: 272000
+        scope: request
+        input: 22
+        output: 82.5
+        cacheRead: 2.2
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-04
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-6-luna:
+    displayName: GPT-6 Luna
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.11
+      output: 0.55
+      cacheRead: 0.011
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.22
+        output: 0.825
+        cacheRead: 0.022
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.22
+        output: 0.825
+        cacheRead: 0.022
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-6-sol:
+    displayName: GPT-6 Sol
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 11
+      cacheRead: 0.22
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4.4
+        output: 16.5
+        cacheRead: 0.44
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4.4
+        output: 16.5
+        cacheRead: 0.44
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-oss-120b:
+    displayName: gpt-oss-120b
+    contextWindow: 131072
+    maxOutput: 131072
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-oss-120b-1:0:
+    displayName: gpt-oss-120b
+    contextWindow: 131072
+    maxOutput: 128000
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-oss-20b:
+    displayName: gpt-oss-20b
+    contextWindow: 131072
+    maxOutput: 131072
+    price:
+      input: 0.07
+      output: 0.3
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-oss-20b-1:0:
+    displayName: gpt-oss-20b
+    contextWindow: 131072
+    maxOutput: 128000
+    price:
+      input: 0.07
+      output: 0.3
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-oss-safeguard-120b:
+    displayName: GPT OSS Safeguard 120B
+    contextWindow: 128000
+    maxOutput: 16384
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-10-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/openai.gpt-oss-safeguard-20b:
+    displayName: GPT OSS Safeguard 20B
+    contextWindow: 128000
+    maxOutput: 16384
+    price:
+      input: 0.07
+      output: 0.2
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-10-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-235b-a22b-2507-v1:0:
+    displayName: Qwen3 235B-A22B Instruct 2507
+    contextWindow: 262144
+    maxOutput: 131072
+    price:
+      input: 0.22
+      output: 0.88
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-07-21
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-32b-v1:0:
+    displayName: Qwen3 32B
+    contextWindow: 32768
+    maxOutput: 16384
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-04
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-coder-30b-a3b-v1:0:
+    displayName: Qwen3-Coder 30B-A3B Instruct
+    contextWindow: 262144
+    maxOutput: 131072
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-07-31
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-coder-480b-a35b-v1:0:
+    displayName: Qwen3-Coder 480B-A35B Instruct
+    contextWindow: 131072
+    maxOutput: 65536
+    price:
+      input: 0.45
+      output: 1.8
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-07-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-coder-next:
+    displayName: Qwen3 Coder Next
+    contextWindow: 262144
+    maxOutput: 65536
+    price:
+      input: 0.5
+      output: 1.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-02-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-next-80b-a3b:
+    displayName: Qwen3-Next 80B-A3B Instruct
+    contextWindow: 262144
+    maxOutput: 262000
+    price:
+      input: 0.15
+      output: 1.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-09-11
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/qwen.qwen3-vl-235b-a22b:
+    displayName: Qwen3 VL 235B A22B Instruct
+    contextWindow: 262144
+    maxOutput: 262000
+    price:
+      input: 0.53
+      output: 2.66
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us-gov.openai.gpt-oss-120b-1:0:
+    displayName: gpt-oss-120b (GovCloud)
+    contextWindow: 128000
+    maxOutput: 16384
+    price:
+      input: 0.18
+      output: 0.72
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us-gov.openai.gpt-oss-20b-1:0:
+    displayName: gpt-oss-20b (GovCloud)
+    contextWindow: 128000
+    maxOutput: 16384
+    price:
+      input: 0.084
+      output: 0.36
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.amazon.nova-2-lite-v1:0:
+    displayName: Nova 2 Lite (US)
+    contextWindow: 1000000
+    maxOutput: 65535
+    price:
+      input: 0.33
+      output: 2.75
+      cacheRead: 0.0825
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-12-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.amazon.nova-lite-v1:0:
+    displayName: Nova Lite (US)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.06
+      output: 0.24
+      cacheRead: 0.015
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.amazon.nova-micro-v1:0:
+    displayName: Nova Micro (US)
+    contextWindow: 128000
+    maxOutput: 10000
+    price:
+      input: 0.035
+      output: 0.14
+      cacheRead: 0.00875
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.amazon.nova-pro-v1:0:
+    displayName: Nova Pro (US)
+    contextWindow: 300000
+    maxOutput: 10000
+    price:
+      input: 0.8
+      output: 3.2
+      cacheRead: 0.2
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-12-03
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-fable-5:
+    displayName: Claude Fable 5 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 11
+      output: 55
+      cacheRead: 1.1
+      cacheWrite5m: 13.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-fable-5-1:
+    displayName: Claude Fable 5.1 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 11
+      output: 55
+      cacheRead: 0.275
+      cacheWrite5m: 13.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0:
+    displayName: Claude Haiku 4.5 (US)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 1.1
+      output: 5.5
+      cacheRead: 0.11
+      cacheWrite5m: 1.375
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-opus-4-5-20251101-v1:0:
+    displayName: Claude Opus 4.5 (US)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-opus-4-6-v1:
+    displayName: Claude Opus 4.6 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-opus-4-7:
+    displayName: Claude Opus 4.7 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-opus-4-8:
+    displayName: Claude Opus 4.8 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-05-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-opus-5:
+    displayName: Claude Opus 5 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 5.5
+      output: 27.5
+      cacheRead: 0.55
+      cacheWrite5m: 6.875
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-opus-5-5:
+    displayName: Claude Opus 5.5 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 4.4
+      output: 22
+      cacheRead: 0.22
+      cacheWrite5m: 5.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-sonnet-4-5-20250929-v1:0:
+    displayName: Claude Sonnet 4.5 (US)
+    contextWindow: 200000
+    maxOutput: 64000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-09-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-sonnet-4-6:
+    displayName: Claude Sonnet 4.6 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+      cacheWrite5m: 4.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - max
+    status: active
+    released: 2026-02-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.anthropic.claude-sonnet-5:
+    displayName: Claude Sonnet 5 (US)
+    contextWindow: 1000000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 11
+      cacheRead: 0.22
+      cacheWrite5m: 2.75
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-06-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.deepseek.r1-v1:0:
+    displayName: DeepSeek-R1 (US)
+    contextWindow: 128000
+    maxOutput: 32768
+    price:
+      input: 1.35
+      output: 5.4
+    capabilities:
+      tools: false
+      vision: false
+    status: active
+    released: 2025-01-20
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.meta.llama3-1-70b-instruct-v1:0:
+    displayName: Llama 3.1 70B Instruct (US)
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.72
+      output: 0.72
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-07-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.meta.llama3-1-8b-instruct-v1:0:
+    displayName: Llama 3.1 8B Instruct (US)
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.22
+      output: 0.22
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-07-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.meta.llama3-3-70b-instruct-v1:0:
+    displayName: Llama 3.3 70B Instruct (US)
+    contextWindow: 128000
+    maxOutput: 4096
+    price:
+      input: 0.72
+      output: 0.72
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-12-06
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.meta.llama4-maverick-17b-instruct-v1:0:
+    displayName: Llama 4 Maverick 17B Instruct (US)
+    contextWindow: 1000000
+    maxOutput: 8192
+    price:
+      input: 0.24
+      output: 0.97
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.meta.llama4-scout-17b-instruct-v1:0:
+    displayName: Llama 4 Scout 17B Instruct (US)
+    contextWindow: 10000000
+    maxOutput: 8192
+    price:
+      input: 0.17
+      output: 0.66
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.mistral.pixtral-large-2502-v1:0:
+    displayName: Pixtral Large (25.02) (US)
+    contextWindow: 128000
+    maxOutput: 8192
+    price:
+      input: 2
+      output: 6
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-04-08
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.moonshotai.kimi-k3:
+    displayName: Kimi K3 (US)
+    contextWindow: 1048576
+    maxOutput: 128000
+    price:
+      input: 3.3
+      output: 16.5
+      cacheRead: 0.33
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-07-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.openai.gpt-5.6-luna:
+    displayName: GPT-5.6 Luna (US)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.22
+      output: 1.32
+      cacheRead: 0.022
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.44
+        output: 1.98
+        cacheRead: 0.044
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.44
+        output: 1.98
+        cacheRead: 0.044
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.openai.gpt-5.6-sol:
+    displayName: GPT-5.6 Sol (US)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 4.4
+      output: 22
+      cacheRead: 0.44
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 8.8
+        output: 33
+        cacheRead: 0.88
+      - aboveInputTokens: 272000
+        scope: request
+        input: 8.8
+        output: 33
+        cacheRead: 0.88
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.openai.gpt-5.6-terra:
+    displayName: GPT-5.6 Terra (US)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 13.2
+      cacheRead: 0.22
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4.4
+        output: 19.8
+        cacheRead: 0.44
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4.4
+        output: 19.8
+        cacheRead: 0.44
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.openai.gpt-6-astra:
+    displayName: GPT-6 Astra (US)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 11
+      output: 55
+      cacheRead: 1.1
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 22
+        output: 82.5
+        cacheRead: 2.2
+      - aboveInputTokens: 272000
+        scope: request
+        input: 22
+        output: 82.5
+        cacheRead: 2.2
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-04
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.openai.gpt-6-luna:
+    displayName: GPT-6 Luna (US)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.11
+      output: 0.55
+      cacheRead: 0.011
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.22
+        output: 0.825
+        cacheRead: 0.022
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.22
+        output: 0.825
+        cacheRead: 0.022
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.openai.gpt-6-sol:
+    displayName: GPT-6 Sol (US)
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2.2
+      output: 11
+      cacheRead: 0.22
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4.4
+        output: 16.5
+        cacheRead: 0.44
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4.4
+        output: 16.5
+        cacheRead: 0.44
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.writer.palmyra-x4-v1:0:
+    displayName: Palmyra X4 (US)
+    contextWindow: 122880
+    maxOutput: 8192
+    price:
+      input: 2.5
+      output: 10
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-10-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.writer.palmyra-x5-v1:0:
+    displayName: Palmyra X5 (US)
+    contextWindow: 1040000
+    maxOutput: 8192
+    price:
+      input: 0.6
+      output: 6
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-04-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/us.xai.grok-4.6:
+    displayName: Grok 4.6 (US)
+    contextWindow: 500000
+    maxOutput: 500000
+    price:
+      input: 2.2
+      output: 6.6
+      cacheRead: 0.55
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-08-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/writer.palmyra-x4-v1:0:
+    displayName: Palmyra X4
+    contextWindow: 122880
+    maxOutput: 8192
+    price:
+      input: 2.5
+      output: 10
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-10-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/writer.palmyra-x5-v1:0:
+    displayName: Palmyra X5
+    contextWindow: 1040000
+    maxOutput: 8192
+    price:
+      input: 0.6
+      output: 6
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-04-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/xai.grok-4.3:
+    displayName: Grok 4.3
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 1.25
+      output: 2.5
+      cacheRead: 0.2
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-04-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/xai.grok-4.6:
+    displayName: Grok 4.6
+    contextWindow: 500000
+    maxOutput: 500000
+    price:
+      input: 2.2
+      output: 6.6
+      cacheRead: 0.55
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-08-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/zai.glm-4.7:
+    displayName: GLM-4.7
+    contextWindow: 202752
+    maxOutput: 131072
+    price:
+      input: 0.6
+      output: 2.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/zai.glm-4.7-flash:
+    displayName: GLM-4.7-Flash
+    contextWindow: 202752
+    maxOutput: 131072
+    price:
+      input: 0.07
+      output: 0.4
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-01-19
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  amazon-bedrock/zai.glm-5:
+    displayName: GLM-5
+    contextWindow: 202752
+    maxOutput: 131072
+    price:
+      input: 1
+      output: 3.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-02-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

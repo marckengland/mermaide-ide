@@ -1,0 +1,56 @@
+# Dependencies and build output
+node_modules/
+dist/
+out/
+*.tsbuildinfo
+
+# Code-OSS upstream checkout and build artifacts (created by build/scripts)
+build/upstream/
+build/output/
+
+# Generated native companion projects and local Expo state
+apps/companion/ios/
+apps/companion/android/
+apps/companion/.expo/
+apps/companion/google-services.json
+apps/companion/GoogleService-Info.plist
+
+# Test and coverage output (Playwright, vitest --coverage)
+/coverage/
+test-results/
+playwright-report/
+
+# Local Mermaide data and environment. Nothing loads a .env file; .env.example
+# only documents the variables Mermaide reads.
+.mermaide/data/
+.env
+.env.*
+!.env.example
+
+# Keys and certificates. Only public catalog keys and test fixtures are committed.
+*.pem
+*.key
+*.p12
+*.pfx
+!catalog/keys/*.pub.pem
+!core/packages/*/test/fixtures/*.pem
+!core/packages/*/test/fixtures/*.key
+
+# Graphify output (local, machine-specific)
+graphify-out/
+
+# Local semantic-review reports
+semantic-review/
+
+# Local spec execution history
+.kiro/specs/mermaide-ide/tasks.meta.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+.idea/
+
+# Generated localization copy for the first-party remote UI extension
+extensions/mermaide/remote/l10n/

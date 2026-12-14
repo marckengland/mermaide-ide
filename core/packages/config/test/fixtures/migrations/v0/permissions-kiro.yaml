@@ -1,0 +1,8 @@
+# Kiro's permissions.yaml, copied into .mermaide/ as is.
+rules:
+  - capability: shell
+    effect: allow
+    match: ["npm run lint*"]
+  - capability: fs_write
+    effect: deny
+    match: ["secrets/**"]

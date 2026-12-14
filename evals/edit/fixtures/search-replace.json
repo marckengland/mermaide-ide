@@ -1,0 +1,10 @@
+[
+  { "id": "exact", "original": "const count = 1;\n", "oldText": "count = 1", "newText": "count = 2", "expected": "const count = 2;\n" },
+  { "id": "line-trimmed", "original": "  first\n  second\n", "oldText": "first\nsecond", "newText": "next", "expected": "  next\n" },
+  { "id": "whitespace", "original": "const   value =   1;\n", "oldText": "const value = 1;", "newText": "const value = 2;", "expected": "const value = 2;\n" },
+  { "id": "unique-indentation", "original": "if (ready) {\n    run();\n    wait();\n}\n", "oldText": "  run();\n  wait();", "newText": "  stop();", "expected": "if (ready) {\n    stop();\n}\n" },
+  { "id": "ambiguous", "original": "value = 1;\nvalue = 1;\n", "oldText": "value = 1;", "newText": "value = 2;", "reject": true },
+  { "id": "replace-all-explicit", "original": "value = 1;\nvalue = 1;\n", "oldText": "value = 1;", "newText": "value = 2;", "replaceAll": true, "expected": "value = 2;\nvalue = 2;\n" },
+  { "id": "missing", "original": "alpha\nbeta\ngamma\n", "oldText": "unrelated missing instruction", "newText": "changed", "reject": true },
+  { "id": "unicode", "original": "const name = 'こんにちは';\n", "oldText": "こんにちは", "newText": "Kumusta", "expected": "const name = 'Kumusta';\n" }
+]

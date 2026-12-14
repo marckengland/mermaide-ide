@@ -1,0 +1,10 @@
+{
+  "keys": [
+    "task-parse:line:-[ ] 6. No space after the dash",
+    "task-nesting:2.2",
+    "task-duplicate:1",
+    "task-id:title:A task without an id",
+    "task-nesting:indent:4.1",
+    "task-role:5"
+  ]
+}

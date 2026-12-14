@@ -1,0 +1,42 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Catalog } from '@mermaide/catalog';
+import { Egress } from '@mermaide/egress';
+import { Keychain } from '@mermaide/keychain';
+import { SessionId, TurnId } from '@mermaide/protocol';
+import { afterEach, expect, it } from 'vitest';
+import { memoryBackend } from '../../keychain/test/support/memory.ts';
+import { ProviderFactory } from '../src/factory.ts';
+const cleanup: (() => void | Promise<void>)[] = [];
+afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
+it('binds real SDK response observations to the credential and captured model configuration', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mermaide-headroom-')); cleanup.push(() => rmSync(dir, {recursive:true,force:true}));
+  const server = createServer((req,res) => { req.resume(); res.writeHead(200, {'content-type':'text/event-stream','x-ratelimit-limit-requests':'100','x-ratelimit-remaining-requests':'2','x-ratelimit-reset-requests':'1m','set-cookie':'private-canary'}); res.end('data: {"id":"c","object":"chat.completion.chunk","created":1,"model":"model","choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'); });
+  await new Promise<void>(resolve => server.listen(0,'127.0.0.1',resolve)); cleanup.push(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const address=server.address(); if (!address || typeof address==='string') throw Error('port');
+  const catalog = new Catalog({bundled:{version:1,providers:{ollama:{sdk:'ollama',local:true,api:`http://127.0.0.1:${address.port}/v1`}},models:{'ollama/model':{maxOutput:100}}}});
+  const keychain = new Keychain({backend:memoryBackend()}); await keychain.set('provider:ollama','secret-one-canary');
+  const egress = new Egress({auditLog:join(dir,'audit')}); cleanup.push(() => egress.close());
+  const observations: unknown[]=[];
+  const factory = new ProviderFactory({catalog,keychain,egress,env:{},clock:()=>1000,onHeaders:value=>observations.push(value)});
+  expect(factory.identity('ollama/model')).toBeUndefined();
+  const first = await factory.client('ollama/model'); if (!first.ok) throw Error(first.error.message);
+  const identity = factory.identity('ollama/model'); expect(identity).toBeDefined();
+  await keychain.set('provider:ollama','secret-two-canary'); await factory.client('ollama/model');
+  expect(factory.identity('ollama/model')).not.toEqual(identity);
+  for await (const _ of first.value.stream({sessionId:SessionId.parse('ses_00000000000000000000000001'),turnId:TurnId.parse('trn_00000000000000000000000001'),step:1,messages:[{role:'user',content:[{type:'text',text:'hello'}]}],tools:[]},new AbortController().signal)) { /* actual SDK */ }
+  expect(observations).toEqual([{model:'ollama/model',...identity,observedAt:new Date(1000).toISOString(),headers:{'x-ratelimit-limit-requests':'100','x-ratelimit-remaining-requests':'2','x-ratelimit-reset-requests':'1m'}}]);
+  expect(JSON.stringify(observations)+readFileSync(join(dir,'audit'),'utf8')).not.toMatch(/secret-(one|two)-canary|private-canary/);
+});
+it('keeps plugin inference behind normal admission and records SDK usage',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'mermaide-plugin-provider-'));cleanup.push(()=>rmSync(dir,{recursive:true,force:true}));
+ const egress=new Egress({auditLog:join(dir,'audit')});cleanup.push(()=>egress.close());
+ const catalog=new Catalog({bundled:{version:1,providers:{sample:{sdk:'openai-compatible'}},models:{'sample/model':{maxOutput:10}}}});
+ const keychain=new Keychain({backend:memoryBackend()}),order:string[]=[],usage:unknown[]=[];
+ const factory=new ProviderFactory({catalog,keychain,egress,env:{},admit:async()=>{order.push('admit');return{dispatched(){order.push('dispatch');},finish(){order.push('finish');},close(){order.push('close');}};},onUsage:record=>usage.push(record),plugins:{has:id=>id==='sample',model:(_id,modelId)=>({specificationVersion:'v4',provider:'sample',modelId,supportedUrls:{},async doGenerate(){throw Error('Use stream');},async doStream(){order.push('model');return{stream:new ReadableStream({start(c){c.enqueue({type:'text-start',id:'a'});c.enqueue({type:'text-delta',id:'a',delta:'local'});c.enqueue({type:'text-end',id:'a'});c.enqueue({type:'finish',finishReason:{unified:'stop',raw:'stop'},usage:{inputTokens:{total:3,noCache:3,cacheRead:0,cacheWrite:0},outputTokens:{total:2,text:2,reasoning:0}}});c.close();}})};}})}});
+ const result=await factory.client('sample/model');if(!result.ok)throw Error(result.error.message);
+ const events=[];for await(const event of result.value.stream({sessionId:SessionId.parse('ses_00000000000000000000000001'),turnId:TurnId.parse('trn_00000000000000000000000001'),step:0,messages:[{role:'user',content:[{type:'text',text:'sample'}]}],tools:[]},new AbortController().signal))events.push(event);
+ expect(events).toContainEqual({type:'text-delta',text:'local'});expect(order.indexOf('admit')).toBeLessThan(order.indexOf('model'));expect(usage).toMatchObject([{input:3,output:2,model:'sample/model'}]);expect(order).toContain('finish');expect(order.at(-1)).toBe('close');
+});

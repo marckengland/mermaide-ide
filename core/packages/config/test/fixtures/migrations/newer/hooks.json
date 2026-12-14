@@ -1,0 +1,6 @@
+{
+  "version": "v2",
+  "hooks": [
+    { "name": "Remind", "trigger": "SessionStart", "action": { "type": "agent", "prompt": "Read the README first." } }
+  ]
+}

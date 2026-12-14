@@ -1,0 +1,17 @@
+.memory { max-width: 960px; margin: 0 auto; padding: 16px; }
+.memory section { margin-block: 20px; padding: 16px; border: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, #888)); }
+.memory form { display: grid; gap: 12px; }
+.memory label { display: grid; gap: 5px; }
+.memory label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; }
+.memory textarea { min-height: 88px; resize: vertical; }
+.memory input, .memory select, .memory textarea { font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-contrastBorder, #888)); padding: 6px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.memory input[type="checkbox"] { width: auto; }
+.memory button { font: inherit; padding: 6px 12px; cursor: pointer; }
+.memory button:disabled { cursor: default; }
+.memory-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.memory ul { padding-inline-start: 20px; }
+.memory li { margin-block: 8px; overflow-wrap: anywhere; }
+.memory li span { margin-inline-start: 8px; }
+.memory :focus-visible { outline: 2px solid var(--vscode-focusBorder, #0078d4); outline-offset: 2px; }
+
+.memory-source { overflow-wrap: anywhere; }

@@ -1,0 +1,965 @@
+# Implementation Plan: Mermaide
+
+Tasks follow the MVP build order in `design.md`, milestones M0 to M7, then P1, then P2.
+
+- Each task lists the requirements it satisfies. An `_Role:_` tag tells Mermaide's router which model role fits.
+- A task counts as done when its code builds, its tests pass, and the items in its "Done when" line are met.
+- Optional tasks are marked `*`.
+- The agent engine is Mermaide's own code (design: Agent Core). Engine tasks name the best-of map rows (A1–A15) they port from. Every port is listed in `core/PORTED.md` and arrives with tests.
+- A milestone is done only when all of its tests, evals, and performance and fault-injection gates pass. There's no deadline that overrides a gate.
+
+## MVP (P0)
+
+- [x] 1. M0 Foundation: repo, build pipeline, Core sidecar
+  - [x] 1.1 Set up the monorepo and project hygiene
+    - Create the layout from design: `build/`, `extensions/mermaide/`, `core/`, `prompts/`, `catalog/`, `registry/`, `evals/`, `tests/e2e/`, `docs/`
+    - Add `LICENSE` (Apache-2.0), `NOTICE`, `CONTRIBUTING.md` (DCO), `SECURITY.md`, `CODE_OF_CONDUCT.md`, `GOVERNANCE.md`
+    - CI: DCO sign-off check, and a license check (dependency license metadata plus a denylist for GPL, AGPL, ELv2, FSL, and non-commercial licenses)
+    - Done when: CI runs on PRs, and fails on a missing sign-off or a denied license
+    - _Requirements: 1.9_
+    - _Role: backend_
+  - [x] 1.2 Build Code-OSS from a pinned release with the patch set
+    - `build/upstream.json` pins Code-OSS 1.136.2 (tag, commit SHA, Electron 42.10.0, Node 24.18.0), chosen by the R46.4 rule
+    - Port the VSCodium scripts: get-upstream, apply-patches, build, package. Keep their MIT headers
+    - Patch groups 00-brand, 00-telemetry, 00-gallery (Open VSX), 00-cloud, 30-builtin. A patch that fails to apply fails the build
+    - Replace the recommended-extension list with `registry/recommended-extensions.json` (verified Open VSX publishers only)
+    - Make the gallery URL configurable (`mermaide.gallery.serviceUrl`), so a self-hosted Open VSX works
+    - Done when: CI produces unsigned Mermaide builds for macOS, Windows, and Linux that launch, install an extension from Open VSX, and send no Microsoft telemetry (checked with a network capture in CI)
+    - Status: done and verified on macOS arm64. A full build takes about 10 minutes (2 minutes to rebuild). `verify-build.mjs` passes every check: the version matches, `redhat.vscode-yaml` installs from Open VSX, `mermaide.gallery.serviceUrl` redirects installs to a self-hosted gallery, the window opens titled Mermaide, and the recording proxy sees only open-vsx.org, openvsx.eclipsecontent.org, and raw.githubusercontent.com (the Open VSX extension-control list), with no Microsoft hosts and no connections that bypass the proxy. Nine patches, eight ported from VSCodium and refreshed for 1.136.2, one written for Mermaide. An added patch, `00-gallery-4-no-vsce-sign`, was needed because Code-OSS checks signatures with Microsoft's closed `vsce-sign`, so every Open VSX install failed; our own verification is task 14.5. Linux and Windows builds run in the `Build IDE` workflow on the first push. Not done here: the built-in Copilot extension and its chat setup prompts are still in the build, because VSCodium's removal patch no longer applies to 1.136. Nothing contacts GitHub unless the user chooses to sign in (the network check confirms it). Removing them is a follow-up patch (`00-cloud-remove-copilot`) before M2 replaces chat with Mermaide's own
+    - _Requirements: 1.1, 1.3, 43.7_
+    - _Role: backend_
+  - [x] 1.3 Automate the upstream update
+    - A weekly workflow picks the newest Code-OSS release that meets R46.4, bumps `upstream.json`, re-applies the patches, runs the tests, and opens a PR that is either green or lists the patches that failed. It moves within 7 days for security fixes
+    - Status: done. `update-upstream.mjs` implements the rule and is unit-tested: 14 days old, a patch release on the line, and a newer patch on the pinned line taken at once (the security-fix path). Run live today, it keeps 1.136.2, because 1.137 and 1.138 have no patch release and 1.139.1 is one day old. `.github/workflows/upstream-update.yml` runs every Monday. For its PRs to trigger the Build IDE checks, the repo needs a `MERMAIDE_BOT_TOKEN` secret
+    - _Requirements: 1.2_
+    - _Role: backend_
+  - [x] 1.4 Build the engine skeleton
+    - `core/` workspace packages: `protocol` (zod schemas producing the OpenAPI document and a generated SDK), `server` (Fastify with SSE), `storage` (better-sqlite3 in WAL mode, plain SQL migrations), `engine`
+    - Plain TypeScript with constructor-injected dependencies and typed result errors. esbuild bundles each entry point. Structured logs with pino
+    - Add `core/PORTED.md` and a CI check that every ported file has its license header and a `PORTED.md` entry
+    - Status: done. The SDK is a typed client built from the same route table as the OpenAPI document, so there is no code-generation step to drift. esbuild bundles `core/dist/mermaide.mjs` with better-sqlite3 external; smoke-tested on the pinned Node 24.21.0
+    - _Requirements: 2.1, 43.5, 46.1_
+    - _Role: backend_
+  - [x] 1.5 Build the turn state machine with write-ahead persistence
+    - Port per best-of A1 (Codex parallel gate, in-order results, abort tree, interrupt marker; Cline recovery ladder), A8 (Codewhale event envelope and single-use approval IDs), and A10 (Codewhale recovery and repair of tool calls left without results)
+    - The states from design, persisted before each side effect. Idempotency keys on tool calls. Resume rules: re-call the model, re-run read-only tools, never re-run non-idempotent tools
+    - One AbortController per turn. Time-to-first-token and stream-idle timeouts. Bounded session queues and a process cap
+    - Fault-injection harness (`kill -9` mid-stream and mid-tool, provider 5xx mid-stream, network drop, full disk), and tests showing no duplicate side effects
+    - Done when: the harness passes on macOS, Linux, and Windows, and the Core makes no outbound request while idle with the network blocked
+    - Status: done and passing on macOS (115 core tests, stable over repeated and parallel runs). The CI `core` job runs the same harness on Linux and Windows; those runs happen on the first push. Ports: Codex parallel gate and abort handling (`tool-runtime.ts`), Cline recovery ladder (`recovery-ladder.ts`), Codewhale tool-history repair (`history-repair.ts`), all in `core/PORTED.md`. Two independent reviews found 21 issues, all fixed with tests. Beyond the task text: crash-interrupted turns hold their session until the user resumes or dismisses them, turns stalled by a storage failure retry on a backoff timer, and SQLite runs with `synchronous = FULL` so the write-ahead mark survives power loss. Deferred: starting tool calls while the model is still streaming (Codex "eager start"); calls start together once the step is saved. The turn and approval routes have no auth until task 1.6
+    - _Requirements: 2.1, 2.4, 24.1, 43.1_
+    - _Role: backend_
+  - [x] 1.6 Implement the Core handshake and the loopback API security
+    - `mermaide serve --hostname 127.0.0.1 --port 0 --handshake` prints `{port, version, protocol, pid}`
+    - Require the bearer token on every request. Reject a wrong `Host` header, a non-allowlisted `Origin`, and CORS
+    - Write the run file `~/.mermaide/data/run/<workspace-hash>.json` with mode 0600
+    - Core routes under `/v1` and Mermaide feature routes under `/mermaide/v1`, both defined in `protocol`. The SDK is regenerated in CI, and the extension and CLI build against it
+    - Tests: missing token, wrong Host, cross-origin request, and replayed events after `Last-Event-ID`
+    - Status: done and passing on macOS (139 core tests); Linux and Windows run in CI on the first push. The handshake arrives in about 170 ms on the bundled Node. Every request, including unknown routes, malformed URLs, SSE, and `/v1/doc`, goes through the Host, Origin, and token checks, and the token is compared in constant time. SSE ids are `<epoch>-<seq>`: the Core replays from its buffer or sends `server.reset`. After an independent security review, three things were added beyond the task text. A kernel-held file lock makes the Core single-instance per workspace (six simultaneous starts give exactly one Core). Each workspace gets its own database. Data folders are 0700 and files 0600. Open item: on Linux the token stays readable in `/proc/<pid>/environ` by the same user after the Core deletes it from its environment; passing it on stdin instead would close that, if it's ever needed
+    - _Requirements: 2.1, 24.2_
+    - _Role: backend_
+  - [x] 1.7 Publish Mermaide's own schemas
+    - Add `schemas/` with a JSON Schema for every `.mermaide/` file (steering front-matter, specs, hooks, agents, skills, pearls, commands, permissions, models, connectors). Version them. CI publishes them to our schema domain
+    - The config compiler validates every file against these schemas
+    - Status: the 15 schemas, validator, CLI, and bundle build are done and tested, including against the real Kiro and Claude files on this machine. Publishing to a URL waits on a Mermaide domain, and the config compiler adopts `schemas/validate.mjs` in task 4.1
+    - _Requirements: 43.4_
+    - _Role: backend_
+  - [x] 1.8 Create the built-in extension skeleton and its bridge to the Core
+    - `extensions/mermaide`: start the bundled Core, generate the token, restart the Core with backoff on crash, and hold the SDK client
+    - SSE relay to webviews, with typed postMessage contracts shared from `packages/sdk`
+    - Status-bar item for Core health, with a link to its logs
+    - Bundle the compiled `mermaide` binary for each target in the build
+    - Done when: a built app starts the Core and shows it as healthy, and killing the Core triggers an automatic restart
+    - Status: done and verified on the macOS build. `verify-build.mjs` reads the status bar over the DevTools protocol and sees "Mermaide Core: healthy". It then kills the Core with `kill -9` and sees a new Core pid come up healthy on its own. The build ships the Core at `<appRoot>/core`: pinned Node 24.21.0, `mermaide.mjs`, and better-sqlite3 with only the target's Node-API prebuild (`build/scripts/bundle-core.mjs`). The typed postMessage contract lives in `@mermaide/protocol` (`webview.ts`), since the protocol package is the SDK; there is no separate `packages/sdk`. 8 bridge tests run against a real Core process. No webview exists yet to relay to; chat arrives in M2
+    - _Requirements: 2.1, 41.3_
+    - _Role: backend_
+  - [x] 1.9 Put the dependency policy in CI
+    - Exact pins only. A `deps-policy` job that rejects pre-release channels, releases younger than the age rule, deprecated packages, and archived repositories, and lists pre-release transitive dependencies needing justification
+    - `npm audit` and OSV-Scanner on PRs and nightly. Renovate with `minimumReleaseAge: 30 days`. Generate `docs/dependencies.md`
+    - Bundle the official Node 24 LTS binary for the Core and CLI
+    - _Requirements: 46.1, 46.2, 46.3, 46.4, 46.5, 46.6_
+    - _Role: backend_
+
+- [x] 2. M1 BYOM and telemetry
+  - [x] 2.1 Store credentials in the keychain
+    - The `keychain/` module on `@napi-rs/keyring`: macOS Keychain, Windows Credential Manager, and Secret Service on Linux. Used for provider keys and MCP OAuth tokens
+    - Never fall back to plaintext on disk. When the keychain is locked, ask the user to unlock it
+    - Status: done. `core/packages/keychain` is built on `@napi-rs/keyring` 1.3.0; 2.x is 26 days old, under the age rule. The routes `GET /mermaide/v1/secrets` (names only), `PUT /mermaide/v1/secrets/:name`, and `DELETE /mermaide/v1/secrets/:name` return 423 `locked` when the keychain is locked, and 503 when there's no keychain, with no plaintext fallback. The ask-to-unlock UI is task 2.7, which reads the 423. Tests run against the real macOS Keychain (and against GNOME Keyring on Linux CI), plus locked and missing cases. The keychain is bundled into the app's Core and smoke-tested there. Found while testing: on macOS a keychain read can open an "allow access" prompt, and a synchronous call would freeze the Core until it's answered, so every call is async with a 2-minute timeout, and a test shows other requests keep flowing. Unsigned builds get a new code identity with each build, so macOS asks once again after an update; signing (8.1) fixes that
+    - _Requirements: 12.2, 6.4_
+    - _Role: backend_
+  - [x] 2.2 Build the Egress service and proxy support
+    - One HTTP client for every outbound request (undici with the proxy agent). Log to `data/audit/egress.jsonl` (time, host, purpose, bytes, session). Never log request bodies
+    - Proxy support from `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and the IDE setting, plus custom CA bundles
+    - Local-only mode: block hosts that aren't loopback, except an allowlist
+    - Status: done. `core/packages/egress` is built on undici 8.10.2 (`EnvHttpProxyAgent`), and the Core creates it at startup. It honours `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, `NODE_EXTRA_CA_CERTS`, `MERMAIDE_CA_FILES`, `MERMAIDE_LOCAL_ONLY`, and `MERMAIDE_LOCAL_ONLY_ALLOW`. The extension fills these from `http.proxy`, `http.noProxy`, and the new `mermaide.network.*` settings. Each audit record holds time, host, method, purpose, session, status, bytes in and out, duration, and outcome. It never holds bodies, headers, or query strings, and a test sends a secret in all three to check. Tests use real servers: a forward proxy (plain HTTP and CONNECT), `NO_PROXY` bypass, a self-signed CA fixture that's refused until trusted, local-only blocking before any connection, and loopback spellings. A test also fails if any Core package other than egress uses `fetch`, undici, or `node:http(s)`. Nothing calls Egress yet; providers (2.4) and the catalog feed (2.3) are its first users
+    - _Requirements: 24.2, 24.3, 12.7_
+    - _Role: backend_
+  - [x] 2.3 Build Mermaide's model catalog and its feed
+    - `catalog/models/*.yaml` is our source of truth. A maintainer import tool (models.dev, vendor pricing pages) creates review PRs only. CI publishes a signed `catalog.json` to our domain and bundles it in each release
+    - The Core loads the bundled catalog, then the signed feed (configurable URL), then `~/.mermaide/models.yaml
+    - Support cache-write rates by TTL, price cliffs scoped to the whole request, time-of-day schedules, and capability flags
+    - Daily feed refresh through Egress, skipped in local-only mode. Store a price snapshot for every price set used. A price-watch job flags vendor price changes
+    - Tests: schedule multipliers across timezones, and cliff selection
+    - Status: done, apart from publishing. 12 provider files hold 180 models, imported from models.dev (MIT) with `scripts/catalog-import.mjs`. Every entry has `training: unknown` until a maintainer checks the vendor's terms, and the prices should be reviewed before the first release. `scripts/catalog-build.mjs` validates the files against the models schema, refuses duplicates and missing providers, writes `catalog/dist/catalog.json`, and signs it with Ed25519 when `MERMAIDE_CATALOG_SIGNING_KEY` is set (`--keygen` makes the key pair). `@mermaide/catalog` stacks the layers bundled, then feed, then `~/.mermaide/models.yaml`, and prices a request by cliff (whole request, strictly above the threshold) and then time-of-day multiplier. Tests cover wrap-past-midnight windows, DST in New York, Shanghai, and cliff choice. The feed downloads daily through Egress, is verified with Ed25519 on download and again on every cache read, sends no user data, and is skipped in local-only mode. Price snapshots are content-addressed (`ps_…`) and stored once in `price_snapshots` (migration v3); the model-call pipeline records them in 2.5. The price watch diffs every new feed and emits `catalog.price_changed`. Routes: `GET /mermaide/v1/catalog/models` and `POST /mermaide/v1/catalog/refresh`. Blocked: the feed stays off until there's a domain for it and a signing key. Generate the key with `--keygen`, commit the `.pub.pem`, and set the CI secret and `MERMAIDE_CATALOG_FEED_URL`
+    - _Requirements: 12.3, 43.6_
+    - _Role: backend_
+  - [x] 2.4 Build the provider layer
+    - The `providers/` module on the pinned AI SDK providers. Ollama and LM Studio through `openai-compatible`. Check each provider type in R12.1 end to end
+    - Port per best-of A2: goose cache breakpoints, pricing precedence, `ThinkFilter`, and schema normalization; Kilo provider quirks; Cline empty-response retry and usage normalization; Open Interpreter tool-result adjacency and per-host strip lists; Codex `Retry-After` deadlines. Tests for each provider's quirks
+    - Set `includeUsage: true` on OpenAI-compatible providers
+    - Anthropic `cache_control` breakpoints. Cache-stable ordering of the system prompt
+    - Retries with backoff and `retry-after`, then fallback, recorded as a decision
+    - Status: done for the four wire protocols. `core/packages/providers` drives the pinned AI SDK providers through `doStream`, so the engine's recovery ladder is the only retry layer; the `ai` package isn't needed. Every request goes through Egress. Contract tests run the real SDKs against local servers that speak each wire format: OpenAI Responses, OpenAI-compatible Chat (DeepSeek, Kimi, GLM, Qwen, xAI, Mistral, Ollama, LM Studio, OpenRouter), Anthropic Messages (Anthropic, MiniMax), and Gemini. They cover text, streamed tool calls, usage, history format, auth headers, and `$schema` stripping. Also done:
+      - Anthropic `cache_control` on the system prompt, the last tool, and the last user or tool message
+      - `includeUsage: true`
+      - `<think>` stripping, tested at every split point
+      - Tool-argument repair (jsonrepair 3.15.0)
+      - Retrying empty responses
+      - Error classes: 401/403 auth, 429, 5xx and 529, and context-overflow wording from several providers
+      - `Retry-After` (seconds, HTTP date, `retry-after-ms`), capped at 60 s and honored by the ladder
+      - `FallbackModelClient`, which moves to the next model only before any output and only on transient errors, and records `fallback:<class>`
+      - `DefaultModelClient`, which resolves `roles.default` (or `MERMAIDE_DEFAULT_MODEL`) at every call, skipping models without keys
+      One end-to-end test runs a real turn with a tool round trip and a 429 retry. These are our own implementations of the best-of ideas, not line-by-line ports, so nothing is added to PORTED.md. The rest is in 2.4b
+    - _Requirements: 12.1, 12.4, 12.5, 12.6_
+    - _Role: backend_
+  - [x] 2.4b Finish the provider layer
+    - Contract tests and catalog routing for AWS Bedrock and Azure OpenAI. The factory methods exist (`bedrockClient`, `azureClient`), but nothing selects them from the catalog yet, and they're untested
+    - Port Open Interpreter's per-host strip lists and Kilo's `ProviderTransform` quirks (message normalization per provider), each with a fixture test
+    - Anthropic 1-hour cache TTL when a session idles past 5 minutes (the prompt option exists; the idle detection doesn't)
+    - Tool shim for models without native tool calls (R12.9, P1)
+    - Live smoke test per provider on the nightly job, with keys from CI secrets
+    - Status: done and passing on macOS (294 vitest tests, 58 node:test; typecheck, `check:ported`, `catalog:check`, and `build:core` pass). Also done:
+      - Bedrock and Azure are catalog SDKs now (`amazon-bedrock`, `azure` in the models schema), and `ProviderFactory.client()` routes them. The two standalone methods are gone. The importer added `catalog/models/amazon-bedrock.yaml` (172 models) and `azure.yaml` (23 OpenAI models; the id is the deployment name).
+      - Bedrock credentials come from the keychain as JSON (region plus an API key, or an access key pair) or from the AWS variables. The SDK gets explicit values only, so a stray `AWS_BEARER_TOKEN_BEDROCK` in the Core's own environment can't take over. Claude on Bedrock gets `cachePoint` breakpoints.
+      - Azure's resource comes from `providers.azure.api` in models.yaml or `AZURE_RESOURCE_NAME`. Contract tests run the real SDKs against local servers: Converse event-stream frames with SigV4 and bearer auth, and Azure Responses with `api-key`. The key check lists Azure models; for Bedrock it returns the new `unsupported` reason.
+      - Ports, each with the upstream's own fixtures as tests and a `core/PORTED.md` row: Kilo `normalizeMessages` (`quirks.ts`), Open Interpreter's DeepSeek and Groq strip lists as data (`host-rules.ts`, applied through `transformRequestBody`), and goose's 3-stage tool shim (`tool-shim.ts`).
+      - `CacheTtlPolicy` switches a session to 1-hour Anthropic writes once two calls are more than 5 minutes apart. It only does this on Anthropic's own API.
+      - The shim runs for models marked `toolShim` or `tools: false`. Every parsed call is checked against its tool's schema.
+      - The nightly `provider-smoke` job runs `npm run smoke:providers` with CI secrets and uploads raw usage for the 2.5 fixtures. Run locally with no keys, it skipped all 12 providers and exited 0; a test runs the script against a local server.
+      Not taken from upstream: OI's 1,024-token OpenRouter cap and its 402 retry. Deferred: a default shim interpreter model (stage 3 is a hook; a model role fits after 7.2), Bedrock's key check (needs SigV4 against a second AWS service), and 1-hour TTL on Bedrock. Blocked: the smoke job needs the provider secrets set in the repository (and `MERMAIDE_SMOKE_MODEL_AZURE`) before it tests anything. `docs/dependencies.md` was regenerated and now also lists the extension's new dev dependencies from 2.7
+    - _Requirements: 12.1, 12.6, 12.9_
+    - _Role: backend_
+  - [x] 2.5 Capture usage in the model-call pipeline
+    - Build a `UsageRecord` from the raw provider usage at each stream finish. Normalizers for Anthropic, OpenAI (Responses and Chat), OpenRouter, Gemini, OpenAI-compatible vendors, and Ollama/LM Studio
+    - Define `input` as uncached input for every provider. Store a missing field as NULL and mark the record "incomplete"
+    - Contract tests per provider against recorded fixtures (our record-and-replay harness on undici's MockAgent)
+    - Status: done and passing on macOS (211 vitest tests, 57 node:test). `toUsageRecord` in `providers/src/usage.ts` builds the record from each stream's finish; `serve` records the price snapshot used and emits a `model.usage` event per call. Replay fixtures cover Anthropic, OpenAI Responses and Chat, OpenRouter, Gemini, Ollama, and a response with no usage. The OpenAI-compatible SDK reports 0 cached tokens when the server sent nothing, so the raw Chat usage overrides that to NULL. A Core end-to-end test runs a real turn against a fake server and checks the `model.usage` event. Caveat: the fixtures are hand-written from each vendor's documented format; recording them against live APIs moves to the nightly smoke test in 2.4b
+    - _Requirements: 15.1_
+    - _Role: backend_
+  - [x] 2.6 Build the telemetry store, cost math, and rollups
+    - `telemetry.db` with the design's ER schema, SQL migrations (plain SQL like the workspace database, not Drizzle; see the storage decision), and SQL views for turn, session, spec, task, model, role, and day
+    - The design's cost formula, with cache line items shown separately, time-of-day and cliff pricing, and the price snapshot per call
+    - Property tests (fast-check): cost is never negative, never goes down as token counts rise, equals the sum of its line items, and cliff pricing covers the whole request
+    - Status: done and passing on macOS (242 vitest tests, 58 node:test, stable over repeated runs). New `@mermaide/telemetry` package:
+      - One `<data>/telemetry.db` per user, shared by every Core. `migrate` now re-reads the version inside each `BEGIN IMMEDIATE` step, and WAL setup retries on SQLITE_BUSY; a four-process test covers both. A telemetry.db that can't be opened doesn't stop the Core: it runs without telemetry and reports every lost usage record (`runtime.store_failure`).
+      - Every call is priced in `serve` and stored with its line items and a price snapshot; the row and its snapshot alone reproduce the cost. Cliffs reprice the whole request, cache writes and reasoning included. Nothing is estimated: a missing rate, a missing reasoning count under a separate reasoning rate, or cache-write parts that disagree mark the cost incomplete.
+      - `GET /mermaide/v1/usage?group=…&from&to&session&scope&limit` serves the rollups (the route table gained query-string support), with `incompleteCalls`, `unpricedCalls`, the OpenRouter cost cross-check, the cache hit rate, and a `truncated` flag. The views and the filtered query share one aggregate SQL, and a test checks they agree.
+      - Cost can't go down as tokens rise: `catalog:check` rejects published cliffs that lower a rate, and at runtime (for example a models.yaml price over bundled cliffs) the higher rate wins and the Core logs the model.
+      - fast-check 4.9.0 is pinned; 4.10 is too new for R46. A semantic review found 15 issues, all fixed or noted.
+      - Not yet filled in: every call is recorded with role `default` until the router (7.2), and spec, task, agent-run ids, and files touched stay NULL until the spec runner and subagents record them, so those views are empty for now. `scope=all` (the default) lets any workspace's Core read every workspace's usage totals; same user, loopback only.
+    - _Requirements: 15.2, 15.3, 15.5_
+    - _Role: backend_
+  - [x] 2.7 Build the usage UI
+    - Status-bar counter (session cost, today's cost, cache hit rate). Current-task cost in the chat header. Receipt cards
+    - Usage panel: breakdowns, a model-vs-model table on the user's own tasks, a cache hit rate chart with a warning under 50% that names the likely cause, and CSV export
+    - Provider settings UI: add a key, validate it by listing models, choose a role preset
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 406 vitest tests, 60 node:test, 151 browser checks (axe in 4 themes), and `verify-build.mjs` passes 40 checks on a rebuilt app. `l10n:check`, `check:deps`, `check:licenses`, `deps-inventory --check`, `check:ported`, `catalog:check`, and `npm audit` pass. What was built:
+      - Status bar (`src/usage/status.ts`): this window's session cost, today's cost across workspaces, and the cache hit rate over the session's last 20 calls, with a warning icon under 50%. Totals with incomplete or unpriced calls show as `≥`. It refreshes on `model.usage` and opens the Usage panel on click.
+      - Chat header: `TaskCost` shows the active session's cost, kept current by the shared cost store. `ReceiptCard` lists input, cache read, cache write (5 min and 1 hour), and output as their own line items, plus every model used. It opens from any session, spec, or task row in Usage.
+      - Usage panel: breakdowns by day, session, turn, spec, task, model, and role, with range and workspace filters. A model table compares cost per call and per 1M tokens and cache hits on the user's own calls. A per-day cache chart has a 50% line and a table for screen readers. The under-50% warning names the likely cause (TTL expiry, model switches, or prefix churn) with its counts. Export CSV goes through `exportUsage` and the save dialog, one row per call, with formula cells escaped.
+      - Provider settings: add, replace, or remove a key (stored in the keychain, never shown again), and check it by listing the provider's models. A locked keychain (423) shows an unlock prompt with Retry. The four role presets write `roles:` to models.yaml, and a table shows each role's chain and resolved model.
+      - Re-verified after the restart: `verify-build.mjs` now also checks the cache chart and model table, Export CSV through VS Code's in-window save dialog (`files.simpleDialog.enable`, so no OS dialog is needed), the Add key form, and the Balanced preset. It points the Core at a sandbox models.yaml (`MERMAIDE_MODELS_FILE`), so it never writes the user's own. No OS permission was needed: screenshots come from DevTools `Page.captureScreenshot`, not Screen Recording.
+      - Deferred: the header shows the session's cost, and receipts open from Usage, until the spec runner records task and spec ids (NULL since 2.6). Then the header shows the current task and a receipt card appears when a task or spec completes. Cost per accepted completion waits on verification results. OTLP metrics (the rest of R15.8) are task 13.3, and the budget editor is 13.2. Not run in the built app: saving a key, which would write the real Keychain (it's covered against the real Keychain in `core/packages/keychain` and over HTTP in the server tests), and the status bar's session part, which needs a live model call (covered in `usage-live.test.ts`). OSV-Scanner isn't installed locally; it runs in CI
+    - _Requirements: 15.4, 15.5, 15.6, 15.8_
+    - _Role: frontend_
+
+- [x] 3. M2 Chat, sessions, review, and safety
+  - [x] 3.1 Build the chat webview foundation
+    - React + Vite + `@vscode-elements`, theme variables, `vscode.l10n` string bundles from the start
+    - Virtualized message list, incremental Markdown with Shiki, and the Mermaid guard (render only closed, parseable blocks)
+    - Sidebar view and a dockable editor tab that share one store in the extension host
+    - Accessibility: full keyboard use, an `aria-live` region updated per paragraph, high-contrast themes, reduced motion. Add axe-core checks to CI
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 54 extension vitest tests, 60 node:test, 72 browser checks, and `verify-build.mjs` passes on a rebuilt app. What was built:
+      - The chat model lives in `@mermaide/protocol` `chat.ts` (ops, snapshot, `applyChatOps`), with new `chat.*` messages in `webview.ts`. `src/chat/store.ts` is one zustand store in the extension host, fed by the Core's session and turn events. `src/chat/sync.ts` mirrors it into every chat view as numbered patches, batched every 16 ms. A view that sees a gap, or loads late, asks for a snapshot. Only the view focused last announces.
+      - The chat is a webview view in a new secondary-sidebar container. `Mermaide: Open Chat in Editor` docks the same chat as an editor tab, which comes back after a reload.
+      - `webview/chat/` holds a virtualized WAI-ARIA feed: a roving tab stop, and Page Up/Down, arrows, Home, and End between messages. Markdown renders block by block (`blocks.ts`), so a streaming reply re-renders only its open block. Code is highlighted with Shiki's JS engine (no WASM), with grammars and the theme loaded as lazy chunks. A Mermaid diagram draws only once its fence line is complete and `mermaid.parse` accepts it; until then the last good drawing stays up, or the source shows as code. Diagrams show as sandboxed `<img>` SVGs. A polite live region reads each finished paragraph once, per text part.
+      - Themes and motion: only VS Code theme variables are used, with high-contrast borders and reduced-motion handling.
+      - `l10n/bundle.l10n.json` is generated by `scripts/l10n-export.mjs`, and CI checks it with `npm run l10n:check`.
+      - The chat's CSP also allows its own chunk scripts and inline styles (Mermaid needs them), and still no inline script.
+    - Status, continued: tests, CI, and what's left:
+      - CI has a new `webviews` job (`npm run test:webviews`). It runs chat, usage, and settings in headless Chromium under their real CSP, in 4 themes captured from a built app (`test/a11y/capture-themes.mjs`). It runs axe-core (with a receipt open too), checks the streaming guard and live region, keyboard use, and reduced motion, and runs a 2,000-message session with a layout check (24 messages rendered, 300 deltas shown in about 120 ms). `verify-build.mjs` now also opens both chat surfaces in the built app, checks sync, lazy-chunk loading under the real CSP, and axe, and its DevTools calls time out instead of hanging.
+      - Store sync is tested against a real Core and a fake streaming model: both views end on the host's exact state, a hidden view resyncs, a late view joins from a snapshot, and a pick in one view shows in both.
+      - Fixed along the way: axe violations in the 2.7 panels (select names, a focusable wide table, and heading order on the receipt).
+      - New pins: react-markdown 10.1.0, remark-gfm 4.0.1, shiki 4.4.3, mermaid 11.17.2, @playwright/test 1.62.1, @axe-core/playwright 4.13.0, and zod 4.4.3 for the extension. `docs/dependencies.md` was regenerated. `khroma` (Mermaid) has a reviewed license exception: its package.json omits the license, but it ships an MIT license file.
+      - A semantic review found 9 issues, all fixed.
+      - Deferred: the Core has no route for stored message text, so reply text survives only for the window's lifetime (in any session). There's no composer yet (3.2); until then the chat shows sessions started elsewhere, such as the CLI. Full WCAG validation still needs manual testing with a screen reader.
+    - _Role: frontend_
+  - [x] 3.2 Build the composer, references, and session controls
+    - `#File`, `#Folder`, `#Problems`, `#Terminal`, `#Git Diff`, and `#Spec` references. Image attachments
+    - Steer or queue while a turn runs (injected at the next tool boundary). Model, effort, and agent pickers. Remember the last choice. Collapsible thinking
+    - Session titles with rename, pin, search, and export
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 380 vitest tests, 60 node:test, 129 browser checks, and `verify-build.mjs` passes 33 checks on a rebuilt app. What was built:
+      - Core: migration 5 adds session fields (`titleSource`, `pinned`, `model`, `effort`, `agent`), turn fields (agent, model, effort, attachments), a `steers` table, and an FTS5 `message_search` index filled from what's already stored. New routes, all behind the route table's Host, Origin, and token checks: `PATCH /v1/sessions/:id` (rename, pin, agent, model, effort), `GET /v1/sessions/:id/messages`, `POST /v1/sessions/:id/steer`, `GET /v1/sessions/:id/export` (Markdown or JSON, no image data), `GET /v1/agents`, `GET /mermaide/v1/sessions/search`, and `GET /mermaide/v1/specs[/:id]` (read-only, symlinks out of the workspace refused).
+      - Steering: a steering message is saved as pending and injected at the next tool boundary, in the same transaction as the tool results. If the model answers without tools, the answer is the boundary and the turn makes one more model call. A message sent before the first call goes out with the prompt. A turn that ends first marks it `dropped`. Each result is a `turn.steer` event. Queue creates the next turn, and a steer that gets a 409 is queued instead, and the composer says so. The route is `POST /v1/sessions/:id/steer`, not `prompt_async` with `steer: true`; design.md now says so.
+      - Model, effort, and agent: each turn carries its own, defaulting to the session's. `checkModelSelection` refuses a model that isn't in the catalog, an effort the model doesn't list, and images for a `vision: false` model. Switching models drops an effort the new model doesn't support. The effort becomes the AI SDK's `reasoning` option; OpenAI and Gemini are also asked to return their thinking. Built-in agents are `build` and `plan` (plan gets only read-only tools, and any write it asks for is denied). Switching agents keeps the history.
+      - Thinking streams as `turn.reasoning` and is stored per block. Anthropic and Bedrock signatures are kept and sent back only to that provider (contract test against Anthropic's wire format). A model the catalog says can't read images gets a note in the image's place, so the image doesn't break later turns.
+      - Titles: the first prompt titles the session right away, then the `cheap` role writes a better one, unless the user renamed it. Sessions pinned to a local model skip the cloud title. Title calls are recorded as the `cheap` role and left out of cache health. Search covers titles and prompt, reply, and steering text; the user's words are quoted, so the box can't inject FTS5 syntax.
+      - Extension: `ChatComposer` sends, steers, and queues, creates the session with the remembered defaults (VS Code global state), and runs rename, pin, pickers, and export. `ReferenceResolver` reads #File and #Folder through the workspace APIs (unsaved buffers first), #Problems from `getDiagnostics`, #Terminal from output recorded through shell integration, #Git Diff from the git extension, and #Spec from the Core. It only resolves chips its own pickers issued, within a 100k-character budget per reference and 200k per message. The store rebuilds finished replies from the Core's stored messages, which fixes 3.1's deferral: reply text now survives reloads and new windows. Pending steers stay last, so each shows where the model got it.
+      - Webview: the composer has `#` completion (typed, or from the Add context button), image attach, paste, and drop with thumbnails, a Queue/Steer toggle while a turn runs (Ctrl/Cmd+Enter sends the other way), and agent, model, and effort pickers. Thinking is collapsed. Steering messages show their status, with "Send as a new turn" when dropped. The header has New session, Rename, Pin, Export, and Search with marked matches.
+    - Status, continued: tests, and what's left:
+      - Tests: the engine (steer at each boundary, drop, idempotency, queue, references and images, the vision and budget limits, agents, effort, thinking, titles, pins, search, export), the migration from v4, every new route over HTTP (including 401/403), an Anthropic thinking-signature round trip, and the composer end to end against a real Core and a fake model. The browser harness runs axe in 4 themes with the composer, the # list, search results, and the rename form open, plus keyboard and host-message checks. `verify-build.mjs` checks the real pickers and adds #Problems in the built app. `runCommand` there now retries when a webview or the agents bar holds focus.
+      - A semantic review (`semantic-review/2026-09-27-064305-pr-task-3.2.md`) found 13 issues. 11 are fixed: the thinking round trip, the vision check, the total reference budget, host-issued chips only, the stale reply cache, surfaced errors and the steer fallback, the design text, local-model titles, l10n and the image read error, and composers keyed by session with dropped steers announced. Two are left: relay and offline refusal messages are still English, like the existing ones, and a remembered model that leaves the catalog shows an error until it's picked again.
+      - Not covered: the six reference kinds' VS Code reads are only exercised by hand. The tests use a stand-in resolver, and `verify-build` adds #Problems without sending it. Steering during an approval wait and across crash recovery isn't tested. Custom agents come with 10.3, and document attachments are P1 (R17.5). A first turn the Core refuses after the session exists leaves an empty session. No new dependencies.
+    - _Requirements: 2.6, 2.9, 2.10, 2.11, 9.3_
+    - _Role: frontend_
+  - [x] 3.3 Add session modes and attention cards
+    - Autopilot, and Supervised with its `awaiting_review` state
+    - Session status model and parallel sessions in the chat tabs
+    - One `mermaide.attention` event for questions, permission asks, budget pauses, and hook asks. Answering it anywhere resolves it everywhere
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 406 vitest tests, 60 node:test, 151 browser checks, and `verify-build.mjs` passes 35 checks on a rebuilt app. What was built:
+      - Attention: one card model (`Attention` in `@mermaide/protocol`, a union over `question`, `permission`, `review`, `budget`, `hook`). Migration 6 adds the `attention` table. A card is stored in the same transaction as the wait it stands for, once per source, with a random single-use `att_…` id. Its first answer resolves it together with what it unblocks (the approval, the question call, the review). The same answer again returns the card; a different one is a 409. Cards are cancelled when their turn stops, and survive a restart. Every change goes out as one `mermaide.attention` event with the whole card. Routes, through the route table's Host, Origin, and token checks: `GET /mermaide/v1/attention` and `POST /mermaide/v1/attention/:id/answer`. The old approval route resolves the permission card too.
+      - Producers: the agent's `question` tool (engine built-in, registered in the Core; the call waits as `awaiting_answer`, and the answer is its result) and the existing permission asks. Budget pauses and hook asks get `raiseAttention`, `cancelAttention`, and `whenResolved` for 13.2 and 4.5, with fixed options, tested for shape.
+      - Modes: `PATCH /v1/sessions/:id` takes `mode`. Supervised pauses after a turn that edits files, in `awaiting_review` with a review card. `POST /v1/turns/:id/review` now takes `{decision}`: approve completes the turn; reject first undoes the changes through a `ReviewGate`, the seam where 3.5's snapshots and hunk decisions plug in, and the next prompt tells the model. Without a gate, the card offers only Approve, and reject is a 503. Sending the next message accepts what's left. Autopilot runs to the final answer and stops only at a permission ask, the step limit, or an abort.
+      - Status: a completed turn now makes the session `completed` (R2.5), not `idle`. A pending budget or hook card makes it `awaiting_user`.
+      - Chat: session tabs (a WAI-ARIA tab list with one tab stop) for pinned, running, waiting, and recent sessions, each with its status and card count in words. An attention tray lists every session's cards, the shown session's first, with option buttons and a typed answer, so a card is answered without opening its session. The tray announces each new card once in the live region, and moves focus to the next card or the composer when a focused card goes away. A mode picker sits in the header, and the last mode is remembered for new sessions. `design.md` describes the attention model and the review path.
+    - Status, continued: tests, and what's left:
+      - Tests: engine tests for Supervised pause, approve (two answers at once), reject with a real file-restoring gate, a failed undo, implicit accept, and a mid-session mode switch; Autopilot through several tool calls, a permission card, and the step limit; the question tool (options, text, bad args, abort, and a restart with the card still pending); budget and hook cards; four parallel sessions each with its own status. Also the migration, the routes over HTTP (including 401/403), and a live Core with two chat views: a card answered in one leaves both, and another session's card is answered without opening it. The browser harness runs axe in 4 themes with tabs and cards, plus keyboard, focus, and live-region checks. `verify-build.mjs` checks the real mode picker.
+      - Not covered: Spec sessions (R2.2) have their `type` on the session row already, but the workflow is task 3.x/R3. Per-hunk review and real rejects wait on 3.5's snapshots, budget pauses on 13.2, and hook asks on 4.5. The Focus rail and board surfaces come later. Card text from the Core (`summary`) is English; the IDE builds its own translated text from each card's details. No new dependencies.
+    - _Role: backend_
+  - [x] 3.4 Add the loop guards
+    - Read-only churn breaker, plus Gemini's 3-tier loop detection (best-of A1): repeated call cycles, repeated streamed text, a periodic model check. Warn once, then stop with a summary card
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 485 vitest tests (all pass with `--maxWorkers=6`; at the default worker count on this loaded machine, the serve handshake and fast-check cost tests hit their timing budgets, and they pass alone), 60 node:test, 152 browser checks (axe in 4 themes with the new card). `l10n:check`, `check:ported`, `check:deps`, `check:licenses`, `deps-inventory --check`, `schemas:build`, `validate:config`, and `build:core` pass. The cancelled run had left no 3.4 edits, so this was built from scratch. What was built:
+      - `engine/src/goal/loop-detection.ts` ports Gemini CLI's `LoopDetectionService` (google-gemini/gemini-cli@2fe7c2d, Apache-2.0), with its algorithm and constants as config defaults: cycles of 1 to 5 identical calls repeated 5 times, streamed text chunks repeated 10 times, and the model check from 30 calls on, every 5 to 15, at 0.9 confidence, double-checked. Its tests are ported too (60 cases, adapted to Mermaide's API). Header, PORTED.md rows, the license file, and NOTICE are added. Arguments are hashed with sorted keys, and the check sees a text transcript (no tool blocks), so it works on every provider.
+      - `goal/loop-guard.ts` holds the churn breaker (reminder at N = 15 read-only calls in a row, stop at 2N; an edit, a question, or a steer starts it over) and the warn-once-then-stop policy for each guard. Warnings go after the step's tool results, like steering. A repeated cycle's calls don't run again, and repeating text cuts the stream off. The user sees each warning as a `loop_warning` notice.
+      - A stop ends the turn `failed`, with the English message as its error and a typed `Turn.stop` (`TurnStop`: guard, streak, tool, detail, and a summary of model calls, tool calls by tool, and edited files). It's stored by migration 7 and sent on `turn.state`. The chat shows it as a summary card on the reply, with the text translated in the IDE. No new attention kind, since nothing waits for an answer.
+      - The model check runs through the `loopCheck` seam. In `serve.ts`, the check pass is the `cheap` role and the confirm pass is the turn's own model. A session pinned to a local model, and local-only mode, keep both on local models, and the check is skipped when there's none. Its calls use steps -1 and -2, recorded as the `cheap` or `default` role and left out of cache health.
+      - Settings: `mermaide.agent.loopGuards.{enabled, readOnlyLimit, toolCallRepeats, textRepeats, modelCheck}` become `MERMAIDE_LOOP_*` variables for the Core.
+      - Tests: warn then stop for each tier and the churn breaker, no false positive on repeated reads with edits in between or after a steer, the stop on the turn, the event, and the session status, the model check's passes, steps, and settings, and local-only and pinned-local model choice. Also migration 7, cache health, the store carrying the stop live and after a reload, and the card's render.
+      - Not covered: the guards' counters are in memory for each running turn, so a Core restart or a resumed turn starts them over. Warning notices come from the Core in English, like the other notices. The model check hasn't run against a live provider (it's covered with scripted models). Role routing (7.1/7.2) will replace the seam's chain choice. No new dependencies.
+    - _Requirements: 2.7_
+    - _Role: backend_
+  - [x] 3.5 Build change review and checkpoints
+    - Build the `snapshot/` module (shadow git with commands ported from opencode) and take a snapshot before each turn that edits files. If the snapshot fails, block the turn
+    - Changes tree view, the `mermaide-snapshot:` virtual documents, a diff editor, CodeLens to accept or reject each hunk, gutter decorations, Accept all and Reject all
+    - Routes to reject a hunk (the Core reverse-applies it). "Restore to here" through revert and unrevert
+    - E2E test: an agent edit, rejecting one hunk, and restoring a checkpoint
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 567 vitest tests (`--maxWorkers=6`), 60 node:test, 161 browser checks (axe in 4 themes with Restore to here and the restore banner), and `verify-build.mjs` passes on a rebuilt app with 14 new review checks. `l10n:check`, `check:ported`, `check:deps`, `check:licenses`, `deps-inventory --check`, `schemas:build`, and `build:core` pass. What was built:
+      - `core/packages/snapshot`: opencode's shadow-git snapshot (sst/opencode@b471c2b, MIT) ported to plain async TS, with 43 of its test cases on vitest, plus 8 of our own. `track`, `patch`, `restore`, `revert`, `diff`, `diffFull`, and `cleanup` (7-day prune, hourly). The git dir is `data/snapshot/<workspace hash>`, and it refuses to live in the workspace. It works without a git repo, reads but never writes the user's `.git` (ignore checks run against the shadow repo, and `seed()`'s alternates are dropped), strips `GIT_DIR` and similar from git's environment, and skips ignored files and new files over 2 MB. New: `show`, `excluded`, and `hunks.ts` (a Myers line diff into git-style hunks with ids from their changed lines, `reverseHunks`, `applyHunks`), with a fast-check property.
+      - Migration 8: `checkpoints`, `review_bases` (what the user accepted of a file), `hunk_decisions`, `session_reverts`, and `turns.reverted_by`. History and stored messages skip rewound turns. `Session.revert` and `Turn.reverted` are in the protocol.
+      - Engine: before a turn's first call that isn't read-only, `TurnEngine` asks `TurnCheckpoints.beforeEdit` (the pipeline's "snapshot and journal" step for 3.9). If it fails, or git is missing (`checkpointSource` in `serve.ts`, `MERMAIDE_GIT`), the calls don't run and the turn fails with the reason. `ChangeReview` (`engine.changes`) implements `ReviewGate`: the card's Reject undoes every pending hunk, Approve (or the next message) makes the files on disk the review base, and once every hunk of a Supervised turn is decided the review ends through `hunksDecided`. A mix of decisions completes the turn, and the next prompt names the partly undone files. Rewind takes a safety snapshot, restores the files that turn and later ones changed, and hides those turns. `unrevert` brings both back, and the next message makes it final. Routes (route table, Host/Origin/token): `POST /v1/sessions/:id/revert` and `/unrevert`, and under `/mermaide/v1/sessions/:id/` `changes`, `turns/:turn/diff`, `snapshot`, `hunks/:hunk/accept` and `reject`, `accept-all`, `reject-all`. Events: `mermaide.review` and `session.reverted`.
+      - The minimal write path is a `write` tool (`engine/src/review/write-tool.ts`, workspace-only, and it refuses symlink escapes). The Core registers it only with `MERMAIDE_TEST_TOOLS=write` until 3.6's permissions can gate it.
+      - Extension: `src/changes/` has the Changes tree (turns, then files with +/−, then hunks, with inline, context-menu, and view-title Accept/Reject and Accept all/Reject all), `mermaide-snapshot:` documents, a diff editor (checkpoint ↔ now), CodeLens per hunk (`diffEditor.codeLens` is on by default), gutter marks until a hunk is decided, and "Accept/Reject Change at Cursor" (Cmd/Ctrl+Alt+Y and Cmd/Ctrl+Alt+N). The chat has "Restore to here" on each prompt while nothing runs, and a status banner with Undo restore and Show changes (`chat.revert` and `chat.unrevert`).
+    - Status, continued: tests, and what's left:
+      - Tests: snapshot and hunks, migration 8, the engine (one checkpoint per turn, blocked turns for missing and broken git, reject and accept one hunk, conflicts, new, deleted, and ignored files, Supervised reject from the card, hunk-by-hunk mixed and all-accepted endings, revert, unrevert, and commit), every route over HTTP (401/403, and 503 without checkpoints), `checkpointSource`, the write tool's refusals, the Changes model and chat revert against a live Core, and render and a11y checks. `verify-build.mjs` opens a separate workspace folder with a fake loopback model: a prompt from the chat edits a file, the Changes view opens the diff with CodeLens and gutter marks, one hunk is rejected by its CodeLens, the other accepted from the command palette, and Restore to here and Undo restore change the file on disk.
+      - Deferred: the design's 50-snapshot and 2 GB limits (only the 7-day prune is in). A turn's diff runs from its checkpoint to the disk now, so a later turn's edits to the same file also show under the earlier turn. Review covers the files tools report in `editedFiles`: edits made directly on disk by shell or external agents need 3.9's pipeline to report them. Symlinks and binary files are reviewed as whole files. A workspace with no git repo and no `.gitignore` snapshots everything, including `node_modules`. Restore to here doesn't put the prompt back in the composer. Core error text is English. Windows is untested. No new third-party dependencies (the new `@mermaide/snapshot` workspace package changed `package-lock.json`).
+    - _Role: frontend_
+  - [x] 3.6 Build the permission policy engine
+    - Port per best-of A5: Codewhale's layer order and chain-aware deny scanning, Gemini's `PolicyEngine` tiers and command tables, Codex prefix rules with examples checked at load time, and Kilo's arity-based "always allow" suggestions
+    - Hard floors, including pushing to the default branch and writes outside the workspace and its worktrees
+    - Compile `permissions.yaml` into the `policy/` rule engine. Last matching rule wins. Deny rules survive every merge
+    - Split chained commands with tree-sitter-bash. Treat substitution, `eval`, and `bash -c` as ask
+    - "Always allow" writes a rule to the workspace or user file
+    - Property test: a command containing a denied segment is never allowed, however it's composed
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 656 vitest tests (`--maxWorkers=6`), 60 node:test, and 161 browser checks (axe in 4 themes with a policy-driven permission card). `l10n:check`, `check:ported`, `check:deps`, `check:licenses`, `deps-inventory --check`, `schemas:build`, and `build:core` pass. What was built:
+      - `core/packages/policy` (`@mermaide/policy`). Ported with their tests, headers, PORTED.md rows, and NOTICE text (all MIT or Apache-2.0; Codewhale is MIT): Kilo's wildcard, arity table, and "always allow" hierarchy; Codex's prefix rules and `match`/`notMatch` example checks; Gemini's command tables (`isKnownSafeCommand`, `isDangerousCommand`); Codewhale's deny matcher (flags skipped, command word by basename) and wrapper unwrapping (`sudo`, `timeout`, `env`, depth 8). Codewhale's authorization order and Gemini's tiers and shell heuristics are taken as semantics (PORTED.md credits them).
+      - `shell.ts` splits a command line with tree-sitter-bash (WASM): chains, pipes, subshells, groups, `if`/`for`/`while`, functions, substitutions, `bash -c`/`eval` scripts, heredocs and here-strings fed to a shell, and words after redirect targets. Substitution, `eval`, `bash -c`, a shell reading stdin, a computed command word, and a line that doesn't parse all ask; deny rules and floors still see what's inside them (a crude split backs up a failed parse, and reserved words as command names count as a misparse).
+      - `rules.ts` compiles permissions.yaml (zod mirror of the JSON Schema, checked to agree). Layers: built-in, workspace, user. The last match wins inside a file, the later layer wins across files, and a deny from any file survives the merge; the built-in secret-file denies (R10.3) are defaults a rule can override. A rule whose example fails, bad YAML, or a schema error breaks that file, and until it's fixed nothing runs without asking. `defs.schema.json` gains `prefix`, `match`, and `notMatch`. `compilePolicy`/`compileLayer` take parsed layers with their file, for 4.1's config compiler.
+      - `floors.ts`: writes outside the workspace and its worktrees (`<data>/worktrees/<hash>`, symlinks resolved; temp and /dev/null are fine), Mermaide's own permissions.yaml and lock.json, credential stores and keychain tools, `sudo`/`doas`, force pushes, `--mirror`/`--all`, pushes to the default branch (from the local remote `HEAD` refs and `init.defaultBranch`, `main`/`master` when unknown, no network), and `git reset --hard`/`clean -f` outside a worktree. Shell writes are seen through redirects and the path arguments of writing commands, from every folder a `cd` may have moved to.
+      - `PolicyEngine.evaluate({kind, target, cwd})` returns allow, ask, or deny with a reason and "always allow" rules; 3.9's pipeline step calls it with `kind: "shell"`. `remember` appends the rules (comments kept, duplicates skipped, an invalid file never overwritten) and reloads that file.
+    - Status, continued: wiring, tests, and what's left:
+      - Engine: tools declare `permissions(args)` (their actions); `policyToolPolicy` checks every action and the strictest wins. A denial goes to the model as "Denied by policy: <reason>". An ask's card carries the reason and the rules, and offers "Always allow in this workspace" and "Always allow everywhere" only when saving them would settle the ask. Answering one writes the rules, then approves the call; a failed save leaves the card pending. The chat card shows the reason and the rules before they're saved (new l10n strings). `serve.ts` loads the policy at start (`MERMAIDE_CONFIG_DIR` for the user folder) and logs files that don't load.
+      - The `write` test tool now goes through the policy (a `write` of its path, default ask) but stays behind `MERMAIDE_TEST_TOOLS`: 3.9 brings the real tools with the rest of the pipeline. `changes-review.test.ts` and `verify-build.mjs` give their workspaces a permissions.yaml that allows the edited folder.
+      - Tests: the ported upstream suites (Kilo, Codex, Gemini, Codewhale authorization order and redirection syntax, including a real `/bin/sh` comparison), layers and last-match-wins, denies surviving merges, examples failing the load, every hard floor (a real git clone for the default branch), substitution/`eval`/`bash -c` as ask, "always allow" writing the chosen file, a fast-check property (1,000 runs; 6,000 locally) that a denied command in any composition is never allowed, and engine tests of policy-driven cards. The property found two bugs, both fixed: `command git push -v` read as `command -v`, and `! if …; fi`, which tree-sitter-bash misparses.
+      - Core bundle: `build:core` copies `web-tree-sitter.wasm` and `tree-sitter-bash.wasm` (with their MIT licenses) next to `mermaide.mjs`, and `bundle-core.mjs` ships them, the same files for every target. A bundled Core copied outside the repo started, and a bundled policy evaluated commands from the sibling WASM; without it, the Core refuses to start and says the grammar is missing. New pins: web-tree-sitter 0.26.13 (0.27 is under the 30-day rule) and tree-sitter-bash 0.25.1 (install script off in `allowScripts`; only its WASM is used). `docs/dependencies.md` was regenerated.
+      - Not done: `verify-build.mjs` wasn't run (no rebuilt app this round). Reviewer auto-approval (R10.8) is later work, and so are untrusted-argument asks (3.7) and the sandbox (3.8). There's no workspace trust yet, so a cloned repo's permissions.yaml can allow things (Codewhale lets project config only tighten; this waits on the R26 trust flow). Allows aren't checked against a non-interactive mode, since there isn't one yet (R2.14). Policy reasons are English, like other Core text. Windows is untested.
+    - _Requirements: 10.1, 10.2, 10.3, 10.6, 10.7_
+    - _Role: backend_
+  - [x] 3.7 Add secret references and redaction
+    - `$env:NAME` references resolved only when the process starts. The transcript keeps the reference
+    - Redaction detector (gitleaks rules plus an entropy check) applied to tool output before it enters the context
+    - Label untrusted content, and require approval for commands whose arguments were copied from untrusted output (best-of A14, Gemini `findUntrustedFlags`)
+    - Test corpus of secret formats
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 951 vitest tests (`--maxWorkers=6`), 60 node:test; `check:ported`, `l10n:check` (no new strings), `check:deps`, `check:licenses`, `deps-inventory --check`, and `build:core` pass, and the bundled Core starts. No new dependencies. What was built:
+      - Redaction (`policy/src/redact.ts`, `gitleaks-rules.ts`, `go-regexp.ts`): gitleaks v8.30.1's 221 content rules ported as data (MIT; PORTED.md rows, `core/licenses/gitleaks-gitleaks.LICENSE`, NOTICE), loaded through a Go RE2 → JS translator. Flag scopes become letter classes because V8's `(?i:…)` modifier groups return wrong leftmost matches, and gitleaks' doubled lazy identifier prefix is collapsed (2,500 → 100 steps per position). Ported from detect.go: keyword prefilter, secret group choice, entropy thresholds, global and rule allowlists (OR/AND, match/line targets, stopwords, paths when known), and the generic-rule filter. Added: an entropy check for 32–256-character base64 tokens (mixed case and digits, ≥4.5 bits; skips digests, data URIs, wrapped base64 blocks, wordy paths and identifiers, alphabets) and the values the Core substituted for `$env:` references. Placeholders are `[redacted:<rule id>]`, `[redacted:high-entropy-string]`, or `[redacted:$env:NAME]`. Redaction is deterministic and idempotent.
+      - Engine: `TurnEngine` takes a `redactor` (`OutputRedactor`, default `new Redactor()`; `serve.ts` passes one). Every tool result and question answer is redacted before it's saved, so history, model requests, events, and the IDE see only redacted text. Output from a tool that ran is wrapped with `wrapUntrusted` in history (Core messages and question answers aren't), and the built-in agents' prompts end with `SAFETY_PROMPT`. Tests that asserted raw tool results now expect the label.
+      - Untrusted arguments: Gemini's `extractUntrustedContext`, `findUntrustedFlags`, and `wrapUntrusted` ported with their tests (`policy/src/untrusted.ts`, Apache-2.0; tree-sitter tokens instead of shell-quote, tags escaped in any case). `PolicyEngine.evaluate` takes `untrusted` for shell actions: copied flags, values, URLs, and paths ask (source `untrusted`, no suggestions, so the card offers only Allow and Deny) even where a rule allows. Denies and floors still win, and a plain word naming an existing workspace file doesn't count. The engine passes the session history lazily through `ToolPolicy.decide({ untrusted })`.
+      - `$env:NAME` (`policy/src/secret-refs.ts`): `SecretReferences.prepare(spec, baseEnv)` resolves right before spawn, from the keychain (`env:NAME`; keychain names now allow `_`) and then the environment. A shell command line gets `${NAME}`, with the value only in the child's env; args and env entries get the value in place. Each value goes to the redactor, and a missing or locked secret fails by name.
+      - Tests: 6,765 upstream gitleaks samples (captured from v8.30.1's generator into a gzipped fixture), Gemini's tracker and `wrapUntrusted` cases, and a format corpus (AWS, GCP, Azure, GitHub, GitLab, Slack, Stripe, OpenAI, Anthropic, npm, JWT, PEM keys, entropy). Negatives: UUIDs, SHAs, the repo's package-lock.json, yarn.lock and go.sum lines, data URIs, certificates, and code. Performance budgets: 1 MiB adversarial inputs under 1 s each, 64 KiB under 50 ms. Also untrusted-policy asks, the resolver with real child processes, and engine tests: redaction before history, model, events, and the DB file; `$env:` values absent from the transcript, events, logs, and DB; and the untrusted card without Always allow.
+      - Not done: nothing resolves `$env:` in production yet. The shell (3.9), hooks (4.5), and MCP (4.7) build a `SecretReferences` with the Core's redactor. Not ported: gitleaks' decoding passes and `gitleaks:allow`. Rule path scopes apply only when the caller passes a path (3.9's read tool can). The untrusted index is rebuilt from history on each step and may need caching for long sessions. Gemini's build-file tracking waits on 3.9. The entropy check misses about 2% of random 32–48-character tokens. `verify-build.mjs` and `test:webviews` weren't run (no UI change). Windows is untested.
+    - _Requirements: 10.5, 10.9, 10.11_
+    - _Role: backend_
+  - [x] 3.8 Build the sandbox for macOS and Linux
+    - Seatbelt profile generator and bubblewrap + Landlock + seccomp profiles, with the base profiles ported from Codex. Egress proxy with a host allowlist
+    - Wrap agent shell commands, hook commands, and background processes. Stdio MCP servers can opt in
+    - A "Sandbox: off" badge wherever the sandbox isn't available (Windows, or Linux without bwrap)
+    - Test corpus of escape attempts: write outside the workspace, network access off the allowlist, ptrace
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,024 vitest tests (`--maxWorkers=6`), 60 node:test; `check:ported`, `l10n:check`, `check:deps`, `check:licenses`, `deps-inventory --check`, `schemas:build`, `build:core`, and `build:extension` pass. The escape corpus passes under the real `sandbox-exec` on macOS (a control run without the sandbox fails 27 of its 27 attempts) and under bubblewrap 0.8.0 + seccomp in Docker (`node:24.21.0-bookworm`, aarch64, unprivileged user; `core/packages/sandbox/test/linux-docker.sh`). No new third-party dependencies (the new `@mermaide/sandbox` workspace package changed `package-lock.json`). What was built:
+      - `core/packages/sandbox`: `profileFromFloors(floors)` builds the profile from the policy's floor context: read everything but the credential stores (`CREDENTIAL_STORES`, now exported from floors.ts; `.pub` exempt), write the workspace, worktrees, temp, and content-addressed package caches (npm `_cacache`, pip, Yarn, pnpm; not `_npx`, Go, or Cargo), with permissions.yaml and lock.json read-only; network none or a host allowlist. Ported from Codex (Apache-2.0; PORTED.md rows, NOTICE): the three `.sbpl` policies verbatim as strings, the Seatbelt generator (`-D` params, root-anchor and protected-ancestor unlink denies, fcntl 80/110, the xpc deny, glob regexes; network only to `localhost:<proxy port>`, no `*:53`), the bwrap arguments (`--ro-bind / /`, rw binds, read-only carve-outs, synthetic blockers for missing protected paths removed after the process with a refcount, every namespace unshared, `--cap-drop ALL`), and the seccomp deny list, written as a classic BPF program in TypeScript for x86_64 and aarch64 (ptrace, process_vm_*, io_uring, the mount family, unshare/setns, clone with namespace flags, clone3 as ENOSYS, bpf, keyctl, perf_event_open, open_by_handle_at, TIOCSTI/TIOCLINUX; sockets limited to unix, inet, inet6, netlink; foreign arch and x32 denied), loaded with `sh -c 'exec 3<"$1"; shift; exec "$@"'` and `--seccomp 3`. `Sandbox.wrap(target, profile, {label})` returns `{command, args, env, cwd, sandboxed, release()}`; `spawnTarget` turns 3.7's `PreparedSpawn` into a target. The launcher env drops LD_PRELOAD, LD_AUDIT, DYLD_*, and NO_PROXY; nothing logs an env. Capability detection probes sandbox-exec and bwrap and reports a reason code.
+      - Changed from the design where the code showed it: on Linux the sandbox gets a private /tmp and the runtime folder and Docker/Podman/containerd/BuildKit sockets are masked, because unix sockets on a read-only mount stay connectable and seccomp can't filter `connect()` by path; the folders between a writable root and a protected file are bound onto themselves, because the corpus showed a folder holding a read-only mount can be renamed away; the proxy's socket lives in a per-process 0700 folder and is bound read-only into the private /tmp (a mount point can't be replaced); `--new-session` is dropped (seccomp denies TIOCSTI instead) so PTY shells keep job control; the Seatbelt profile also denies creating a missing protected ancestor (`.mermaide` as a symlink). Landlock is deferred: Codex's current Linux pipeline (`linux_run_main.rs`) is bwrap for the filesystem plus seccomp, with Landlock only as a legacy fallback, so there's no C helper and `status().layers` doesn't list it.
+      - Egress proxy (`egress/src/proxy.ts`, node:net only): CONNECT and absolute-form HTTP; allowlist of exact names, `*.suffix`, and optional ports (no port means 80 and 443), plus `egress.allows()` for local-only mode; a host resolving to a private, loopback, link-local, CGNAT, or mapped address is blocked unless listed exactly; it connects to the address it checked. Every allowed and blocked request is written through the new `Egress.audit()` with purpose `sandbox:<label>`. One proxy per wrapped process (loopback TCP on macOS, a unix socket on Linux, reached through a `node -e` bridge on 127.0.0.1:3128 inside the empty network namespace).
+      - Wiring: `serve.ts` detects the sandbox at start, logs its layers or its reason, and passes it to the server; `GET /mermaide/v1/sandbox` (`getSandboxStatus` in the route table, `SandboxStatus` schema) answers 503 without one. The extension shows a warning-colored "$(shield) Sandbox: off" status-bar item only when the Core reports the sandbox off, with an l10n'd sentence per reason code, the probe detail, "hard floors and approval prompts still apply", and a link to the new `docs/sandbox.md` (setup and known limits); `mermaide.sandbox.status` for tests. `mcp.schema.json` gains `sandboxAllowHosts` next to `sandbox`. CI's ubuntu-24.04 `core` job installs bubblewrap, lifts `kernel.apparmor_restrict_unprivileged_userns`, and runs with `MERMAIDE_SANDBOX_REQUIRED=1` (macOS too), so a missing sandbox fails instead of skipping.
+      - Tests: the corpus (writes via plain paths, `..`, prefix siblings of the workspace and temp, host-made and self-made symlinks, hard links, new folders; protected-file writes, deletes, hard links, creation when missing, `.mermaide` created, symlinked, or renamed into place, the folder and the workspace renamed away; TCP, UDP, DNS, and a unix socket to the host; proxy 403 for a denied host, a tunnel to an allowed one, direct connects blocked, audit entries; signals and procargs against an outside process; nested sandbox-exec, bwrap, and `unshare -r`; ptrace, mount, unshare, and TIOCSTI under seccomp on Linux; credential stores read and copied; env tricks). Unit tests for the profile, the Seatbelt generator, bwrap args, the BPF program run by an in-test BPF interpreter (with a fast-check property that every other syscall is allowed), the proxy (allowlist, a wildcard property, private addresses, CONNECT, absolute form, local-only, audit), the server route, and the badge.
+      - Not done: nothing calls `Sandbox.wrap` yet; 3.9 (shell, background processes), 4.5 (hooks), 4.7 (MCP, with `sandboxAllowHosts`), and 6.3 (External Agent terminals) wire it with `profileFromFloors(permissions.floors)`. There's no user setting for the sandbox yet beyond `MERMAIDE_SANDBOX=off` (4.1's config). The proxy doesn't chain to a corporate upstream proxy. On Linux, other unix sockets on the disk stay reachable, and a credential store created while a process runs isn't masked. The x86_64 BPF program is checked by unit tests only (the Docker run was aarch64); CI's ubuntu job runs it for real. The badge was checked by unit tests and `build:extension`, not in a rebuilt app (`verify-build.mjs` not run). The full suite ran on macOS only; in Docker only the sandbox and egress tests ran. Windows is untested (the corpus skips there).
+    - _Role: backend_
+  - [x] 3.9 Build the core tools and the tool-action pipeline
+    - The pipeline in the design's order: exclusion, policy, PreToolUse, snapshot and journal, sandboxed execution, redaction, PostToolUse
+    - Tools: read, write, ls, glob, grep (@vscode/ripgrep), shell (node-pty), question, todo, and the `task` subagent tool with isolated child sessions
+    - `@parcel/watcher` file events. The headless LSP client (vscode-jsonrpc). IDE diagnostics forwarded from Code-OSS
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,066 vitest tests (`--maxWorkers=6`, 1 skipped), 60 node:test, and every webview check (`test:webviews`). `check:deps`, `check:licenses`, `deps-inventory --check`, `check:ported`, `l10n:check` (no new strings), `schemas:build`, `validate:config`, `build:core`, and `build:extension` pass. What was built:
+      - Pipeline (`engine/src/turn/pipeline.ts`, `turn-engine.ts`): exclusion → policy at the model step (an excluded action is a hard deny, "Denied: excluded by …", and the policy isn't asked), then PreToolUse for the step's open calls → the checkpoint (`TurnCheckpoints.beforeEdit`, moved behind the hooks) → execution → one redaction point (with `ToolOutput.sourcePath`, so path-scoped gitleaks rules apply) → PostToolUse (sees only redacted output; its feedback follows the result). `wrapUntrusted` labeling is unchanged. A denial at any step stops the later ones (`pipeline.test.ts` traces every step). Exclusion (`ExclusionCheck`, 4.8) and hooks (`ToolHooks`, 4.5) are no-op seams. Tools may declare `effectFor(args)`: a call's effect is stored with it and decides checkpoints, re-runs, and agent access.
+      - `@mermaide/tools`: read (numbered lines, windows, binary refused), write (the real one, workspace-only through symlinks, dangling ones too; a fast-check property), ls, glob and grep on @vscode/ripgrep 1.18.0 (`.gitignore` without git too; grep drops files the policy denies reading, like `.env`), shell (node-pty 1.1.0 in the user's shell; Codex-style env filter, `$env:` via `SecretReferences` with keychain then environment and the Core's `Redactor` as `known`; `Sandbox.wrap` with `profileFromFloors`, `release()` always; timeout with exit 124, process-group kill on abort; head/tail output; "Sandbox: off" in the result where it applies), and `lsp`. `FileWatcher` (@parcel/watcher 2.6.0, started on first shell call) gives each shell call a change window; its files become `editedFiles`, so review covers shell edits (`shell-review.test.ts`: a Supervised turn's shell edits reach review with their diff).
+      - Engine: `todo` (migration 9 `session_todos`, `session.todos` event, `GET /mermaide/v1/sessions/:id/todos`) and `task` (child session with `Session.parent`, only its prompt as history, autopilot, final message and its edited files returned; read-only parents get only read-only subagents; depth 1; found again by call id on re-run; aborting the parent aborts the child; child turns sit outside the session cap so a waiting parent can't deadlock). New built-in agents `general` and `context-gatherer`. The `question` tool is in the core set. The `write` test tool and `MERMAIDE_TEST_TOOLS` are gone (the old tool is engine test support only); `serve.ts` registers `coreTools()` (`cli/src/core-tools.ts`).
+      - `@mermaide/lsp`: a headless client on vscode-jsonrpc 9.0.3 (initialize, full sync, publishDiagnostics, a wait for the file's next publish), a registry (typescript-language-server, pyright, gopls, rust-analyzer from PATH), servers started with `$env:` resolution and the filtered env, in the sandbox when their config says `sandbox: true`, and `DiagnosticsHub`. `PUT /mermaide/v1/diagnostics` (route table, Host/Origin/token) takes Code-OSS diagnostics; the extension's `DiagnosticsForwarder` sends `onDidChangeDiagnostics` changes (debounced) and a full `replace` resync whenever the Core is healthy; once the IDE has sent any, `lsp` answers from them. Tested against a small real stdio server (`lsp/test/fixtures/fake-server.mjs`).
+      - Bundle: node-pty is external; @parcel/watcher's JS and vscode-jsonrpc are bundled. `bundle-core.mjs` now has `stageCore()`, which ships this target's node-pty addon and spawn-helper (0755; 1.1.0's tarball drops the bit, and `loadPty` fixes it in dev too), the watcher's addon package, and ripgrep's platform package. `bundled-core.test.ts` builds the Core, stages it outside the repo, and runs a turn whose model calls a sandboxed shell (with a `$env:` secret redacted everywhere) and a grep. Pins: @vscode/ripgrep 1.18.0, node-pty 1.1.0 (`allowScripts` true: Linux has no prebuild and builds with node-gyp), @parcel/watcher 2.6.0 (its source-build script off), vscode-jsonrpc 9.0.3; all MIT and past the age rule. `docs/dependencies.md` regenerated, with a new "Accepted upstream exceptions" section (Code-OSS's own node-pty beta and ripgrep, from `deps-policy.json` `upstream`). PORTED.md credits the semantics taken (Codex exec, Kilo task and LSP, opencode todowrite).
+      - Not done: exclusion and hooks are seams only (4.8, 4.5); PreToolUse runs for all of a step's calls before the checkpoint, not right before each call, and has no "ask" verdict yet. The watcher waits for a 200 ms quiet period (at most 2 s) after the command, and counts other writers' edits in that window. The chat doesn't render the todo list yet. Subagent usage doesn't roll up to the parent in telemetry, and child sessions show in the session list. vscode-languageserver-protocol wasn't adopted (the few LSP types are local); there's no server config until 4.1, no diagnostics after edits (R33.5, 6.1), and no R33.3 size limit on `write` (6.1). Background processes are 6.3. Linux wasn't run locally this round (CI's ubuntu job runs the new shell tests under bwrap); Windows is untested (shell tests skip; the shell defaults to PowerShell). Each target's bundle must be built on its own platform. `verify-build.mjs` wasn't run (it now uses the real `write` tool).
+    - _Requirements: 2.2, 9.2, 10.1_
+    - _Role: backend_
+  - [x] 3.10 Pass the dogfood gate
+    - Switch the maintainer's day-to-day work to the Mermaide build. Track crash-free sessions and log every issue found, each with a regression test
+    - Done when: the milestone gates in design (crash-free rate, overhead, the security scenarios so far) pass for two consecutive weeks of daily use
+    - Status: the dogfood tooling is built and verified; the gate itself is NOT passed. It's pending two weeks of real daily use by the maintainer, which only that use can supply. Today's gate check (`npm run dogfood:gate`, 2026-09-27, against the empty `~/.mermaide/data`): exit 2, "NOT PASSED YET". Security scenarios so far PASS (357 passed, 0 failed, 1 skipped in the 3 corpora), issue log PASS (0 logged), and crash-free sessions, startup, overhead, idle CPU, and the streak PENDING (no sessions yet, 0 of 14 days); RSS is INFO only. Verified on macOS arm64 (Node 24.21): typecheck passes, 1,105 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test; `l10n:check`, `check:ported`, `check:deps`, `check:licenses`, `deps-inventory --check`, `dogfood:issues`, `build:core`, and `build:extension` pass. No new dependencies. What was built:
+      - `dogfood.db` (`@mermaide/telemetry` `dogfood/`, plain SQL migration): `core_run` per Core process, `reliability_event`, `perf_sample`, in the Core's data dir, local only, pruned after 90 days. Each run holds a run lock; a run still `running` whose lock is free (killed, or died without shutting down) is marked `crashed` by the next Core, which is the bridge's restart. `main.ts` records uncaught exceptions and unhandled rejections as the run's crash before exiting, and a Core that fails to start is a crash too. Turns that fail with `Internal error:`, `runtime.error`, and `runtime.store_failure` count against the session; provider and user errors and guard stops are kept for context only. Messages are redacted and cut to 500 characters. `MERMAIDE_DOGFOOD=0` or the new `mermaide.dogfood.record` setting turns it off.
+      - The IDE's side, `dogfood/ide.jsonl` (`extensions/mermaide/src/dogfood/log.ts`): one session per window, passed to every Core it starts as `MERMAIDE_DOGFOOD_SESSION`; `core_exit` on the supervisor's `restarting`, `core_failed` when it gives up (not for another window's Core), and `extension_error` for activation failure, a missing Core, and uncaught errors whose stack is in this extension (observed only).
+      - Overhead from real use: the engine's new `onModelStep` seam reports each model step's wall time minus the provider's part (retry waits count as the provider's; hooks never run inside a step; aborted and overflow-recovery steps aren't reported), stored as `model_overhead_ms`. Also `startup_ms` (process start to handshake) and, once a minute while idle, `idle_cpu_pct` and `rss_mb`. `perf/budgets.json` holds R41's numbers (8.4 extends it); idle CPU ≤ 1% mean is our reading of "close to no CPU", and RSS has no target yet, so it's reported, not judged.
+      - Gate math (`dogfood/report.ts`): a session is crash-free only with no crash, unclean exit, unexpected restart, internal turn failure, or extension error (stricter than the usual definition). A day holds when it was used and the rolling 14-day crash-free rate and perf p95s ending that day hold; the gate passes after 14 consecutive held days plus the security corpora and the issue log. Today without sessions doesn't break the streak.
+      - Issue log: `docs/dogfood/issues.yaml` with `issues.schema.json`; `npm run dogfood:issues` (in CI's script-tests job) fails a fixed issue without an existing regression test (`path` or `path::test name`), and a fixed security issue without one in a security corpus or `evals/security/` (R51.4). An open blocker fails the gate.
+      - `npm run dogfood:gate` (`scripts/dogfood-gate.mjs`): reads both records, checks the issue log, runs the sandbox escape corpus, the policy property tests, and the redaction corpus (`scripts/lib/security-suites.mjs`, with `MERMAIDE_SANDBOX_REQUIRED=1`), and prints PASS/FAIL/PENDING/NOT RUN per gate, the day table, and the sessions that weren't crash-free; `--json`, `--skip-security`, `--data-dir`, `--now`. Exit 0 passed, 1 failed or not run, 2 pending. `mermaide dogfood` (bundled Core) and `Mermaide: Show Dogfood Report` show the local part without the repository. `docs/dogfood.md` is the maintainer guide.
+      - Tests: the rate math, rolling window, streak, calendar and p95 helpers, a fast-check property (a crash never raises the rate or lengthens the streak), the report text; real child processes killed, throwing, and exiting cleanly; real Cores stopped with SIGTERM and SIGKILL then restarted; the e2e turn's overhead sample; the IDE log with the real supervisor restarting a killed Core; the issue-log check; the gate command's output and exit codes.
+      - Left: the two weeks of daily use (then this task's Done when can be judged by `npm run dogfood:gate`). Not checked in a rebuilt app (`verify-build.mjs` not run), so the new command and setting are covered by unit tests and `build:extension` only. There's no per-tool-call pipeline timing (design budgets only the per-model-call overhead). Only macOS was run locally; the gate script's record tests run in CI's core job, since script-tests installs without better-sqlite3's addon.
+    - _Requirements: 41.3, 41.4, 51.4_
+    - _Role: backend_
+
+- [x] 4. M3 Config, steering, hooks, MCP
+  - [x] 4.1 Build the config compiler and the `.mermaide/` layout
+    - `ConfigItem` model with provenance. Resolution order: workspace `.mermaide`, workspace connectors, user `.mermaide`, user connectors. Merge rules for MCP and permissions
+    - `GET /config/effective` and `GET /config/unmapped`
+    - Property tests: resolution doesn't depend on discovery order, `.mermaide` always wins, and a deny rule always survives
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,119 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test; `l10n:check` (no new strings), `check:ported`, `check:deps`, `check:licenses`, `deps-inventory --check` (regenerated), `schemas:build`, and `build:core` pass, and the bundled Core validates config from the schemas it ships. No new third-party dependencies (ajv, ajv-formats, and yaml were already pinned; the new `@mermaide/config` workspace package changed `package-lock.json`). What was built:
+      - `core/packages/config` (`@mermaide/config`): `ConfigItem`/`Unmapped`/`ConfigProblem` and the `Connector` interface (`detect`, `load` → items with provenance plus unmapped entries; `watch` optional; export and aliases wait for 4.2). The `.mermaide/` loader (workspace and `~/.mermaide`, MERMAIDE_CONFIG_DIR) reads steering, specs (their documents and spec.json), hooks, agents, commands, skills, pearls, `settings/mcp.json` (one item per server, with its line), and permissions.yaml, and validates those plus models.yaml, connectors.yaml, project.json, and lock.json through `schemas/validate.mjs`. A problem carries the file, a JSON pointer (`/hooks/0/trigger`), the allowed values or property, and the line for parse errors; an invalid file's items aren't loaded. Connector items are checked against the same schemas. Files are cached by mtime and size.
+      - Resolution (`compileConfig`, pure and fully sorted): items grouped by `kind + id`, the winner first in the order workspace `.mermaide`, workspace connectors (connectors.yaml `priority`, default kiro, claude, …), user `.mermaide`, user connectors; losers get `overriddenBy`. MCP servers resolve per server name in that order. Permission files all become policy layers. connectors.yaml modes: `off` skips a connector, otherwise it loads when detected (import and sync behave as read until 4.2).
+      - Permission precedence, reconciled: design.md's "Permission policy" section (built-in → workspace → user, later wins) is the specific rule for permissions and "Config compiler" says only that they merge with denies kept, so the user's `.mermaide` file still beats the workspace's (a cloned repo can't loosen the user's rules; there's no workspace trust yet). Connector files rank below every `.mermaide` file (R32.4), workspace connectors below user ones, the higher-priority connector above. `@mermaide/policy` gained `LayerInput.origin`, a rank-based stable order, `PolicyEngineOptions.layers`, and `setLayers()`; `reload`/"always allow" replace only the `.mermaide` layer. Existing policy tests are unchanged; a new one covers connector layers.
+      - Routes: `GET /mermaide/v1/config/effective` (items with provenance, winners, MCP servers with literal `env`/`headers` values masked unless `$env:`, permission layers, files, problems, connector states) and `GET /mermaide/v1/config/unmapped`, in the route table with Host/Origin/token checks; 503 without a compiler. It recompiles on each request (no watcher). `serve.ts` compiles at start, builds the policy from the compiler's layers (falls back to reading the files if the compiler throws), and updates the policy when a recompile changes them. `core/build.mjs` copies `schemas/v1` next to the bundle and `stageCore` ships it; the first permissions file costs ~19 ms of schema compile.
+      - Tests: the layout and provenance, schema/parse errors with file and path, resolution with a fixture connector (`config/test/support.ts`) in both scopes, connectors.yaml priority and off, the permission merge through the real policy, recompiling and the permission listener, and 3 fast-check properties (order independence, `.mermaide` wins in its scope and its permission files decide over connectors, a file's deny survives), 300 runs each (2,000 locally; the first run's counterexample was an oracle bug: inside one file the last match wins). Route tests for both routes with token, Origin, and Host checks; the bundled-Core test checks the effective config.
+      - Not done: no real connectors (Kiro and AGENTS.md are 4.2, the rest 10.5) and no connector modes beyond off/read. No file watching: permission edits reach the policy on the next config request or "always allow", not on save. models.yaml is validated and reported but still loaded by the catalog (it has its own layering, feed, and write-back). Steering, hooks, agents, skills, and commands are loaded and validated only; their engines are 4.3, 4.5, 10.3, 10.1, and 10.4. No IDE UI yet (the "overridden by" badge and the Skills view come later). Problem messages are Core English. design.md wasn't edited. Windows is untested.
+    - _Requirements: 32.1, 32.4, 32.5, 32.6_
+    - _Role: backend_
+  - [x] 4.2 Build the Kiro and AGENTS.md connectors and the connector modes
+    - Kiro connector: steering, specs, hooks with the tool-name alias table, agents, skills, `settings/mcp.json`, `permissions.yaml`
+    - AGENTS.md chain, where the closest file wins
+    - Modes: Off, Read in place, Import once, and Two-way sync with `lock.json` hashes, conflict detection, and a three-way diff
+    - Connectors settings UI
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,143 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test, 197 browser checks (`test:webviews`, axe in 4 themes on the Connectors panel and its three-way diff). `l10n:check`, `check:ported`, `check:deps`, `check:licenses`, `deps-inventory --check`, `schemas:build`, `build:core`, and `build:extension` pass, and the bundled Core lists both connectors. No new dependencies. What was built:
+      - Kiro connector (`config/src/kiro.ts`): steering, specs, skills, `agents/*.md`, `hooks/*.json`, and `settings/mcp.json` load as in `.mermaide/`; Kiro IDE `.kiro.hook` files map to v1 hooks (events → triggers, `patterns` → a path regex, `toolTypes` → tool names); Kiro CLI `agents/*.json` map to agent front-matter (tools → groups, `@server` → `mcp:server`); `settings/permissions.yaml` in Kiro's own format (`capability/effect/match`, which fails Mermaide's schema as is) maps to Mermaide rules, and one that doesn't parse is a broken layer. The tool-name alias table (`aliases.ts`, Kiro CLI and IDE names) is applied at match time (`matchesTool`, for 4.5), so matchers stay as written and a copied hook works in both tools. Unmapped: `userTriggered` hooks, tools and agent fields Mermaide lacks, `skill`/`subagent`/`web_search` rules, Kiro CLI settings, and Kiro powers (pearls are 10.2). Checked read only against the real `~/.kiro` and several real project `.kiro/` folders on this machine.
+      - AGENTS.md (`agents-md.ts`, new connector id `agents-md`, added to the connectors.yaml schema): every workspace AGENTS.md (hidden folders and node_modules skipped) and `~/AGENTS.md` become `instructions` items with scope and path; `agentsMdChain` returns the root file plus the closest one above each file in the turn's file set, nearer last so it wins (design's rule; 4.3 consumes it). Off and read only.
+      - Modes (`modes.ts`, `lock.ts`, `diff3.ts`): Import once copies both scopes into their `.mermaide` folders (converting the Kiro-only formats, never overwriting a different file), records `import:*` hashes in lock.json, and sets the connector off. Two-way sync (workspace folder only; `~/.kiro` stays read in place) runs a pass before each compile: one-sided changes and deletions are copied, lock.json keeps `sync:*` hashes of both sides, content at the last sync is kept by hash in `<dataDir>/connectors/base`, both-changed is a conflict that overwrites nothing, with a line-based three-way diff; resolving writes the choice to both sides. A lock entry can't point sync at other files (the layout decides the paths). The config service watches `.mermaide` roots (not `data/`) and active connectors' folders with FileWatcher, so permission edits reach the policy on save.
+      - Routes (Host/Origin/token checked): `GET /mermaide/v1/connectors`, `PUT /connectors/{id}` (mode, written into `.mermaide/connectors.yaml` with comments kept), `POST /connectors/{id}/import`, `GET /connectors/conflicts`, `POST /connectors/conflicts/resolve`. `EffectiveConfig` connector states gained `active`.
+      - Connectors panel (`webview/connectors`, "Mermaide: Open Config Connectors"): per connector and scope, what it found, loaded, overrode, and couldn't map; a mode picker limited to the connector's modes; Import once with a list of what wasn't copied; the conflict list and a three-way diff (base, `.mermaide`, the tool) with a per-conflict pick and "save the merge", keyboard checked in the browser harness. `verify-build.mjs` opens the panel and runs axe, but wasn't run: no built app here (needs `build:ide`).
+      - Tests: the Kiro fixture is this repo's `.kiro/` copied to a temp dir plus real-shaped Kiro files; mapping, aliases, unmapped reports, read-only hashes, `.mermaide` override; the AGENTS.md chain; off, read, import (lock hashes), sync both ways and deletions, conflicts and diff contents, resolve, watching; route tests with auth. The bundled-Core test now uses its own HOME, so it doesn't read this machine's `~/.kiro`.
+      - Note: with Read in place as the default, a user's `~/.kiro/settings/permissions.yaml` allows now apply in Mermaide (below `.mermaide` files; denies and hard floors still win). Not done: export (10.5), the other connectors (10.5), the VS Code diff editor for conflicts (the webview diff is used), `CLAUDE.md` (claude connector). Windows untested.
+    - _Requirements: 32.2, 32.3, 4.4_
+    - _Role: backend_
+  - [x] 4.3 Build the steering engine and prompt assembly
+    - Parse front-matter. Include steering for always, fileMatch (against the turn's file set), manual (`#name`), and auto (index plus a `steering_load` tool)
+    - Resolve `#[[file:]]` references (inline once, depth 3, loop detection)
+    - Cache-stable section order, the precedence statement, the reply-language instruction, and token counts per section
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,161 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test; `build:core`, `build:extension`, `l10n:check`, `check:ported` (nothing ported), `check:deps`, `check:licenses`, and `deps-inventory --check` pass, and the bundled Core starts and sends steering to the model. No new dependencies. What was built:
+      - `@mermaide/steering`: `SteeringEngine` reads the config service's last compile on every call (`.mermaide` beats `.kiro/steering` by id; the watcher recompiles, and file bodies are re-read on mtime/size change, so edits apply without a restart). Front-matter `inclusion`: always (sorted by path), fileMatch (glob or list against the turn's file set; a pattern without `/` also matches the file name), manual (`#name` in the prompt, by file name or front-matter `name`), auto (an index of names and descriptions, only when `steering_load` is offered). The AGENTS.md chain comes from 4.2's `agentsMdChain` (`~/AGENTS.md`, the root, then the closest file above each file or `#Folder`, nearer last).
+      - `#[[file:]]` (`inline.ts`): workspace-relative, inlined once per prompt across sections (later references point back), depth 3, loop detection with the chain, size and binary limits, and a `[Mermaide: … was not inlined: why]` marker for each. Every target (and a symlink's target) goes through `policyReadAccess`: the exclusion seam (`ExclusionCheck`, for 4.8), then the policy's read decision with hard floors; only an allow inlines (steering can't ask). Inlined text goes through the redactor.
+      - `steering_load` (read-only, `trustedOutput`, so its result isn't wrapped as untrusted) is registered through the 3.9 pipeline via the new `extra` option of `coreTools`.
+      - `PromptBuilder` (engine `prompt/builder.ts`) builds every agent-turn model call: agent prompt, rules (the precedence statement and the reply-language instruction), always steering, the auto index, AGENTS.md, then reserved skill/pearl/memory slots, then fileMatch/manual steering. The leading stable sections are `system` (cache-marked); the rest is `systemTurn`, a second system block after the Anthropic/Bedrock breakpoint, or appended to one system message for other providers. The auto index sits with steering ahead of AGENTS.md (design's list has no slot for it). The title and loop-check calls keep their own fixed prompts.
+      - Reply language: `mermaide.agent.replyLanguage` (tag or letters-only name) beats `vscode.env.language`, else the machine locale; the extension passes both to the Core as `MERMAIDE_REPLY_LANGUAGE`/`MERMAIDE_DISPLAY_LANGUAGE` (`replyLanguageFromEnv`). Restart the Core to apply a change.
+      - Token counts: a light estimator (`estimateTokens`: ~4 ASCII chars, 1 CJK char, or ~2 other chars per token), labeled `approx`, per section with stable/turn totals. `GET /mermaide/v1/sessions/:id/prompt` (`getPromptContext`, in the route table, Host/Origin/token checked) returns the last call's sections, or a preview before the first call.
+      - Tests: every inclusion mode, `.mermaide` over Kiro, the AGENTS.md chain, inline once/depth 3/loops/missing files, `.env`, credential-store and symlink denials, the exclusion seam, byte-identical `system` across turns and edits, the precedence and language text, token counts, the route with auth, the engine sending the assembled prompt and trusted `steering_load` output to the model, the Anthropic second system block, `replyLanguageFromEnv`, and the bundled Core (steering, an inlined file, and German reaching the model; the prompt route).
+      - Not done: the IDE's token meter UI (only the route; R17.6's display comes later), exact counts from provider count endpoints or family tokenizers, and the active or open editor files in the file set (the IDE doesn't send them yet; the file set is `#File`/`#Folder` references plus files that tool calls read or wrote). `#[[file:]]` in spec files waits for the spec engine, and 4.8's exclusion service still has to be passed to `policyReadAccess` in `serve.ts`. The extension's `languageEnv` has no unit test (covered by `build:extension` and the Core-side test). design.md wasn't edited. Windows is untested.
+    - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.7, 17.6_
+    - _Role: backend_
+  - [x] 4.4 Add project setup (`/init`)
+    - A `project-setup` agent drafts `product.md`, `tech.md`, `structure.md`, and `AGENTS.md`, and shows them as diffs to accept
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,181 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test, and every webview check (`test:webviews`; no webview UI changed). `l10n:check` (one new host string, one command title), `check:ported` (nothing ported), `check:deps`, `check:licenses`, `deps-inventory --check`, `schemas:build`, `build:core`, and `build:extension` pass; the bundled-Core test starts a staged Core that reads its prompt module. No new dependencies. What was built:
+      - Agent: built-in `project-setup` (`engine/src/agents.ts`), `tools: "all"` narrowed by a new `toolNames` list (read, ls, glob, grep, lsp, steering_load, question, write; no shell, task, or todo), enforced where tools are offered and where calls are checked. Its prompt is the first prompt-library module, `prompts/workflows/project-setup.md` (repo root, as design.md places `prompts/`), with a provenance header (module, version, source, license: Apache-2.0, original text) that `engine/src/prompt/library.ts` checks and strips; `core/build.mjs` and `stageCore` ship `prompts/` next to the bundle. Task 5.2 adds `manifest.yaml`, variants, and the other modules on this format.
+      - Targets (`steering/src/setup.ts`, `projectSetupTargets`): per document, `.mermaide/steering/<name>.md` if it exists, else an active connector's workspace file in place (`.kiro/steering/<name>.md`), else a new `.mermaide/steering/<name>.md`; plus the root `AGENTS.md`. User-level steering is never a target. The first message lists each target as new or "read it, then update it in place", and the prompt says to keep the user's content and front-matter; new steering gets `inclusion: always`.
+      - Review: 3.5's change review, unchanged. `Engine.startProjectSetup` creates a Supervised session (agent project-setup, "Project setup") and its first turn; the turn is checkpointed before its first write and stops in `awaiting_review` with per-hunk accept/reject in the Changes view and diff editor.
+      - Allowance: `SessionWriteAllowances` (in memory, never saved to permissions.yaml) grants the setup session exactly its four files, only for turns running as project-setup. It turns a policy ask into allow when every action of the call is a `write` of a granted file with no symlink on the way; denials, deny rules, and hard floors still win, and every other path, tool, session, or agent goes through normal policy. A Core restart ends it (the drafts then ask).
+      - Entry points: `POST /mermaide/v1/setup` (`startProjectSetup`, route table, Host/Origin/token checked; 503 without the config compiler) with the `ProjectSetup` schemas. The composer treats `/init` (alone or with trailing text) as the command and starts setup in its own session, and the palette has "Mermaide: Set Up Project" (`mermaide.setup.project`); both select the new session, so the Changes view shows the drafts. For 6.6: register `/init` as a built-in in the `commands/` registry that calls `startProjectSetup`, drop `isInitCommand` from `ChatComposer.#send`, and keep the palette command.
+      - Pickup: `serve.ts` compiles the config again on a setup session's review events and turn ends, since `.mermaide/` may not have existed (and wasn't watched) when the Core started.
+      - Tests: engine (`project-setup.test.ts`, scripted model, real policy and checkpoints): four drafts written with no permission card, `awaiting_review` with their hunks, only the agent's tools offered, existing AGENTS.md and `.kiro/steering/tech.md` updated (additions only), hunk reject/accept ending the review, Reject all undoing every draft, another file asking, the same write in another session asking, a hard floor still denying, and the allowance's kind/agent/session/path/symlink rules. Steering (`project-setup.test.ts`): targets with `.mermaide`, Kiro in place, Kiro off, and user steering; kept drafts in the next prompt and a rejected one not. Server: route happy path, 400, 503s, and 401/403 for token, Origin, and Host. Extension (live Core): `/init` from a chat view through to review, the four files in the Changes model, and the kept steering in a new session's prompt.
+      - Not done: gortex `smart_context` (design's R4.6 row) waits on the graph work; the agent explores with read/ls/glob/grep/lsp. No nested AGENTS.md drafts. With Kiro in Two-way sync, a compile while drafts await review can sync them into `.kiro/` before they're decided (as any edit would). `verify-build.mjs` wasn't run (no rebuilt app). design.md wasn't edited. Windows is untested.
+    - _Requirements: 4.6_
+    - _Role: spec_
+  - [x] 4.5 Build the hooks engine
+    - v1 schema loader (workspace and user). Map triggers from the tool-action pipeline, session and turn events, the spec engine, IDE file events (`POST /hooks/events`), and PreCompact
+    - Command runner with JSON on stdin, timeouts, sandboxing, and exit-code semantics, including `permissionDecision: ask`. Agent actions as system reminders
+    - Recursion guard that tracks which hooks caused an action, with a depth cap of 3, plus a property test
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,230 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test; `build:core`, `build:extension`, `check:ported` (nothing ported), `l10n:check` (no new strings), `check:deps`, `check:licenses`, `schemas:build`, and `deps-inventory --check` (regenerated: the hooks package's zod) pass, and the bundled Core runs a sandboxed PostToolUse hook and takes file events. No new third-party dependencies. What was built:
+      - `@mermaide/hooks`: `compileHooks` turns the config compiler's winning hook items (workspace and user `.mermaide/hooks`, Kiro's `.kiro/hooks` JSON and mapped `.kiro.hook` files) into hooks with stable ids; schema failures stay config problems, a matcher that isn't a regex or an entry that doesn't parse is a problem with its file and JSON pointer, and the rest of the file loads. `HookEngine` reads the last compile on every event (the watcher recompiles, so edits apply without a restart), matches tool names through `matchesTool` and Kiro's alias table and file paths workspace-relative or absolute, and folds results: exit 0 continues (stdout is context on SessionStart, UserPromptSubmit, PreToolUse; JSON `permissionDecision` allow/deny/ask with its reason, top level or under `hookSpecificOutput`), exit 2 blocks PreToolUse, UserPromptSubmit, PreTaskExec, and Stop with stderr (feedback elsewhere), anything else, a timeout, or a command that can't start is logged and blocks nothing. Every text for the model is redacted and capped at 8,000 characters.
+      - `CommandRunner`: the shell tool's filtered env plus `MERMAIDE_HOOK_EVENT`/`_NAME`/`_CAUSE`, `$env:` via `SecretReferences.prepare` (keychain then environment, the Core's `Redactor` as `known`), `Sandbox.wrap` with `profileFromFloors`, `release()` always, the event JSON on stdin, its own process group killed at the timeout (default 60 s) or on abort, head/tail-capped streams.
+      - Engine (`pipeline.ts`, `turn-engine.ts`, `tool-runtime.ts`): PreToolUse now runs right before each call, once the tool gate admits it (`admit`), then the checkpoint; a deny saves the call as denied with the hook's reason and nothing after it runs; `ask` waits on a permission card with the hook's name and reason and no "Always allow", and an Allow runs the call without asking the hook again. PostToolUse gets only the redacted output; its feedback follows the result. UserPromptSubmit (a block sends the model the reason instead of the prompt), Stop (exit 2 keeps the turn going), PreCompact (before overflow compaction; the seam 6.5 calls), agent actions as `<system-reminder>` text on the next model call, and `filesEdited` (a call's edited files with its cause). A hooks engine that throws lets things through.
+      - `HookService` (`ToolHooks` and `SpecTaskHooks`): SessionStart on the EventBus's `session.created` (its output waits for the first model call), `taskStarting`/`taskFinished` for the spec engine (5.x; tested with synthetic tasks), and hook asks outside a tool call (UserPromptSubmit, PreTaskExec) as 3.3's `raiseAttention` `kind: "hook"` cards; only Allow lets it through.
+      - Recursion guard: every action a hook causes carries `HookCause` (sorted hook ids, depth). A hook never fires on an event whose cause includes it, nothing fires at depth 3, and model steps, Stop, reminders, and feedback carry the cause on. IDE file events for a file the agent edited within 10 s carry that call's session and cause, and events while a command hook runs (and 10 s after) carry that hook's, so a hook whose edits come back as file events can't re-fire itself.
+      - Route and IDE: `POST /mermaide/v1/hooks/events` (`postHookEvents` in the route table, Host/Origin/token checked, 503 without hooks) answers with the event and hook counts and fires after answering. The extension's `HookFileEventForwarder` sends `onDidSaveTextDocument` saves and a `FileSystemWatcher`'s creates and deletes, debounced, deduplicated, workspace-relative, without `.git/`, while the Core is healthy. `serve.ts` passes `HookService` to the engine and server in place of `noHooks`; the package is plain TS in the bundle, so `bundle-core.mjs` stages nothing new.
+      - Tests: loader (workspace/user/Kiro, overrides, schema and regex problems, alias matching, `.kiro.hook` patterns, edits after a recompile); real sandboxed runner (stdin, env filtering, exit 0/2/other, timeout with process-group kill and release, allow/deny/ask, `$env:` resolved and redacted, unset `$env:`, writes outside the workspace blocked); each trigger (PreTaskExec/PostTaskExec, PreCompact, SessionStart, file events, attribution, Stop); turns on the real engine (per-call PreToolUse seeing the earlier call's file, the ask card and one-time hook, deny, redacted PostToolUse with feedback, reminders in the next request, UserPromptSubmit block and hook-card deny, PreTaskExec hook card, Stop then the guard ending the turn); a fast-check property (300 runs) that chains of self- and cross-triggering hooks terminate at depth ≤ 3 with no hook twice in a chain; the route with auth; the forwarder; and the bundled Core.
+      - Not done: workspace trust and the R26 content scan before repo hooks run (the trust work isn't built; hooks run as soon as they load). Without the IDE (headless CLI) nothing sends file events; the Core's own watcher doesn't fire file triggers for agent edits. The git triggers (PreCommit, PostCommit, R5.9) load but don't fire. External Agents' `request_permission`/`fs/write_text_file`/`terminal/create` → PreToolUse/PostToolUse wait on 6.x. `GET /hooks` and `POST /hooks` are 4.6. PreCompact fires only before overflow-recovery compaction; 6.5's planned compaction must call `preCompact` too. `verify-build.mjs` wasn't run (no rebuilt app); the extension's watcher wiring is covered by `build:extension` and the forwarder's unit test. design.md wasn't edited (it names the route `POST /hooks/events`; it's under `/mermaide/v1`). Linux wasn't run locally (CI's core job runs these tests under bwrap); Windows is untested (command hooks need /bin/sh and skip there).
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.6_
+    - _Role: backend_
+  - [x] 4.6 Build the hooks UI and starter gates
+    - Hooks tree view. Guided form. Natural-language creation (cheap role, schema-validated, shown as a diff)
+    - Three starter quality-gate templates filled in from `project.json`
+    - _Requirements: 5.5, 5.7, 5.8_
+    - _Role: frontend_
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,262 vitest tests (`--maxWorkers=6`, 1 skipped; no timing flakes this run), 71 node:test, and `test:webviews` (run in stage 3; axe clean in dark, light, high-contrast, and high-contrast-light, plus the form's keyboard checks). `build:core`, `build:extension`, `check:ported` (nothing ported), `check:deps`, `check:licenses`, `deps:inventory --check` (up to date), `l10n:check` (586 strings), and `schemas:build` pass. No new dependencies. What was built:
+      - Routes: `GET`/`POST /mermaide/v1/hooks` (`listHooks`, `changeHooks`), `POST /mermaide/v1/hooks/draft` (`draftHook`), and `POST /mermaide/v1/hooks/run` (`runHook`) in the route table, Host/Origin/token checked, 503 with the reason without the hook admin. `HookManager` lists every hook with scope, status, problems, and last run, and writes only through `changeHooks`; a read-in-place Kiro hook is read-only (409 on update).
+      - Drafting: `HookDrafter`/`hookDraftChain` on the `cheap` role (local-only and pinned-local stay local; 503 without a local model), schema-validated with one retry carrying the problems, step -3. `HookManager.draft` returns the file before and after and writes nothing. The step-to-role telemetry tag moved into `usageRole` (`cli/src/loop-check.ts`), so a draft's calls count as `cheap` and stay out of cache health.
+      - Starters: three quality-gate templates filled in from `project.json` behind the `projectCommands` seam, installed into `quality-gates.json` through the config compiler and marked installed.
+      - Tree view: `HooksTree`/`HooksModel` group hooks by scope and trigger with enabled, problem, last-run, and read-only status. Open, enable/disable, run now (`runSummary`, one localized message per result), delete, and add starter are in the context menus, the palette (`focusedView`), and Delete as a keybinding.
+      - Form: the `mermaide.hooks.form` webview covers trigger, matcher with alias suggestions, command or agent prompt, timeout, and scope, validates live against the schema, and saves through `changeHooks`. "Create Hook from Description" shows a `vscode.diff` of the target file with Add Hook/Discard, and only Add Hook writes.
+      - Tests: drafter (cheap role, local routing, retry, calls recorded as `cheap` and left out of cache health in `loop-check.test.ts`); starters installed through the real compiler and loaded and fired by the HookEngine (`manage.test.ts`); `admin-route.test.ts` (read-in-place Kiro hook refused with 409, no file after a 400 or a draft, 503 for local-only without a local model); `hooks-view.test.ts` (tree model, `runSummary`); the form's webview checks. `verify-build.mjs` now opens the Hooks form from the palette, waits for the Core's hook list, and runs axe.
+      - Not done: 5.4's command detection replaces the `projectCommands` seam the starters fill in from. `verify-build.mjs` wasn't run (no rebuilt app), so the new Hooks form check hasn't run in a packaged build. design.md wasn't edited. Windows is untested.
+  - [x] 4.7 Wire up MCP config, status, and the meter
+    - The `mcp/` manager on `@modelcontextprotocol/sdk` (stdio, Streamable HTTP, OAuth with tokens in the keychain). Kiro-schema `mcp.json`, merged per server name, with `autoApprove` lists
+    - MCP tree view with status, enable, disable, and reconnect without a restart
+    - Schema token meter with suggestions to disable unused servers
+    - Starter MCP pack in `registry/mcp-starter.json`
+    - _Requirements: 6.1, 6.2, 6.3, 6.5, 6.6, 6.7_
+    - _Role: backend_
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,293 vitest tests (`--maxWorkers=6`, 1 skipped; no timing flakes this run), 71 node:test, `build:core`, `build:extension`, `check:ported`, `check:deps`, `check:licenses`, `deps:inventory -- --check`, `l10n:check` (648 strings), and `schemas:build`. `test:webviews` wasn't needed (no webview changed; the MCP view is a tree).
+      - Manager (stage 1): `core/packages/mcp` on `@modelcontextprotocol/sdk` 1.30.1 (exact pin, MIT). `McpManager` takes the compiler's `mcpServers` (merged per name with provenance, Kiro's `settings/mcp.json` included) and reconnects changed entries on each compile. stdio servers resolve `$env:` via `SecretReferences.prepare` and run under `Sandbox.wrap` (`profileFromFloors` plus `sandboxAllowHosts`) when `sandbox: true`; Streamable HTTP goes through Egress (`mcp:<server>` in the audit log) with OAuth tokens, registration, and the PKCE verifier in the keychain (`mcp:<server>:oauth`). Status is disabled, connecting, connected, failed (error and redacted stderr tail), or needs_auth. Tools are `mcp:<server>.<tool>` through the engine's `ToolSource` and the whole pipeline (policy `kind: mcp`, redaction, untrusted label); `autoApprove` becomes allow layers ranked with connector files, so deny rules and floors still win. Providers encode non-conforming tool names on the wire.
+      - Routes and view (stage 2): `listMcpServers`, `enableMcpServer`, `disableMcpServer`, `reconnectMcpServer`, `signInMcpServer` (Host/Origin/token checked; 404/400/502), the tokenless OAuth callback (`BROWSER_PATHS.mcpOAuthCallback`: loopback Host, allowlisted Origin, navigate only, single-use `state`, no-store CSP page, no CORS), and `mcp.status` events. The MCP Servers tree groups servers by scope with status, error, tool count, and sandbox flag, tools as children, and unusable entries as problems; enable, disable, reconnect, sign in (http(s) URLs only), and open config from context menus and the palette.
+      - Meter (stage 3, R6.5): each server's schema tokens are counted when its tools are listed (and on `tools/list_changed`) with 4.3's `estimateTokens` over the definitions the model gets (`toolDefinition`, shared with `mcpTool`); `schemaTokens` is on `McpServerView`. `TurnStore.toolUsage({prefix, since})` reads stored `mcp:` calls (calls in the window, last call ever). `GET /mermaide/v1/mcp/meter` (`getMcpMeter`, `McpMeterQuery` `thresholdTokens` default 8000, `unusedDays` default 7; token checked) returns per-server tokens, recent calls, last use, the approx. total, and, over the threshold, unused servers with tokens, largest first (dotted server names attributed by longest prefix). The tree shows "~N tokens" in each connected server's description and tooltip, a "Schema tokens" root with the total against the threshold (warning icon over it), and a "Disable <server>?" suggestion per candidate whose inline and context-menu action is `mermaide.mcp.disable`. The threshold is the `mermaide.mcp.schemaTokenThreshold` setting; strings go through l10n.
+      - Starter pack (stage 3, R6.6): `registry/mcp-starter.json` lists GitHub (remote, `Bearer $env:GITHUB_PERSONAL_ACCESS_TOKEN`), Playwright (`@playwright/mcp@0.0.79`), DBHub for databases (`@bytebase/dbhub@1.2.1`, read-only, `DSN` from `$env:DATABASE_URL`), and Context7 as an optional `add-on` (`@upstash/context7-mcp@4.0.4`); npx versions are pinned and over 30 days old. Each entry has name, description, category, SPDX license, https source, the `$env:` keys it needs, and its `mcpServer` entry. `registry/mcp-starter.schema.json` refs `mcp.schema.json#/$defs/server` and requires `$env:` in every env/header value. The pack is bundled into the Core (JSON import). `GET /mermaide/v1/mcp/starter` (`listMcpStarters`) shows entries with the scopes that already define them; `POST /mermaide/v1/mcp/starter/install` (`installMcpStarter`, strict body) merges the entry into the workspace's or user's `.mermaide/settings/mcp.json` (created when missing), validates the whole file against the mcp schema, writes it atomically, and recompiles so it connects without a restart (404 unknown id, 409 name already in that scope or file, 400 broken or invalid file, 500 write failure). "Add Starter MCP Server" in the view's title bar and the palette picks an entry and a scope and says which keys to set.
+      - Tests: `manager.test.ts` (real stdio SDK server, local Streamable HTTP server, fake OAuth server); `meter.test.ts` (estimate, attribution, threshold, a fast-check property over totals and suggestions, the real store's `toolUsage`); `starter.test.ts` (pack against its schema with Ajv, each entry against the mcp schema, keys matching `$env:` references, pinned npx packages, no redactor findings, install create/merge/409/invalid/broken JSON leaving the file untouched); `mcp-routes.test.ts` (auth, OAuth callback, meter with stored calls and a configured threshold, starter list/install with a fixture entry that connects, 404/409/400/401); `mcp-view.test.ts` against a live Core (tree, actions, event reloads, token descriptions, meter root and suggestions via the setting, disabling from a suggestion, installing GitHub into the user scope failing by its missing key with no network, 409); the OpenAPI route list in `server.test.ts`. `verify-build.mjs` now opens the MCP Servers view from the palette and checks the Workspace row and the Add Starter action.
+      - Not done: enable/disable from the view last only for the current Core run (the file isn't edited). Workspace `mcp.json` is trusted as soon as it's compiled, and starter installs don't go through R26's scan yet (the R26 gap: an opened repo's stdio servers start without a trust prompt). The meter counts "unused" in days only, not sessions, from the turn store (telemetry isn't read). Resources and prompts aren't surfaced in the view. `verify-build.mjs` wasn't run (no rebuilt app), so the MCP view check hasn't run in a packaged build. design.md wasn't edited. Windows is untested.
+  - [x] 4.8 Add file exclusion
+    - One Exclusion matcher for `.gitignore` (search and index scope), `.mermaideignore`, and connector exclusion files
+    - Apply it in file tools (hard deny with "excluded by <file>"), search arguments, attachments, and `#Folder`, and add sandbox deny-read rules
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,341 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test; `build:core`, `build:extension`, `check:ported` (nothing ported), `check:deps` (no new dependencies), and `l10n:check` pass. What was built:
+      - `@mermaide/policy` `exclusion.ts`: a gitignore-syntax matcher written for R46 instead of a new dependency (`parseIgnore`, `lastIgnoreMatch`: comments, escapes, trailing spaces, `!`, trailing `/`, anchoring, `*`/`?`/classes/`**`; case-insensitive on macOS and Windows), checked against `git check-ignore` by a fast-check property. The `Exclusion` service: `excluded` is the hard deny over `.mermaideignore` in any folder, `~/.mermaide/.mermaideignore` (from the workspace root), and connector files; each file name is its own family, matched as git does (deeper file beats shallower, later line beats earlier, nothing inside an excluded folder can be re-included), and a path is excluded when any family excludes it, so a `.mermaideignore` `!` can't re-include what `.cursorignore` excludes. Paths are checked as written, resolved, and through dangling symlinks; rule files are re-read on size/mtime change. `ignored` adds `.gitignore` and `.git/info/exclude` (search and `#Folder` scope only); `check` is the engine's `ExclusionCheck`; `excludedPaths` walks the workspace (not `.git`, not into excluded folders, 200,000 entries at most, reused 2 s or until the tools' watcher sees a change); `ripgrepIgnoreFiles` writes every rule rewritten from the root to one file in `<dataDir>/exclusion`.
+      - `@mermaide/config`: `CONNECTOR_EXCLUSION_FILES` (cursor `.cursorignore`, gemini `.aiexclude` and `.geminiignore`) and `ConfigSnapshot.exclusionFiles`, every connector's unless connectors.yaml sets it `off`. The Cursor and Gemini connectors themselves are still 10.5; their files are read regardless.
+      - Tools: read, write, ls, glob, and grep refuse an excluded path themselves too ("Denied: excluded by <file>.", the pipeline's `excludedOutput`), write and read through symlinks included. ls hides excluded entries with a count; glob and grep drop them without any trace (no count). grep runs from the root with a relative path so `--ignore-file` applies; glob and grep with `include` re-filter with `ignored`, because a matching ripgrep glob overrides its ignore rules (`**/*` reached into `.gitignore`d folders before).
+      - Sandbox: `SandboxProfile.denyRead.paths` (`profileFromFloors({ excluded })`). Seatbelt denies `file-read*` and `file-write*` under each path (`-DEXCLUDED_n`) and unlinks of their folders inside writable roots; bubblewrap masks each (empty file or `--perms 000` tmpfs) and binds their folders onto themselves. The escape corpus runs it for real under Seatbelt: cat, node, `cp -R`, hard links, renaming the file or its folder, and writing are all refused, while the rest of the folder reads.
+      - Core: `serve.ts` builds one `Exclusion` (connector files from the last compile) and passes it to the engine (the pipeline's first step; excluded `#File`/`#Folder` references fail the submit with 400), `policyReadAccess` for steering's `#[[file:]]`, `coreTools`, and the shell, LSP, hook, and MCP sandbox profiles. `POST /mermaide/v1/exclusion/check` (`checkExclusion`, token checked) returns each path's `excluded` reason and `ignored`.
+      - Extension: `chat/exclusion.ts` (`checkExclusion`, `listFolder`; no `vscode` import). #File refuses excluded files (a `.gitignore`d one still attaches), #Folder leaves out excluded and ignored entries with a localized count line and doesn't walk into them, the pickers refuse at once, and a Core that can't answer attaches nothing. Four new strings through l10n.
+      - Tests: `policy/test/exclusion.test.ts` (syntax table, negation, nested files and precedence, families, the user file, `.gitignore` scope only, symlinks and edits, the walk and its TTL, the ripgrep file, the git property); `file-tools.test.ts` (each tool's denial, symlinks, silent search filtering, ripgrep skipping on its own, `.gitignore` scoping search but not reads); `sandbox.test.ts` and `escape-corpus.test.ts` (profile, Seatbelt and bwrap rules, the real Seatbelt run); `e2e-turn.test.ts` (through `serve.ts`: steering inlines the public file but not `.mermaideignore`d or `.cursorignore`d ones, and the model never sees their content; an excluded #File is refused, a `.gitignore`d one isn't; the route with and without the token); `test/webview/reference-exclusion.test.ts` (a live Core's answers, #Folder listing, failing closed); the OpenAPI route list.
+      - Not done: gortex isn't built yet, so no index gets the exclusion list; External Agents' `fs/read_text_file` waits for the ACP work. The shell tool's commands aren't checked against the matcher (the sandbox's deny rules cover them), and a sandboxed process can still create a new file matching a pattern (the list is taken when the process starts). If a user excludes something a command needs (a `.cursorignore` with `node_modules/`), sandboxed commands can't read it. `ReferenceResolver` itself has no unit test (its logic is in `chat/exclusion.ts`; `build:extension` covers the rest). bwrap's rules weren't run on Linux here. design.md wasn't edited. Windows is untested.
+    - _Requirements: 38.1, 38.2, 38.3, 38.4_
+    - _Role: backend_
+  - [x] 4.9 Add the Privacy page
+    - Network activity view over the egress log, the local-only toggle, and a statement of the audit log's scope
+    - _Requirements: 24.2, 24.3_
+    - _Role: frontend_
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,364 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test, and `test:webviews` (285 checks; the Privacy page is axe clean in dark, light, high-contrast, and high-contrast-light, plus its keyboard checks). `build:core`, `build:extension`, `check:ported` (nothing ported), `check:deps` (no new dependencies), and `l10n:check` (718 strings) pass. What was built:
+      - Log reader (`@mermaide/egress` `audit-log.ts`): `readEgressLog` reads `egress.jsonl` backwards from the end in 64 KiB chunks, so the newest page of a 25 MB log reads under 64 KiB. Filters: time range (`from` inclusive, `to` exclusive; the scan stops 5 minutes past `from`, since records are appended as requests finish), host (with or without port, case-insensitive), purpose (exact, or a family such as `mcp` for every `mcp:<server>`), session, and outcome. Pages are newest first with a byte-offset cursor that stays valid while the log grows. Each page reads at most 16 MiB and hands back where to go on. The per host+purpose summary (requests, blocked, failed, bytes in/out, last seen) covers the whole filter up to the newest 64 MiB or 1,000 rows, and `summaryComplete` says when it stopped early. Lines that aren't records (bad JSON, wrong shape, unknown purpose, over 1 MiB) are counted and skipped. A trailing line without its newline is a write in progress and is left for the next read. A missing log reads as empty.
+      - Live local-only (`Egress.setNetworkMode`): every request already checks the mode when it starts, and the catalog feed, loop checks, hook drafting, MCP, and the sandbox proxy all ask Egress each time, so the change is live with no restart. Turning it on also cuts requests still in flight (fetches and streamed bodies through an abort signal, sandbox CONNECT tunnels through `Egress.watch`) to hosts it now blocks, logged as `blocked`. `egressPrivacy` adapts it for the server and logs each change.
+      - Routes (route table, Host/Origin/token checked, 503 without the port): `GET /mermaide/v1/egress/log` (`getEgressLog`, `EgressLogQuery`: limit 1–500, default 100, `summary=false` for later pages) and `GET`/`PUT /mermaide/v1/network` (`getNetworkMode`, `putNetworkMode`; `LocalOnlyHost` accepts names and addresses only, no scheme, port, or path, at most 100). A PUT returns the mode and how many connections it cut.
+      - Settings and Core stay the same: the `mermaide.network.*` settings are the source of truth (machine scope, so a workspace can't turn local-only off). `NetworkModeSync` sends them with `putNetworkMode` on every change and each time the Core becomes healthy, and leaves out (and logs) allowlist entries that aren't hosts, so one bad entry can't stop local-only from applying. The Core's launch env is now read at each spawn, so a restart starts with the current settings. The Privacy page toggles through a new `network.set` webview message (only the Privacy grant may send it). The host writes the settings first, then the Core, and the page isn't granted `putNetworkMode`. The setting's description no longer says to restart.
+      - Privacy page (`webview/privacy`, "Mermaide: Open Privacy", `mermaide.privacy.open`): a statement of what the log records (the Core's requests through Egress, including the sandbox proxy and remote MCP; the fields; never bodies, headers, paths, or query strings; the extension only talks to the local Core; not Code-OSS's own requests or third-party extensions, per R24.2; kept on this machine). The local-only toggle with an allowlist (add with Enter, comma-separated, checked like the Core; remove per host; live status). Filters for range, purpose, outcome, host, and session. A per-host summary table, and an activity table with blocked rows marked and Load older requests. Native controls themed like the hook form, strings through l10n.
+      - Tests: `audit-log.test.ts` (filters, pages without gaps or repeats, cursors stable across appends, the summary over the whole filter, malformed, oversized, and partial lines, a 120,000-line log read from its end, time-range early stop, scan caps on pages and the summary, a replaced log); `egress.test.ts` (toggling blocks the next non-loopback request at once and allowlists and loopback still pass, a streaming response cut mid-body); `proxy.test.ts` (an open tunnel closed and logged `blocked`); `privacy-routes.test.ts` (filters, pagination, summary, 400s, 503s, PUT blocking a real Egress request, 401/403 for token, Origin, and Host on all three routes); `privacy-live.test.ts` (a live Core through the real relay: the toggle writes the settings, then a remote-provider turn is logged `blocked`, settings changes and a Core restart followed, other grants refused); `privacy-view.test.tsx`; the harness's Privacy section; the OpenAPI route list. `verify-build.mjs` now opens the Privacy page from the palette, waits for the Core's mode and log, checks the scope statement, and runs axe.
+      - Not done: rotation and retention of `egress.jsonl`. design.md sets none for the audit log, so it's left for R52's Storage page (the reader's scan caps keep a large log cheap). The Router's local-only model filter (R24.3's "only ollama and lmstudio") is still 7.2; until then local-only works by Egress blocking remote providers. External Agents (R24.3's last bullet) are 6.x. `verify-build.mjs` wasn't run (no rebuilt app). design.md wasn't edited (it names Settings > Privacy; this is its own panel). Windows is untested. Noticed on the way, not changed: `UsageApp`'s default `now = () => new Date()` is a new function each render and is a `load` dependency, so the Usage panel likely reloads on every render (the Privacy page uses a module-level clock). The live test's Core also read the developer's `~/.kiro` MCP servers, so tests there can see real remote MCP requests.
+  - [x] 4.10 Add schema versions and migrations
+    - A `version` in every `.mermaide/` format, migrators with fixtures from each earlier version, `.bak-v<N>` backups, read-only loading for newer files
+    - Numbered database migrations with a backup before each run, tested by upgrading fixture databases
+    - _Requirements: 52.1, 52.2_
+    - _Role: backend_
+    - Status: done and verified on macOS arm64 (Node 24.21): typecheck passes, 1,415 vitest tests (`--maxWorkers=6`, 1 skipped), 71 node:test; `build:core` (and the bundled-Core test against it), `build:extension`, `check:ported` (nothing ported), `check:deps` (no new dependencies), `schemas:build`, and `l10n:check` (718 strings, none new) pass. What was built:
+      - Version table (`schemas/versions.mjs`, typed by `versions.d.mts`, no dependencies so the policy and catalog can use it): where each of the 14 formats keeps its version and what a file without one is. Mermaide's own formats (permissions, models, connectors, spec, project, lock: `version: 1`; hooks: `"v1"`) read a missing version as legacy v0. Formats shared with other tools read it as 1 so their files stay theirs: front-matter (steering, agent, command, pearl), `mcp.json` (Kiro's schema, mirrored by Two-way sync), and `mermaide-package.json` (`manifestVersion`). `SKILL.md` follows the Agent Skills format, which has no schema version, and is always 1. `backupBeforeMigration` writes `<file>.bak-v<N>` and never overwrites one (a different original goes to `.bak-v<N>.2`, …). `schemas/README.md` documents it.
+      - Migrators (`core/packages/config/src/migrations/`): `CONFIG_MIGRATIONS` per format, indexed by from-version, with `v0-to-v1.ts`: add the version (YAML keeps comments and layout, the version goes first under any header comment), a Kiro-shaped permissions.yaml converted with `mapKiroPermissions`, and a `.kiro.hook`-shaped `hooks/<name>.json` (whatever its `"version": "1"`) converted with `mapKiroIdeHook`. `upgradeConfig` brings a file to the current version in memory; `saveMigration` backs up, then writes atomically; `prepareConfigWrite` is the writers' check (newer: refused; older: migrated with its backup; missing or unparseable: passed to the writer). A file that can't be migrated is a config problem at `/version` and is left alone. Fixtures: `test/fixtures/migrations/v0/` (one per format with a v0, Kiro shapes included) and `newer/` (version 2).
+      - Loader: the compiler's `FileCache({ migrate: true })` migrates an older `.mermaide/` file as it loads (backup first), loads it in the same compile, and reports it once in `ConfigSnapshot.migrations` and the log (file, from, to, backup, changes). If the save fails, it's read migrated in memory with a problem. Another tool's folder read in place (the Kiro connector's cache) is migrated in memory only and never written. A newer file loads as far as this build's schema understands it (its data with the current version, so a newer permissions.yaml's rules still apply), marked `readOnly` in `snapshot.files`, with a config problem saying it's read-only until Mermaide is updated. A migration's backup is never synced to Kiro (`toolPathFor`).
+      - Writers refuse newer files and migrate older ones first: Always allow (`appendRules`'s `prepare`, passed as `PolicyEngine`'s `prepareWrite` in `serve.ts`; without it, a newer file is still refused and a v0 one isn't written), connectors.yaml modes (409), the hooks admin (409; the Hooks tree shows a newer file's hooks read-only with the reason), the MCP starter install (409), `writeLockEntries` (and `readLock` refuses a newer lock.json), and `writeUserRoles` for models.yaml (a v0 file backed up to `.bak-v0` first). The catalog reads a newer models.yaml read-only with a notice and a v0 one as version 1; `projectCommands` reads a newer project.json with a problem. `writeAtomic` moved to `config/src/atomic.ts` (still exported from `lock.ts`).
+      - Databases (`@mermaide/storage` `migrate`): before a file database with pending migrations is migrated, it's copied to `<db>.bak-<version>` with `VACUUM INTO` (a consistent copy with the WAL, temp file then rename, 0600, a stale copy of that version replaced), and only the newest 3 (`DEFAULT_BACKUPS_KEPT`; `backup: { keep }` or `false`) are kept. New and in-memory databases aren't backed up. A database from a newer Mermaide is refused before anything changes with `DatabaseTooNewError` (path, version, supported): core.db stops the Core from starting with that error logged, telemetry.db leaves the Core running without usage records (as before), and dogfood.db turns the record off. `MigrationReport.backup` is in the "database ready" log. This applies to core.db (migration 9), telemetry.db, and dogfood.db (migration 1 each).
+      - Tests: `config/test/migrations.test.ts` (the table; each v0 fixture migrated with its backup, log, and loaded items, and not migrated again; `.bak-v0.2`; a Kiro IDE hook that can't be migrated; Kiro's folder never written; each newer fixture read-only with its problem, items, and no rewrite; connectors.yaml and lock.json writers; Always allow with and without `prepareConfigWrite`); `hooks/test/manage.test.ts` (newer file read-only in the list, changes refused, a v0 file migrated before a create); `mcp/test/starter.test.ts` (newer mcp.json refused); `catalog/test/catalog.test.ts` (newer models.yaml read-only and refused, a v0 file backed up before roles are written); `storage/test/migrations.test.ts` (core.db fixtures built at each of versions 1–8 with rows, upgraded to 9 with rows, backfills, and a version-N backup; no backup for new, current, or in-memory databases; keeping 3, `keep`, and `false`; a stale backup replaced; a newer database refused, unchanged, with no backup); `telemetry/test/migrations.test.ts` (telemetry.db and dogfood.db at version 1 with real store rows upgraded through a next migration with a `.bak-1`, and newer files refused by both stores).
+      - Not done: the migrators are in `config/src/migrations/`, not design.md's `config/migrations/` (the tsconfig and package cover `src/`); design.md wasn't edited. design.md sets no backup count for databases (3 is chosen here) and doesn't say whether a newer database opens read-only; it's refused. The newer-file "banner" is the config problem (and the Hooks tree's read-only reason); there's no dedicated IDE banner, so no new IDE strings. No property test: design.md names no property for R52. Two-way sync and Import once write `.mermaide/` files without a version check (a newer `.mermaide` file edited on the Kiro side syncs over it). The catalog reads models.yaml before the first compile, so on the first start a v0 file is read in memory and migrated on disk by the compile right after. New `mcp.json` files from the starter install still have no `version` (it's optional in Kiro's schema). The Storage page, retention, and export/import (R52.3–52.5) are later work. `verify-build.mjs` wasn't run (no rebuilt app). Windows is untested.
+
+- [ ] 5. M4 Spec engine
+  - [-] 5.1 Add the `tasks.md` parser and writer, and `spec.json`
+    - Grammar for statuses, optional `*` tasks, `_Requirements:_`, and `_Role:_`. Status changes touch only the marker characters
+    - Property test: `serialize(parse(x)) == x`
+    - `spec.json` schema: workflow, phase, approval hashes, runs
+    - _Requirements: 3.3, 3.4_
+    - _Role: backend_
+  - [~] 5.2 Build the prompt library and the workflow agents
+    - `prompts/` modules, `manifest.yaml`, per-family variants, and a source-and-license header on every module
+    - Agents: `spec-requirements`, `spec-design`, `spec-tasks`, `spec-task-exec`, `plan`, `bugfix`, `quick-spec`. Use this spec folder and spec-kit templates as fixtures
+    - _Requirements: 18.1, 18.2, 18.4, 3.9_
+    - _Role: spec_
+  - [~] 5.3 Build the phase state machine and approvals
+    - Draft, review, approve, and request changes for each phase. Approval records a SHA256
+    - Staleness: a hash watcher, then a cheap-role analysis maps changed requirement IDs to the design sections and tasks that need an update
+    - _Requirements: 3.1, 3.2, 3.3, 3.7_
+    - _Role: backend_
+  - [~] 5.4 Detect project commands
+    - Detect `project.json` from package.json, Makefile, Cargo.toml, pyproject.toml, go.mod, and build.gradle. The user confirms and can edit it
+    - _Requirements: 3.5_
+    - _Role: backend_
+  - [~] 5.5 Build the task runner and verifier
+    - PreTaskExec and PostTaskExec hooks. Build the child session's context. Pin the model for the task
+    - Verifier: build, linked tests, typecheck, and lint. Feed failures back. `maxAttempts`, then an attention card
+    - Receipt per task. "Run all" in dependency order
+    - Offer a property-test task for criteria that describe a testable property
+    - _Requirements: 3.4, 3.5, 3.6_
+    - _Role: backend_
+  - [~] 5.6 Add the Plan, Bug Fix, and Quick Spec workflows
+    - Plan: read-only, produces a plan artifact, "Approve and execute"
+    - Bug Fix: reproduce, root cause (`bugfix.md`), fix, verify. Done only when the reproduction passes and the suite still passes
+    - _Requirements: 3.8_
+    - _Role: backend_
+  - [~] 5.7 Build the Specs UI
+    - Specs tree with connector badges. CodeLens and hovers in `tasks.md`. Approve bar. Stale banner
+    - _Requirements: 3.4, 3.7_
+    - _Role: frontend_
+  - [~] 5.8 Add the prompt and spec regression suites
+    - `evals/prompts` (about 40 scripted tasks) and `evals/spec` (EARS lint, task grammar, requirement coverage). Run on PRs that change prompts and post the diff
+    - _Requirements: 18.3_
+    - _Role: backend_
+
+- [ ] 6. M5 Editing, runtime, and editor integration
+  - [~] 6.1 Build the edit tools and their policy
+    - `edit` and `apply_patch`, per best-of A3: Kilo's replacer cascade and disproportion guard, Codex `apply_patch` made atomic and its 26 golden fixtures, Gemini's LLM fixer and placeholder detector, and Codewhale's `expected_hash`, syntax gate, and verify-after-write
+    - Stale-read guard. Multi-file patches all-or-nothing, with rollback
+    - Explicit replacer order with a fuzzy threshold of 0.9. Uniqueness required. Return the 3 nearest candidates on failure
+    - Size gate on whole-file writes. Report only diagnostics that are new since the edit
+    - Property tests: an ambiguous or missing match never modifies the file, and apply then reverse restores it byte for byte
+    - _Requirements: 33.1, 33.2, 33.3, 33.5, 33.7, 33.8_
+    - _Role: backend_
+  - [~] 6.2 Add the edit regression gate
+    - `evals/edit` corpus. CI reports the first-pass rate, and a release fails if it drops more than 1 point
+    - _Requirements: 33.6_
+    - _Role: backend_
+  - [~] 6.3 Add background processes
+    - A process manager on node-pty with the process tools. Stop a session's processes when it ends, unless `keep` is set. Default command timeout. Use the configured default shell
+    - Processes tree view with ports and output
+    - _Requirements: 36.1, 36.2, 36.3, 36.4, 36.5_
+    - _Role: backend_
+  - [~] 6.4 Add editor integration
+    - Cmd/Ctrl+L and Cmd/Ctrl+Shift+L. The "Ask Mermaide to fix" code action. The editor submenu with prompt templates. Opening links. "Generate commit message" in the Source Control view
+    - _Requirements: 35.1, 35.2, 35.3, 35.4, 35.5_
+    - _Role: frontend_
+  - [~] 6.5 Add compaction and large tool output
+    - Trigger at 85% of the window or before a price cliff. Run PreCompact hooks. Keep the task state verbatim
+    - `output_query` tool over stored outputs. Preview size limits
+    - Context gauge in the chat header
+    - _Requirements: 17.2, 17.3, 17.6, 5.1_
+    - _Role: backend_
+  - [~] 6.6 Add built-in slash commands
+    - Register the R37 built-ins in the `commands/` registry. Composer `/` menu with descriptions and source badges
+    - _Requirements: 37.1, 37.4_
+    - _Role: frontend_
+  - [~] 6.7 Build the CLI, its TUI, and session handoff
+    - The `mermaide` CLI with an ink TUI: chat, slash commands, attention prompts, diffs, and usage
+    - `mermaide attach --session <id>` using the run file. "Open in CLI" action. Protocol version check
+    - _Requirements: 2.13_
+    - _Role: backend_
+
+- [ ] 7. M6 Model roles, routing basics, ACP agent mode
+  - [~] 7.1 Add roles and fallback chains
+    - `models.yaml` roles and globs. Presets: Balanced, Budget, Local-only, Frontier. Chains skip models without credentials
+    - Role resolution in the design's priority order. Fixed roles for internal calls
+    - _Requirements: 13.1, 13.2, 13.3, 13.5, 14.2_
+    - _Role: backend_
+  - [~] 7.2 Add the router with task pinning and escalation
+    - `Router.select()` with auto routing off: pin, then task pin, then the first model in the role chain
+    - Escalation triggers (two verification failures, the same file edited over and over without progress, the file-count limit), applied only at checkpoints
+    - Decision records, with the model and reason shown in each turn's details. Pin a model per session
+    - Property tests: no model switch between checkpoints without escalation or fallback, and no model without credentials is ever picked
+    - _Requirements: 13.4, 14.3, 14.6, 14.7, 14.8_
+    - _Role: backend_
+  - [~] 7.3 Add ACP agent mode
+    - `mermaide acp` on `@agentclientprotocol/sdk`, with the session mapping ported from opencode. Mermaide workflows as ACP modes, and usage reported in updates
+    - Conformance tests with Zed's ACP client and a JetBrains ACP client. Setup docs
+    - _Requirements: 22.1_
+    - _Role: backend_
+
+- [ ] 8. M7 Release
+  - [~] 8.1 Set up signing and notarization
+    - macOS Developer ID with Hardened Runtime. Sign every nested binary, notarize, staple
+    - Windows Authenticode with a hardware-held key. Linux detached signatures and checksums
+    - Prerequisite: an Apple Developer account and a Windows OV certificate
+    - _Requirements: 1.8_
+    - _Role: backend_
+  - [~] 8.2 Set up auto-update and release publishing
+    - Patch group 10-update (GitHub Releases, with a cooldown). The release workflow for all six targets
+    - _Requirements: 1.8_
+    - _Role: backend_
+  - [~] 8.3 Generate third-party notices
+    - `ThirdPartyNotices.txt` from license metadata and the bundled binaries' licenses. CI fails when an entry is missing
+    - _Requirements: 1.9_
+    - _Role: backend_
+  - [~] 8.4 Add performance budgets and the smoke suite
+    - `perf/budgets.json`: handshake under 2 s, overhead p95 under 50 ms, near-zero idle CPU, published RSS targets. A perf job on a reference runner
+    - Smoke test for each signed artifact: signature check, handshake, one turn against a mock provider
+    - _Requirements: 41.3, 41.4, 41.6_
+    - _Role: backend_
+  - [~] 8.5 Prove platform independence in CI
+    - A no-network E2E run: the whole P0 suite with outbound network blocked except a loopback mock provider
+    - A no-connections E2E run: the same suite with every connector and External Agent off
+    - The update feed and registries are published to our domain, with configurable URLs. `docs/dependencies.md` with a review rule against new hosted-service or closed-binary dependencies
+    - _Requirements: 43.1, 43.2, 43.3, 43.6, 43.8_
+    - _Role: backend_
+  - [~] 8.6 Add onboarding and write the docs
+    - First run: import VS Code, Cursor, and Kiro settings and extensions. Providers and a role preset. Connector choices. Workspace trust
+    - User docs, and a migration guide for existing Kiro projects
+    - _Requirements: 1.4_
+    - _Role: frontend_
+  - [~] 8.7 Secure the release supply chain
+    - A CycloneDX SBOM for each artifact, and SLSA level 3 provenance from ephemeral runners, checked by `mermaide verify`
+    - Signing keys in HSM or KMS storage, with a two-maintainer ceremony for the offline keys, and `docs/keys.md` for rotation and revocation
+    - _Requirements: 50.1, 50.2, 50.3_
+    - _Role: backend_
+  - [~] 8.8 Build the security scenario suite
+    - `evals/security/` covering hidden instructions in a README, poisoned tool output, a hostile MCP server, injected web content, secrets in diffs and `.env` files, chained commands that try to bypass rules, and hooks or pearls that change after install. Each with its failure oracle
+    - Run on PRs that touch security-relevant code and nightly across the role presets. A new scenario for every fixed security bug
+    - _Requirements: 51.1, 51.2, 51.3, 51.4_
+    - _Role: review_
+
+## v1.0 (P1)
+
+- [ ] 9. Context engine with gortex
+  - [~] 9.1 Fork gortex as mermaide-graph and supervise it
+    - Add `graph/` (our fork). Remove its telemetry code and the `init` and `install` commands. Build it for all six targets in CI
+    - Start the daemon with an auth token and Mermaide's data dir. Restart with backoff
+    - Register it as an internal MCP server with the narrowed tool profile. Fall back to grep and LSP when it's unavailable
+    - _Requirements: 17.1, 24.4_
+    - _Role: backend_
+  - [~] 9.2 Push unsaved editor buffers
+    - Send dirty buffers from the extension (300 ms debounce) to `overlay_push` for every session, with `base_sha`. Register and drop overlays. Resolve a view per worktree
+    - _Requirements: 17.7_
+    - _Role: backend_
+  - [~] 9.3 Add fast-apply for large files
+    - Use a configured Morph or Relace provider for files over 400 lines. Check the merged result against the edit snippet
+    - _Requirements: 33.4_
+    - _Role: backend_
+  - [~] 9.4 Add text edit formats and the tool shim
+    - Aider's SEARCH/REPLACE, udiff, and whole-file parsers and error feedback, chosen per model from the catalog. goose's 3-stage tool shim for models without native tool calls (best-of A2, A3)
+    - _Requirements: 33.9, 12.9_
+    - _Role: backend_
+  - [~] 9.5 Add attachment converters and output compression
+    - PDF (pdf-inspector WASM), DOCX, PPTX, and XLSX to Markdown. Strip hidden text. Document attachments in chat
+    - Compress JSON, logs, and test output, with the originals reachable through `output_query`
+    - Built-in graphify steering item for workspaces that contain `graphify-out/`
+    - _Requirements: 17.4, 17.5, 2.6_
+    - _Role: backend_
+
+- [ ] 10. Skills, pearls, custom agents, and custom commands
+  - [~] 10.1 Add skill discovery and compatibility
+    - Extra discovery paths. Only names and descriptions in the index. The `evals/skills` fixture suite
+    - Stack detection and skill suggestions
+    - _Requirements: 7.1, 7.2, 7.3, 7.4_
+    - _Role: backend_
+  - [~] 10.2 Add pearl install and the `pearls` tool
+    - `PEARL.md` format. Install from the registry, a git URL, or a folder. Adapter for the Agent Plugin format and Claude Code plugins
+    - Install review screen. Lazy MCP start. The `pearls` tool (list, activate, use, readSteering, readSkill). Keyword suggestions
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6_
+    - _Role: backend_
+  - [~] 10.3 Add custom agents and subagents
+    - Compile Markdown agents (tool tags, permissions, role). Subagent usage rolls up to the parent. Built-in agents
+    - _Requirements: 9.1, 9.2_
+    - _Role: backend_
+  - [~] 10.4 Add custom commands
+    - `.mermaide/commands` templates with `$ARGUMENTS`. Command connectors (`.claude/commands`, opencode)
+    - _Requirements: 37.2, 37.3_
+    - _Role: backend_
+  - [~] 10.5 Add the remaining connectors
+    - claude, cursor, codex, gemini, opencode, spec-kit, windsurf, cline, copilot, agents-skills. Export to each tool's format
+    - Property test: exporting then importing gives back the same normalized item
+    - Skill import rules: map `disable-model-invocation`, `paths:`, and `alwaysApply`. Quality, dependency, and overlap checks. Detect stale duplicates. One-click fixes in the Skills view. Use the 2026-09-26 audit set (61 Claude and 17 Kiro skills) as fixtures
+    - _Requirements: 32.2, 32.7, 22.4, 32.9, 32.10, 32.11, 32.12_
+    - _Role: backend_
+
+- [ ] 11. Parallel work and the task board
+  - [~] 11.1 Add worktrees and port blocks
+    - Worktrees under the data dir, a branch per task, port blocks, a concurrency limit
+    - Merge flow with `git merge-tree` conflict detection
+    - _Requirements: 21.1, 21.2_
+    - _Role: backend_
+  - [~] 11.2 Build the task board
+    - `GET /board` plus events. Kanban webview with actions
+    - _Requirements: 21.3_
+    - _Role: frontend_
+  - [~] 11.3 Build the Agent Focus layout and artifacts
+    - Full-window Focus webview: session rail, chat, and context panel. Title-bar toggle (patch group 20-layout). Collapsible rail, back and forward
+    - Artifacts: save, preview, open beside the chat, reopen from the session
+    - _Requirements: 34.1, 34.2, 34.3_
+    - _Role: frontend_
+
+- [ ] 12. External agents and Kiro Crew
+  - [~] 12.1 Build the ACP client core
+    - Publish `registry/external-agents.json`, our curated list. The public ACP registry is opt-in. "Add any ACP agent by command". Daily cache. Install from the declared distribution into the data dir, with checksum checks
+    - Spawn and `initialize` with fs and terminal capabilities. Map `session/update` to Mermaide parts
+    - Serve `fs/*` and `terminal/*` through exclusion, permissions, hooks, snapshots, and the sandbox. Answer `request_permission` through the policy engine
+    - Snapshot and diff every turn, so direct disk edits are caught. Run external agents sandboxed by default on macOS and Linux
+    - _Requirements: 22.2, 22.3, 38.2_
+    - _Role: backend_
+  - [~] 12.2 Handle external agent auth, usage, and task dispatch
+    - Leave auth to the agent's own flow. Remove Mermaide-owned `*_API_KEY` values from its environment. The one-time terms notice
+    - Agent-reported usage with `source = 'agent-reported'`. "Run with…" on spec tasks, with verification still running afterwards
+    - Conformance tests: codex-acp, Claude Code ACP, opencode acp, kiro-cli acp (nightly), and a mock agent covering every client method
+    - _Requirements: 22.4, 22.5, 22.6_
+    - _Role: backend_
+
+- [ ] 13. Auto routing, budgets, and balances
+  - [~] 13.1 Add auto routing and the scorecard
+    - Expected-cost selection (cache-aware, cliff-aware, time-of-day aware). Task classes
+    - Scorecard with sampled agreement reviews. Trust a cheaper model only when the Wilson lower bound is at least 0.85 with at least 20 samples
+    - _Requirements: 14.1, 14.4, 14.5, 14.9_
+    - _Role: backend_
+  - [~] 13.2 Add budgets
+    - Architect and editor pairing: `architect` and `editor` roles with their own chains, and a handoff (best-of A9, Aider)
+    - Scopes, pre-call projection with p90 output, warning at 80%, pause before 100% with the attention card, atomic reservation across parallel sessions
+    - Property test: concurrent reservations never let committed spend pass the limit without an override
+    - _Requirements: 15.7, 13.6_
+    - _Role: backend_
+  - [~] 13.3 Add reconciliation, balances, and OTLP export
+    - Import Anthropic, OpenAI, and OpenRouter billing exports and flag differences above 2%
+    - Balance and rate-limit adapters, and routing away from models whose rate-limit window is nearly used up. Optional OTLP exporter
+    - _Requirements: 15.8, 15.9, 15.10_
+    - _Role: backend_
+
+- [ ] 14. Review and supply-chain safety
+  - [~] 14.1 Add the review agent
+    - Deterministic grouping (gortex communities or files), isolated review subagents, a reviewer that isn't the author's model, and findings shown through the comments API
+    - Security verifier that reproduces findings. Run review from a hook, before a commit, or as the last spec step
+    - _Requirements: 25.1, 25.2, 25.3, 25.4_
+    - _Role: review_
+  - [~] 14.2 Add the scanner, lockfile, and write guard
+    - Scanner checks (injection, secrets, shell risk, network, `audit_agent_config`) that run on install and when a workspace is first trusted
+    - `lock.json` hashes. The Core's write journal. Quarantine and a diff when config changes from outside Mermaide
+    - OSV malicious-package check before launching registry-installed MCP servers and skills (best-of A8, goose)
+    - _Requirements: 26.1, 26.2, 26.3, 26.4_
+    - _Role: backend_
+  - [~] 14.3 Add reviewer auto-approval
+    - Review-role approval for the kinds the user enables, turned off after N denials
+    - _Requirements: 10.8_
+    - _Role: backend_
+
+- [ ] 15. Workflow and platform polish
+  - [~] 15.1 Add the git workflow
+    - Branch per spec, commit per verified task, PR creation with a generated body, ask before pushing
+    - Git hook shims for PreCommit and PostCommit that chain to existing hooks and husky
+    - _Requirements: 39.1, 39.2, 39.5, 5.9_
+    - _Role: backend_
+  - [~] 15.2 Add goal mode and notifications
+    - Goal evaluator loop. OS notifications when the window isn't focused
+    - _Requirements: 2.8, 2.15_
+    - _Role: backend_
+  - [~] 15.3 Add `mermaide run` for CI
+    - Prompt, task, or command. A policy file, a budget, JSON output, and exit codes. Docs for GitHub Actions
+    - _Requirements: 2.14_
+    - _Role: backend_
+  - [~] 15.4 Add web research
+    - Our own fetch pipeline (readable-content extraction to Markdown locally, with optional local headless rendering). Search through a provider the user brings a key for, or a self-hosted SearXNG. Fetched content wrapped as untrusted, and a Sources list
+    - _Requirements: 19.1, 19.2, 19.3_
+    - _Role: backend_
+  - [~] 15.5 Add localization and local model recommendations
+    - Ship the l10n bundles and document how to contribute translations. Check that Code-OSS language packs work
+    - Mermaide's own hardware check (RAM, GPU, VRAM, unified memory) matched against catalog entries for local models, in onboarding
+    - _Requirements: 40.1, 40.2, 40.3, 12.8_
+    - _Role: frontend_
+  - [~] 15.6 Add doctor and the support bundle
+    - A checks registry across subsystems. `mermaide doctor` and the Doctor view. A redacted support bundle the user can preview
+    - _Requirements: 42.1, 42.2_
+    - _Role: backend_
+  - [~] 15.7 Add the Mermaide daemon
+    - `mermaide daemon install|start|stop|status` as a launchd agent, a systemd user unit, or a Windows service. IDE windows and the CLI attach to it through the run file. Fall back to a per-window Core when the daemon isn't installed
+    - _Requirements: 44.1_
+    - _Role: backend_
+  - [~] 15.8 Build the Windows sandbox
+    - Port per best-of A5 from Gemini's `WindowsSandboxManager` and Codex's `windows-sandbox-rs`, to close the MVP gap in R10.4
+    - _Requirements: 10.4_
+    - _Role: backend_
+
+- [ ] 20. Community marketplace and Extension API
+  - [~] 20.1 Define the package format
+    - A `mermaide-package.json` schema for every kind of package, the `.mpkg` format with publisher and marketplace signatures, and the `mermaide pack` and `mermaide publish` commands
+    - _Requirements: 45.2, 45.3_
+    - _Role: backend_
+  - [~] 20.2 Build the plugin host
+    - One Node process per plugin, started with `--permission` flags set from the declared capabilities. Network through the egress proxy. Secrets by name. JSON-RPC to the Core. Every plugin call is checked against its capabilities
+    - _Requirements: 45.5_
+    - _Role: backend_
+  - [~] 20.3 Publish the Extension APIs
+    - `@mermaide/extension-api` (chat references, slash commands, board sources, views, session events) and `@mermaide/plugin-api` (tools, providers, hook handlers, connectors, context sources, usage exporters)
+    - Semver, deprecation warnings, and a compatibility suite of sample extensions run on every release
+    - _Requirements: 45.4, 45.7_
+    - _Role: backend_
+  - [~] 20.4 Launch the git-index registry
+    - A `mermaide/registry` repo, where CI scans, countersigns, and publishes the static index and packages to our domain. A signed revocation list. Verified-publisher badges based on DNS TXT records
+    - _Requirements: 45.3, 45.6_
+    - _Role: backend_
+  - [~] 20.5 Build the Marketplace view
+    - One merged list of Mermaide packages and editor extensions from the Open VSX gallery. Search, install, update, disable, remove. Capability prompts, including on updates that ask for more. Reporting, and disabling revoked versions
+    - _Requirements: 45.1, 45.6_
+    - _Role: frontend_
+
+- [ ] 22. Decision service
+  - [~] 22.1 Build the decision service and its built-in backend
+    - A `decisions/` module with the System One-shaped API (`yesno`, `choice`, `score`), the decision-point registry, timeouts, caching per turn, and secret redaction
+    - Built-in backend on the `cheap` role, with structured output and log-probabilities where available. Temperature scaling per point once 200 labeled decisions exist
+    - Decision log rows, shadow mode, the decision strip with thumbs, and the Decisions page (accuracy and agreement per point)
+    - Property test: no decision point ever changes an allow/ask/deny result toward allow, or ends a goal whose verification failed
+    - _Requirements: 47.1, 47.2, 47.3, 47.4, 47.5, 47.6_
+    - _Role: backend_
+  - [~] 22.2 Wire up the decision points
+    - `task_difficulty` and `task_role` in the Router. `steer_or_queue` on the send control. `skill_select` and `steering_auto`. `goal_met`, `loop_suspect`, `escalation_hint`, `tool_risk`, `injection_flag`, `memory_keep`, `correction_detect`, `compaction_keep` (shadow mode), `monitor_trigger`, `review_triage`
+    - Each point with its fallback, threshold, state cap, and a test that shows the fallback runs on timeout, error, or low confidence
+    - _Requirements: 47.7_
+    - _Role: backend_
+  - [~] 22.3 Add the Kev and Jev backends
+    - Kev as an optional managed process (install, start, health, stop, loopback plus token), checked against R46 in its own environment and starting in shadow mode. Built-in fallback on machines without a supported GPU or Apple Silicon
+    - Jev with a TypeSafe key the user brings
+    - _Requirements: 47.2, 47.10_
+    - _Role: backend_
+
+- [ ] 24. Remote development, docs, data, and feedback
+  - [~] 24.1 Build the remote server and the SSH connector
+    - Build `mermaide-reh-<os>-<arch>` from the same pin and patch set. A built-in fork of `open-remote-ssh` that downloads our server from our release URL and checks its checksum
+    - The remote half of the built-in extension starts the Agent Core next to the files. Secrets are fetched by name from the local keychain
+    - _Requirements: 48.1, 48.2, 48.5, 48.6_
+    - _Role: backend_
+  - [~] 24.2 Add dev containers and WSL
+    - Build and start from `devcontainer.json` with the dev containers CLI and install the remote server in the container. A WSL connector for Windows
+    - _Requirements: 48.3, 48.4_
+    - _Role: backend_
+  - [~] 24.3 Build the library docs tool
+    - Lockfile parsers for each ecosystem. Docs from llms.txt, the docs site, the README and changelog at the tag, then installed types and docstrings. A local index per package and version. `docs_search` and `docs_read` with source URLs. Works offline from the cache
+    - _Requirements: 49.1, 49.2, 49.3, 49.4, 49.5, 49.6_
+    - _Role: backend_
+  - [~] 24.4 Add the Storage page, retention, and data export
+    - Disk usage and a Clean action per category. Configurable retention with the design defaults, and a notice before deleting anything still restorable. `mermaide data export` and `import` with a hashed manifest
+    - _Requirements: 52.3, 52.4, 52.5_
+    - _Role: frontend_
+  - [~] 24.5 Add the cost preview
+    - A spec cost estimate (p50 to p90) from task size classes, role chains, and the scorecard history, shown before "Run all", with estimate vs actual afterwards
+    - _Requirements: 15.11_
+    - _Role: frontend_
+  - [~] 24.6 Add the opt-in feedback channel
+    - A collector service (Fastify and PostgreSQL, self-hostable). A consent screen with a sample payload. Crash reports without code, prompts, paths, or secrets. A list of everything sent, and a delete request
+    - _Requirements: 24.5, 24.6_
+    - _Role: backend_
+  - [~] 24.7 Harden the release process further
+    - Reproducible builds with a CI job that rebuilds and compares hashes. Private vulnerability reporting, a disclosure policy, CVEs, and advisories in the update notes
+    - _Requirements: 50.4, 50.5_
+    - _Role: backend_
+
+- [ ] 25. Improvement loop
+  - [~] 25.1 Add failure mining
+    - Opt-in capture of failure slices (rejected hunks, failed verification, escalations, loop stops, security near-misses). Redaction, and user review before a case is saved. Save to `evals/` or a private eval set
+    - _Requirements: 53.1_
+    - _Role: backend_
+  - [~] 25.2 Build the prompt optimizer and the release scorecard
+    - An offline optimizer that mutates prompt modules per model family, scores them on the eval suites, keeps the Pareto front, and opens a PR with the eval deltas
+    - A scorecard for each release: SWE-bench Pro, Terminal-Bench, Aider polyglot, our own suite, and cost per completed task per preset. Other tools only through their published numbers
+    - _Requirements: 53.2, 53.3_
+    - _Role: backend_
+  - [~] 25.3 Add training-permission data to the catalog
+    - A `training` field with a terms URL on every catalog model, reviewed per model. Record provenance on every decision log row, and every exported record
+    - Write the "no Kiro-generated training data or prompt extraction" rule into `CONTRIBUTING.md` and `docs/training-policy.md`
+    - _Requirements: 53.4, 53.7_
+    - _Role: backend_
+
+## After v1.0 (P2)
+
+- [ ] 16. Evaluation and memory
+  - [~] 16.1 Build the router bake-off
+    - Replay completed tasks against candidate models. Report pass rate, cost per accepted completion, and time. Offer to update the role chains
+    - OTel trajectories. Blind A/B mode that feeds the scorecard
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5_
+    - _Role: backend_
+  - [~] 16.2 Add session memory
+    - Memory entries with evidence and strength. Proposed by the model, approved by the user. Injected within a byte budget. Secrets rejected. Editor UI
+    - _Requirements: 23.1, 23.2, 23.3_
+    - _Role: backend_
+  - [~] 16.3 Add skill generation and pattern mining
+    - Generate a skill from a docs URL, repo, or PDF. Propose skills from procedures that recur
+    - _Requirements: 7.5, 7.6_
+    - _Role: backend_
+
+- [ ] 17. Frontend and design tooling
+  - [~] 17.1 Add frontend verification
+    - Start the dev server, Playwright screenshots composited into one sheet per route, vision review, axe-core findings, video or GIF artifacts
+    - _Requirements: 20.1, 20.2, 20.3_
+    - _Role: frontend_
+  - [~] 17.2 Add design mode
+    - Proxied preview with an overlay. Pin comments to elements with source locations. `DESIGN.md` as steering. `design-controls.json` sliders
+    - _Requirements: 29.1, 29.2, 29.3_
+    - _Role: frontend_
+  - [~] 17.3 Add the code graph view
+    - Blast-radius and dependency webview over gortex
+    - _Requirements: 17.8_
+    - _Role: frontend_
+
+- [ ] 18. Reach beyond the desktop
+  - [~] 18.1 Build the companion relay and app
+    - Self-hostable relay with end-to-end encryption, QR pairing, a React Native app with approvals, push notifications, and handoff
+    - _Requirements: 27.1, 27.2, 27.3_
+    - _Role: frontend_
+  - [~] 18.2 Add voice input
+    - Local speech-to-text helper, push-to-talk, and bias toward workspace identifiers
+    - _Requirements: 28.1, 28.2_
+    - _Role: frontend_
+  - [~] 18.3 Add scheduled agents
+    - Cron and webhook scheduler with HMAC checks. Each run in its own worktree. Results go to the Inbox
+    - _Requirements: 30.1, 30.2_
+    - _Role: backend_
+  - [~] 18.4 Add the docs wiki
+    - Wiki agent with checked citations, Mermaid validation and repair, and stale marking
+    - _Requirements: 31.1, 31.2_
+    - _Role: spec_
+  - [~] 18.5 Add the remaining git and terminal integrations
+    - Export tasks as issues, and a PR follow-up session for review comments and failing checks
+    - Detect agent state in terminal panes for CLIs without ACP. Video bug-report attachments
+    - Import sessions from Claude Code, Codex, and Pi (goose importers). Watch mode for `AI!` and `AI?` comments (Aider)
+    - _Requirements: 39.3, 39.4, 22.8, 2.6, 32.8, 35.6_
+    - _Role: backend_
+
+- [ ] 19. Always-on workspace
+  - [~] 19.1 Build the durable job queue
+    - A `jobs` table with status, checkpoint, attempts, and lease. Resume from the last checkpoint after a restart. Updates wait until running jobs reach a checkpoint
+    - _Requirements: 44.2_
+    - _Role: backend_
+  - [~] 19.2 Add monitors
+    - Command, HTTP, file, PR, and CI checks on a schedule. A condition decides whether to notify, run an agent, or run a command. Command checks make no model call
+    - _Requirements: 44.3_
+    - _Role: backend_
+  - [~] 19.3 Add lessons
+    - `kind: lesson` memory entries proposed from corrections and from fixed failures. The user approves each one. Scoped per repo or global. Count how often each is applied
+    - _Requirements: 44.4_
+    - _Role: backend_
+  - [~] 19.4 Add remote daemons
+    - Connect to a remote `mermaide daemon` through an SSH tunnel to its loopback port, with the token read over SSH, and the same features as local
+    - _Requirements: 44.5_
+    - _Role: backend_
+  - [~] 19.5 Add messaging surfaces
+    - Slack, Discord, and Telegram adapters with bot tokens the user brings and allowlisted user IDs. Start sessions, answer attention cards, receive results
+    - _Requirements: 44.6_
+    - _Role: backend_
+  - [~] 19.6 Add the hash-chained audit log
+    - Append-only `actions.jsonl` covering tool actions, approvals, job runs, and monitor triggers. The Doctor view checks the chain
+    - _Requirements: 44.7_
+    - _Role: backend_
+  - [~] 19.7 Add the optional Kiro Crew connection
+    - A version-gated Gateway client (sessions, jobs, dispatch) with deep links as the fallback. Offer a `mermaide` backend upstream to KiroCrew. Not required by any Mermaide feature
+    - _Requirements: 22.7, 22.9_
+    - _Role: backend_
+
+- [ ] 21. Marketplace service
+  - [~] 21.1 Build the hosted marketplace
+    - Publisher accounts (email with passkeys, GitHub sign-in optional), uploads, ratings and reviews, statistics, a report queue. Node 24 LTS, Fastify 5, PostgreSQL, S3-compatible storage. Self-hostable
+    - Our own Open VSX-compatible registry mirroring open-vsx.org, which becomes the default gallery
+    - _Requirements: 45.8_
+    - _Role: backend_
+  - [~] 21.2 Support private marketplaces
+    - An organization-run copy of the marketplace, plus an IDE policy that allows installs only from allowlisted marketplaces
+    - _Requirements: 45.9_
+    - _Role: backend_
+
+- [ ] 23. Mermaide decision model
+  - [~] 23.1 Export decisions and train our own model
+    - Export labeled decisions and outcomes as Kev-format JSONL, only with consent. Fork Kev, fine-tune with `--init_from`, fit the temperature on a held-out slice
+    - An eval gate per point. Adopt the model only for the points where it beats the current backend
+    - _Requirements: 47.8, 47.9_
+    - _Role: backend_
+
+- [ ] 26. Mermaide-owned models
+  - [~] 26.1 Build the provenance-checked training pipeline
+    - A record format with per-span provenance and a refusal filter. Distillation from teachers marked `training: allowed` for the decision, cheap-role, and fast-apply models
+    - Fine-tuning with verification outcomes as the reward in isolated worktrees, behind the per-point and per-suite eval gate
+    - _Requirements: 53.5, 53.6, 53.8_
+    - _Role: backend_

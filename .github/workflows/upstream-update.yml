@@ -1,0 +1,100 @@
+name: Code-OSS upstream update
+
+# Automatic triggers are off until v1 or until Actions has budget (the weekly schedule too).
+# Verification is local: `npm run check:full` on macOS, optionally `npm run check:linux` and
+# `npm run check:windows`.
+#
+# Run by hand (task 1.3, R1.2): pick the newest Code-OSS release that meets R46.4, bump
+# build/upstream.json, re-apply the patch set, and open a PR. The PR is green, or its
+# description lists the patches that no longer apply. Until v1 no workflow runs on PRs: verify
+# the PR's branch locally with `npm run check:full` (it builds and verifies the IDE when build/
+# changes), and run "Build IDE" by hand (workflow_dispatch) for all three OSes before merging.
+#
+# PRs opened with the default GITHUB_TOKEN don't start other workflows. The MERMAIDE_BOT_TOKEN
+# secret (a GitHub App or fine-grained token with contents and pull-requests write) lets them
+# once PR CI returns at v1.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.MERMAIDE_BOT_TOKEN || github.token }}
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+      - name: Pick the release
+        id: pick
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node build/scripts/update-upstream.mjs --write > "$RUNNER_TEMP/pick.json"
+          cat "$RUNNER_TEMP/pick.json"
+          {
+            echo "changed=$(jq -r .changed "$RUNNER_TEMP/pick.json")"
+            echo "tag=$(jq -r .chosen "$RUNNER_TEMP/pick.json")"
+            echo "current=$(jq -r .current "$RUNNER_TEMP/pick.json")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Re-apply the patch set
+        id: patches
+        if: steps.pick.outputs.changed == 'true'
+        env:
+          MERMAIDE_BUILD_ROOT: ${{ runner.temp }}/mermaide-build
+        run: |
+          node build/scripts/get-upstream.mjs
+          if node build/scripts/apply-patches.mjs --check 2> "$RUNNER_TEMP/patches.txt"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run the build-script tests
+        if: steps.pick.outputs.changed == 'true'
+        run: npm ci && npm test
+      - name: Open the PR
+        if: steps.pick.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.MERMAIDE_BOT_TOKEN || github.token }}
+          TAG: ${{ steps.pick.outputs.tag }}
+          CURRENT: ${{ steps.pick.outputs.current }}
+          PATCHES_OK: ${{ steps.patches.outputs.ok }}
+        run: |
+          branch="upstream/code-oss-${TAG}"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "A PR branch for ${TAG} already exists."
+            exit 0
+          fi
+          git config user.name "mermaide-bot"
+          git config user.email "mermaide-bot@users.noreply.github.com"
+          git switch -c "$branch"
+          git add build/upstream.json
+          git commit -s -m "build: move Code-OSS from ${CURRENT} to ${TAG}"
+          git push -u origin "$branch"
+          {
+            echo "Moves the Code-OSS pin from ${CURRENT} to ${TAG}, picked by R46.4."
+            echo
+            jq -r '"Reason: \(.reason)\n\nCommit: \(.commit)\nElectron: \(.electron)\nNode: \(.node)"' "$RUNNER_TEMP/pick.json"
+            echo
+            if [ "$PATCHES_OK" = "true" ]; then
+              echo "All patches apply. Before merging, run \`npm run check:full\` on this branch, and the Build IDE workflow by hand (workflow_dispatch) to build, launch, install from Open VSX, and check network traffic on macOS, Linux, and Windows."
+            else
+              echo "**These patches no longer apply and need refreshing before this can merge:**"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/patches.txt"
+              echo '```'
+            fi
+          } > "$RUNNER_TEMP/body.md"
+          title="build: move Code-OSS to ${TAG}"
+          if [ "$PATCHES_OK" != "true" ]; then title="${title} (patches need refreshing)"; fi
+          gh pr create --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"

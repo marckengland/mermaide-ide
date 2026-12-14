@@ -1,0 +1,19 @@
+import {writeFileSync,copyFileSync,mkdirSync,mkdtempSync,realpathSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {expect,it} from "vitest";
+import {migrate,openDatabase,exportData,verifyArchive} from "@mermaide/storage";
+import {MemoryStore,memoryMigrations} from "../../src/memory/store.ts";
+it("backs up the memory ledger before a future upgrade and refuses downgrade without losing records",()=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),"memory-upgrade-"))),configDir=join(root,"config"),dataDir=join(root,"data"),store=new MemoryStore({configDir,dataDir,repo:"repo",hasSecrets:()=>false});
+ try{const item=store.propose({scope:"repo",kind:"fact",content:"The project uses TypeScript.",evidence:["User verified the configuration."],strength:1}),file=join(dataDir,"memory","index.db"),future=openDatabase(file);
+  try{const report=migrate(future,[...memoryMigrations,{version:memoryMigrations.length+1,name:"future_fixture",sql:"CREATE TABLE future_fixture(id TEXT PRIMARY KEY) STRICT;"}]);expect(report.backup).toBe(file+".bak-"+memoryMigrations.length);expect(()=>new MemoryStore({configDir,dataDir,repo:"repo",hasSecrets:()=>false})).toThrow(/newer/i);}finally{future.close();}
+  const restoredDir=join(root,"restored");mkdirSync(join(restoredDir,"memory"),{recursive:true,mode:0o700});copyFileSync(file+".bak-"+memoryMigrations.length,join(restoredDir,"memory","index.db"));const restored=new MemoryStore({configDir,dataDir:restoredDir,repo:"repo",hasSecrets:()=>false});try{expect(restored.get(item.id)).toMatchObject({status:"proposed",draft:{content:"The project uses TypeScript."}});}finally{restored.close();}
+ }finally{store.close();rmSync(root,{recursive:true,force:true});}
+});
+it("exports editable memory sources while omitting local approval and pending-proposal state",async()=>{
+ const root=realpathSync(mkdtempSync(join(tmpdir(),"memory-export-"))),configDir=join(root,"config"),dataDir=join(root,"data"),store=new MemoryStore({configDir,dataDir,repo:"repo",hasSecrets:()=>false});
+ try{let item=store.propose({scope:"repo",kind:"preference",content:"Prefer TypeScript.",evidence:["User preference."],strength:1});item=store.review(item.id,{revision:item.revision,digest:item.digest,decision:"approve",allowGlobal:false});const file=join(root,"backup.mermaide");await exportData({configDir,dataDir},file);const archive=await verifyArchive(file);expect(archive.files.some(entry=>entry.root==="config"&&entry.path===`memory/${item.id}.md`)).toBe(true);expect(archive.files.some(entry=>entry.root==="data"&&entry.path.startsWith("memory/"))).toBe(false);expect(archive.omissions.some(entry=>entry.path==="memory/index.db"&&entry.reason.includes("approval"))).toBe(true);
+ }finally{store.close();rmSync(root,{recursive:true,force:true});}
+});
+it('upgrades the actual memory v1 ledger with a recovery copy and preserves reviewed source identity',()=>{const root=realpathSync(mkdtempSync(join(tmpdir(),'memory-v1-upgrade-'))),configDir=join(root,'config'),dataDir=join(root,'data');mkdirSync(join(dataDir,'memory'),{recursive:true,mode:0o700});const file=join(dataDir,'memory','index.db');writeFileSync(file,'',{mode:0o600});const legacy=openDatabase(file);try{migrate(legacy,memoryMigrations.slice(0,1));legacy.prepare('INSERT INTO memory_settings(repo,settings) VALUES(?,?)').run('repo',JSON.stringify({enabled:true,byteBudget:4096,topK:5}));}finally{legacy.close();}const store=new MemoryStore({configDir,dataDir,repo:'repo',hasSecrets:()=>false});try{expect(store.settings()).toMatchObject({enabled:true,byteBudget:4096,topK:5});const recovery=openDatabase(file+'.bak-1');try{expect(recovery.prepare('SELECT settings FROM memory_settings WHERE repo=?').get('repo')).toMatchObject({settings:JSON.stringify({enabled:true,byteBudget:4096,topK:5})});}finally{recovery.close();}}finally{store.close();rmSync(root,{recursive:true,force:true});}});

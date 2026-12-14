@@ -1,0 +1,31 @@
+{
+  "name": "@mermaide/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/catalog": "0.0.0",
+    "@mermaide/engine": "0.0.0",
+    "@mermaide/keychain": "0.0.0",
+    "@mermaide/protocol": "0.0.0",
+    "@mermaide/telemetry": "0.0.0",
+    "fastify": "5.12.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@mermaide/config": "0.0.0",
+    "@mermaide/hooks": "0.0.0",
+    "@mermaide/lsp": "0.0.0",
+    "@mermaide/policy": "0.0.0",
+    "@mermaide/project": "0.0.0",
+    "@mermaide/providers": "0.0.0",
+    "@mermaide/sandbox": "0.0.0",
+    "@mermaide/specs": "0.0.0",
+    "@mermaide/storage": "0.0.0",
+    "@mermaide/tools": "0.0.0"
+  }
+}

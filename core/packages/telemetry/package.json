@@ -1,0 +1,17 @@
+{
+  "name": "@mermaide/telemetry",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/catalog": "0.0.0",
+    "@mermaide/engine": "0.0.0",
+    "@mermaide/protocol": "0.0.0",
+    "@mermaide/storage": "0.0.0",
+    "zod": "4.6.7"
+  }
+}

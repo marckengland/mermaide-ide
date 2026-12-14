@@ -1,0 +1,125 @@
+.spec-map-filters input,
+.spec-map-filters select {
+  box-sizing: border-box;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+}
+.spec-map-filters input {
+  width: 12em;
+}
+.spec-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.spec-map-line {
+  display: inline-block;
+  width: 32px;
+  border-top: 2px solid var(--vscode-foreground);
+  margin-inline-end: 12px;
+}
+.spec-map-line.declared {
+  border-top-style: dashed;
+}
+.spec-map-canvas {
+  overflow: auto;
+  max-height: 65vh;
+  border: 1px solid var(--vscode-panel-border);
+}
+.spec-map-canvas svg {
+  display: block;
+}
+.spec-map-canvas text {
+  fill: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 12px;
+}
+.spec-map-column,
+.spec-map-node-label {
+  font-weight: 600;
+}
+.spec-map-node rect {
+  fill: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  stroke: var(--vscode-foreground);
+  stroke-width: 1;
+}
+.spec-map-node,
+.spec-map-edge {
+  cursor: pointer;
+}
+.spec-map-node:hover rect,
+.spec-map-node:focus rect,
+.spec-map-node[aria-pressed="true"] rect {
+  stroke: var(--vscode-focusBorder);
+  stroke-width: 3;
+}
+.spec-map-edge path {
+  fill: none;
+}
+.spec-map-edge-hit {
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+}
+.spec-map-edge-line {
+  stroke: var(--vscode-foreground);
+  stroke-width: 2;
+  pointer-events: none;
+}
+.spec-map-edge.declared .spec-map-edge-line {
+  stroke-dasharray: 6 4;
+}
+.spec-map-edge:hover .spec-map-edge-line,
+.spec-map-edge:focus .spec-map-edge-line,
+.spec-map-edge[aria-pressed="true"] .spec-map-edge-line {
+  stroke: var(--vscode-focusBorder);
+  stroke-width: 4;
+}
+.spec-map-selection {
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--vscode-panel-border);
+  margin-top: 16px;
+}
+.spec-map-selection dd {
+  margin: 0 0 8px;
+}
+.spec-map-checks {
+  list-style: none;
+  padding: 0;
+}
+.spec-map-checks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+.spec-map-lists ul {
+  list-style: none;
+  padding: 0;
+}
+.spec-map-lists li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  overflow-wrap: anywhere;
+}
+.spec-map-lists li p {
+  margin: 4px 0;
+}
+.spec-map-lists .link[aria-pressed="true"] {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .spec-map-filters label,
+  .spec-map-filters input,
+  .spec-map-filters select {
+    width: 100%;
+  }
+}

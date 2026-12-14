@@ -1,0 +1,22 @@
+import { createServer } from "node:http";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, it } from "vitest";
+import { PROTOCOL_VERSION } from "@mermaide/protocol";
+import { connectCore } from "../src/connect.ts";
+import { runFilePath, workspaceHash, writeRunFile } from "../src/runfile.ts";
+const cleanup: (() => Promise<unknown> | void)[] = [];
+afterEach(async () => { for (const close of cleanup.splice(0).reverse()) await close(); });
+it.skipIf(process.platform === "win32")("refuses a live owner without authenticating or stopping it", async () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "ci-owner-"))); cleanup.push(() => rmSync(root, { recursive: true, force: true }));
+  let calls = 0;
+  const server = createServer((_req, res) => { calls++; res.end("alive"); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve)); cleanup.push(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const address = server.address(); if (!address || typeof address === "string") throw new Error("No TCP address");
+  const dataDir = join(root, "data"), workspace = root;
+  writeRunFile(runFilePath(dataDir, workspaceHash(workspace)), { workspace, workspaceHash: workspaceHash(workspace), pid: process.pid, port: address.port, version: "test", protocol: PROTOCOL_VERSION, startedAt: new Date().toISOString(), tokenSha256: "0".repeat(64) });
+  await expect(connectCore({ workspace, dataDir, startIfMissing: true, exclusive: true, launch: { executable: "/never-launch", args: [] } })).rejects.toThrow(/exclusive|already.*Core|owned/i);
+  expect(calls).toBe(0);
+  expect((await fetch(`http://127.0.0.1:${address.port}`)).status).toBe(200);
+});

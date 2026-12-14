@@ -1,0 +1,13 @@
+{
+  "$comment": "The only extensions Mermaide recommends (R1.3). Every publisher must be a verified Open VSX namespace; build/scripts/verify-recommendations.mjs checks this against open-vsx.org in CI. prepare.mjs turns the list into product.json extensionRecommendations.",
+  "version": 1,
+  "extensions": [
+    { "id": "redhat.vscode-yaml", "languages": ["yaml"] },
+    { "id": "redhat.vscode-xml", "languages": ["xml"] },
+    { "id": "redhat.java", "languages": ["java"] },
+    { "id": "ms-python.python", "languages": ["python"] },
+    { "id": "rust-lang.rust-analyzer", "languages": ["rust"] },
+    { "id": "dbaeumer.vscode-eslint", "pathGlob": "{**/eslint.config.{js,mjs,cjs,ts},**/.eslintrc*}" },
+    { "id": "esbenp.prettier-vscode", "pathGlob": "{**/.prettierrc*,**/prettier.config.*}" }
+  ]
+}

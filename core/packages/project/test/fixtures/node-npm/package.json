@@ -1,0 +1,16 @@
+{
+  "name": "web-app",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "fast-check": "4.9.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.11"
+  }
+}

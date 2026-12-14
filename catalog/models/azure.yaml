@@ -1,0 +1,584 @@
+# Azure models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  azure:
+    name: Azure OpenAI
+    sdk: azure
+    env:
+      - AZURE_API_KEY
+    docs: https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/models
+models:
+  azure/gpt-5:
+    displayName: GPT-5
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 1.25
+      output: 10
+      cacheRead: 0.13
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5-codex:
+    displayName: GPT-5-Codex
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 1.25
+      output: 10
+      cacheRead: 0.13
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-09-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5-mini:
+    displayName: GPT-5 Mini
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 0.25
+      output: 2
+      cacheRead: 0.03
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5-nano:
+    displayName: GPT-5 Nano
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 0.05
+      output: 0.4
+      cacheRead: 0.01
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-08-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5-pro:
+    displayName: GPT-5 Pro
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 15
+      output: 120
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2025-10-06
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.1-codex-max:
+    displayName: GPT-5.1 Codex Max
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 1.25
+      output: 10
+      cacheRead: 0.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2025-11-13
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.1-codex-mini:
+    displayName: GPT-5.1 Codex Mini
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 0.25
+      output: 2
+      cacheRead: 0.025
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-11-14
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.2:
+    displayName: GPT-5.2
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 1.75
+      output: 14
+      cacheRead: 0.125
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2025-12-11
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.2-codex:
+    displayName: GPT-5.2 Codex
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 1.75
+      output: 14
+      cacheRead: 0.175
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-01-14
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.3-codex:
+    displayName: GPT-5.3 Codex
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 1.75
+      output: 14
+      cacheRead: 0.175
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-02-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.4:
+    displayName: GPT-5.4
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2.5
+      output: 15
+      cacheRead: 0.25
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 5
+        output: 22.5
+        cacheRead: 0.5
+      - aboveInputTokens: 272000
+        scope: request
+        input: 5
+        output: 22.5
+        cacheRead: 0.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-03-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.4-mini:
+    displayName: GPT-5.4 Mini
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 0.75
+      output: 4.5
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-03-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.4-nano:
+    displayName: GPT-5.4 Nano
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 0.2
+      output: 1.25
+      cacheRead: 0.02
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-03-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.4-pro:
+    displayName: GPT-5.4 Pro
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 30
+      output: 180
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 60
+        output: 270
+      - aboveInputTokens: 272000
+        scope: request
+        input: 60
+        output: 270
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-03-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.5:
+    displayName: GPT-5.5
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 30
+      cacheRead: 0.5
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 10
+        output: 45
+        cacheRead: 1
+      - aboveInputTokens: 272000
+        scope: request
+        input: 10
+        output: 45
+        cacheRead: 1
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+    status: active
+    released: 2026-04-24
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.6-luna:
+    displayName: GPT-5.6 Luna
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.2
+      output: 1.2
+      cacheRead: 0.02
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.4
+        output: 1.8
+        cacheRead: 0.04
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.4
+        output: 1.8
+        cacheRead: 0.04
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.6-sol:
+    displayName: GPT-5.6 Sol
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 4
+      output: 20
+      cacheRead: 0.5
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 10
+        output: 45
+        cacheRead: 1
+      - aboveInputTokens: 272000
+        scope: request
+        input: 10
+        output: 45
+        cacheRead: 1
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-5.6-terra:
+    displayName: GPT-5.6 Terra
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 12
+      cacheRead: 0.2
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-07-09
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-6-astra:
+    displayName: GPT-6 Astra
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 10
+      output: 50
+      cacheRead: 1
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 20
+        output: 75
+        cacheRead: 2
+      - aboveInputTokens: 272000
+        scope: request
+        input: 20
+        output: 75
+        cacheRead: 2
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-04
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-6-luna:
+    displayName: GPT-6 Luna
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 0.1
+      output: 0.5
+      cacheRead: 0.01
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.2
+        output: 0.75
+        cacheRead: 0.02
+      - aboveInputTokens: 272000
+        scope: request
+        input: 0.2
+        output: 0.75
+        cacheRead: 0.02
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-6-sol:
+    displayName: GPT-6 Sol
+    contextWindow: 1050000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 10
+      cacheRead: 0.2
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 15
+        cacheRead: 0.4
+      - aboveInputTokens: 272000
+        scope: request
+        input: 4
+        output: 15
+        cacheRead: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+        - xhigh
+        - max
+    status: active
+    released: 2026-09-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/gpt-chat-latest:
+    displayName: GPT Chat Latest
+    contextWindow: 400000
+    maxOutput: 128000
+    price:
+      input: 5
+      output: 30
+      cacheRead: 0.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: preview
+    released: 2026-05-05
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  azure/o3:
+    displayName: o3
+    contextWindow: 200000
+    maxOutput: 100000
+    price:
+      input: 2
+      output: 8
+      cacheRead: 0.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-04-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

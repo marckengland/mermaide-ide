@@ -1,0 +1,3 @@
+version: 2
+rules:
+  - { kind: shell, pattern: "make*", decision: allow }

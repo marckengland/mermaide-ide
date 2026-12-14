@@ -1,0 +1,81 @@
+Mermaide patch 20-layout-focus
+SPDX-License-Identifier: MIT
+Written for Mermaide; surrounding Code-OSS source retains its MIT license.
+Source: microsoft/vscode, pinned by build/upstream.json (MIT).
+Changes: reversible Agent Focus layout, persisted workspace snapshot and title-bar toggle.
+No editor, buffer, tab or group is closed, and no user configuration is rewritten.
+
+diff --git a/src/vs/workbench/browser/actions/layoutActions.ts b/src/vs/workbench/browser/actions/layoutActions.ts
+--- a/src/vs/workbench/browser/actions/layoutActions.ts
++++ b/src/vs/workbench/browser/actions/layoutActions.ts
+@@ -21,7 +21,7 @@
+ import { IPaneCompositePartService } from '../../services/panecomposite/browser/panecomposite.js';
+ import { ToggleAuxiliaryBarAction } from '../parts/auxiliarybar/auxiliaryBarActions.js';
+ import { TogglePanelAction } from '../parts/panel/panelActions.js';
+-import { ICommandService } from '../../../platform/commands/common/commands.js';
++import { CommandsRegistry, ICommandService } from '../../../platform/commands/common/commands.js';
+ import { AuxiliaryBarVisibleContext, PanelAlignmentContext, PanelVisibleContext, SideBarVisibleContext, FocusedViewContext, InEditorZenModeContext, IsMainEditorCenteredLayoutContext, MainEditorAreaVisibleContext, IsMainWindowFullscreenContext, PanelPositionContext, IsAuxiliaryWindowFocusedContext, IsSessionsWindowContext, TitleBarStyleContext, IsAuxiliaryWindowContext, CustomMenuBarVisibleContext } from '../../common/contextkeys.js';
+ import { Codicon } from '../../../base/common/codicons.js';
+ import { ThemeIcon } from '../../../base/common/themables.js';
+@@ -33,6 +33,7 @@
+ import { TitlebarStyle } from '../../../platform/window/common/window.js';
+ import { IPreferencesService } from '../../services/preferences/common/preferences.js';
+ import { QuickInputAlignmentContextKey } from '../../../platform/quickinput/browser/quickInput.js';
++import { IStorageService, StorageScope, StorageTarget } from '../../../platform/storage/common/storage.js';
+ import { IEditorGroupsService } from '../../services/editor/common/editorGroupsService.js';
+ 
+ // Register Icons
+@@ -1615,3 +1616,53 @@
+ 		quickPick.show();
+ 	}
+ });
++
++// Mermaide Focus: capture BEFORE revealing chat can change the active group's layout.
++// Persist recovery across reload, and never close tabs, buffers or editor groups.
++const mermaideFocusKey = 'mermaide.focus.layout.v1';
++type MermaideFocusSnapshot = { parts: boolean[]; groups: { id: number; width: number; height: number }[]; maximized: boolean; activeGroup: number; entered: boolean };
++const mermaideFocusParts = [Parts.SIDEBAR_PART, Parts.AUXILIARYBAR_PART, Parts.PANEL_PART, Parts.ACTIVITYBAR_PART] as const;
++function captureMermaideFocus(accessor: ServicesAccessor): void {
++	const storage = accessor.get(IStorageService);
++	if (storage.get(mermaideFocusKey, StorageScope.WORKSPACE)) { return; }
++	const layout = accessor.get(IWorkbenchLayoutService), groups = accessor.get(IEditorGroupsService);
++	const original = groups.activeGroup, maximized = groups.mainPart.hasMaximizedGroup();
++	// getSize reports zero for hidden maximized siblings. Read the restored native cache.
++	const sizes = (() => {
++		if (maximized) { groups.toggleMaximizeGroup(original); }
++		try { return groups.groups.map(group => ({ id: group.id, ...groups.getSize(group) })); }
++		finally { if (maximized && !groups.mainPart.hasMaximizedGroup()) { groups.toggleMaximizeGroup(original); } }
++	})();
++	const snapshot: MermaideFocusSnapshot = { parts: mermaideFocusParts.map(part => layout.isVisible(part)), groups: sizes, maximized, activeGroup: original.id, entered: false };
++	storage.store(mermaideFocusKey, JSON.stringify(snapshot), StorageScope.WORKSPACE, StorageTarget.MACHINE);
++}
++CommandsRegistry.registerCommand('_mermaide.focus.capture', captureMermaideFocus);
++CommandsRegistry.registerCommand('_mermaide.focus.layout', (accessor: ServicesAccessor, active: unknown) => {
++	if (typeof active !== 'boolean') { throw new Error('Focus layout requires a boolean.'); }
++	const layout = accessor.get(IWorkbenchLayoutService), groups = accessor.get(IEditorGroupsService), storage = accessor.get(IStorageService);
++	if (active) { captureMermaideFocus(accessor); }
++	const raw = storage.get(mermaideFocusKey, StorageScope.WORKSPACE);
++	if (!raw) { return; }
++	const snapshot = JSON.parse(raw) as MermaideFocusSnapshot;
++	if (!Array.isArray(snapshot.parts) || snapshot.parts.length !== mermaideFocusParts.length || !snapshot.parts.every(value => typeof value === 'boolean') || !Array.isArray(snapshot.groups) || typeof snapshot.maximized !== 'boolean' || !Number.isInteger(snapshot.activeGroup) || typeof snapshot.entered !== 'boolean') { throw new Error('Invalid saved Focus layout.'); }
++	if (active) {
++		if (snapshot.entered) { return; }
++		storage.store(mermaideFocusKey, JSON.stringify({ ...snapshot, entered: true }), StorageScope.WORKSPACE, StorageTarget.MACHINE);
++		for (const part of mermaideFocusParts) { layout.setPartHidden(true, part); }
++		if (!groups.mainPart.hasMaximizedGroup()) { groups.toggleMaximizeGroup(groups.activeGroup); }
++	} else {
++		if (groups.mainPart.hasMaximizedGroup()) { groups.toggleMaximizeGroup(groups.activeGroup); }
++		for (let index = 0; index < mermaideFocusParts.length; index++) { layout.setPartHidden(!snapshot.parts[index], mermaideFocusParts[index]); }
++		for (const previous of snapshot.groups) {
++			const group = groups.groups.find(candidate => candidate.id === previous.id);
++			if (group && Number.isFinite(previous.width) && Number.isFinite(previous.height) && previous.width > 0 && previous.height > 0) { groups.setSize(group, { width: previous.width, height: previous.height }); }
++		}
++		const original = groups.groups.find(group => group.id === snapshot.activeGroup);
++		if (snapshot.maximized && original) { groups.toggleMaximizeGroup(original); }
++		storage.remove(mermaideFocusKey, StorageScope.WORKSPACE);
++	}
++});
++MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
++	command: { id: 'mermaide.focus.toggle', title: localize('mermaideFocusToggle', "Toggle Agent Focus"), icon: Codicon.layout },
++	when: ContextKeyExpr.has('mermaide.focus.available'), group: 'navigation', order: 0
++});

@@ -1,0 +1,87 @@
+/* Connectors settings: the three-way diff and lists. Theme variables only. */
+.row-actions.start {
+  justify-content: start;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+tbody th[scope="rowgroup"] {
+  vertical-align: top;
+  font-weight: 600;
+}
+tbody th[scope="row"] {
+  text-align: start;
+  font-weight: normal;
+}
+ul.unmapped,
+ul.conflicts,
+ul.skipped {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+ul.unmapped li,
+ul.conflicts li,
+ul.skipped li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+  overflow-wrap: anywhere;
+}
+code {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+.conflict-view {
+  margin-top: 16px;
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+  padding: 8px 12px 12px;
+  border-radius: 2px;
+}
+.conflict-view h3 {
+  font-size: 1em;
+  font-weight: 600;
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+.chunks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+.chunk {
+  border-inline-start: 3px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+  padding-inline-start: 8px;
+  margin: 0;
+}
+.chunk.changed {
+  border-inline-start-color: var(--vscode-editorGutter-modifiedBackground, var(--vscode-focusBorder));
+}
+fieldset.chunk.conflict {
+  border: 1px solid var(--vscode-inputValidation-warningBorder, var(--vscode-editorWarning-foreground));
+  border-inline-start-width: 3px;
+  padding: 6px 8px 8px;
+}
+fieldset.chunk.conflict legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.three-way {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.chunk-label {
+  display: block;
+  color: var(--vscode-descriptionForeground);
+  margin-bottom: 2px;
+}
+pre.diff-lines {
+  margin: 0;
+  padding: 4px 6px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  background: var(--vscode-textCodeBlock-background, transparent);
+  color: var(--vscode-editor-foreground, var(--vscode-foreground));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

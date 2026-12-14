@@ -1,0 +1,14 @@
+{
+  "name": "@mermaide/lsp",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/protocol": "0.0.0",
+    "vscode-jsonrpc": "9.0.3"
+  }
+}

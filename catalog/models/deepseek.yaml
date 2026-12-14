@@ -1,0 +1,52 @@
+# DeepSeek models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  deepseek:
+    name: DeepSeek
+    api: https://api.deepseek.com
+    sdk: openai-compatible
+    env:
+      - DEEPSEEK_API_KEY
+    docs: https://api-docs.deepseek.com/quick_start/pricing
+models:
+  deepseek/deepseek-flash:
+    displayName: DeepSeek V4.1 Flash
+    contextWindow: 1000000
+    maxOutput: 393216
+    price:
+      input: 0.15
+      output: 0.6
+      cacheRead: 0.003
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-09-10
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  deepseek/deepseek-v4-pro:
+    displayName: DeepSeek V4 Pro
+    contextWindow: 1000000
+    maxOutput: 393216
+    price:
+      input: 0.435
+      output: 0.87
+      cacheRead: 0.003625
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-08-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

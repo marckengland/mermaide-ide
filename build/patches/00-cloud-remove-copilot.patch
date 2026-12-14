@@ -1,0 +1,119 @@
+Mermaide patch 00-cloud-remove-copilot: ship without the built-in Copilot extension and its chat setup.
+Code-OSS 1.136 builds extensions/copilot (GitHub Copilot Chat) into the app and offers its chat
+setup (sign-in, "use AI features" prompts, the title-bar and status-bar entries). Mermaide has its
+own chat (the built-in mermaide extension), so:
+- build/gulpfile.vscode.ts no longer compiles extensions/copilot into the build or prepares its
+  ripgrep shim (which fails without it);
+- chat.disableAIFeatures defaults to true, which also keeps the agent host off;
+- the chat entitlement service hides the setup UI the way it does on web, and creates no
+  entitlement context, so nothing asks GitHub for Copilot entitlements.
+VSCodium's removal (patches/52-ext-copilot-remove-it.json and 53-ext-copilot-remove-it.patch at
+VSCodium/vscodium@5a73682ca091082675b10c9dc3f348c1d824d94f) targets 1.135 and doesn't apply here.
+Written for Mermaide against Code-OSS 1.136.2.
+git apply ignores this header.
+diff --git a/build/gulpfile.vscode.ts b/build/gulpfile.vscode.ts
+index 54a9cfcc..769e6323 100644
+--- a/build/gulpfile.vscode.ts
++++ b/build/gulpfile.vscode.ts
+@@ -26,9 +26,9 @@ import { config } from './lib/electron.ts';
+ import { createAsar } from './lib/asar.ts';
+ import minimist from 'minimist';
+ import { compileBuildWithoutManglingTask, compileBuildWithManglingTask } from './gulpfile.compile.ts';
+-import { compileNonNativeExtensionsBuildTask, compileNativeExtensionsBuildTask, compileAllExtensionsBuildTask, compileExtensionMediaBuildTask, cleanExtensionsBuildTask, compileCopilotExtensionBuildTask } from './gulpfile.extensions.ts';
++import { compileNonNativeExtensionsBuildTask, compileNativeExtensionsBuildTask, compileAllExtensionsBuildTask, compileExtensionMediaBuildTask, cleanExtensionsBuildTask } from './gulpfile.extensions.ts';
+ import { copyCodiconsTask } from './lib/compilation.ts';
+-import { ensureCopilotPlatformPackage, getCopilotExcludeFilter, getCopilotRuntimePrebuildFiles, getCopilotTgrepExcludeFilter, getMxcExcludeFilter, getRipgrepExcludeFilter, prepareBuiltInCopilotRipgrepShim } from './lib/copilot.ts';
++import { ensureCopilotPlatformPackage, getCopilotExcludeFilter, getCopilotRuntimePrebuildFiles, getCopilotTgrepExcludeFilter, getMxcExcludeFilter, getRipgrepExcludeFilter } from './lib/copilot.ts';
+ import { ensureOSProxyResolverPlatformPackage, getOSProxyResolverExcludeFilter, getOSProxyResolverPlatformFiles } from './lib/osProxyResolver.ts';
+ import { readAgentSdkResults } from './agent-sdk/common.ts';
+ import { readDictationRuntimeResults } from './dictation-runtime/common.ts';
+@@ -679,23 +679,6 @@ function patchWin32DependenciesTask(destinationFolderName: string) {
+ 	};
+ }
+ 
+-function prepareCopilotRipgrepShimTask(platform: string, arch: string, destinationFolderName: string) {
+-	const outputDir = path.join(path.dirname(root), destinationFolderName);
+-
+-	return async () => {
+-		// On Windows with win32VersionedUpdate, app resources live under a
+-		// commit-hash prefix: {output}/{commitHash}/resources/app/
+-		const versionedResourcesFolder = util.getVersionedResourcesFolder(platform, commit!);
+-		const appBase = platform === 'darwin'
+-			? path.join(outputDir, `${product.nameLong}.app`, 'Contents', 'Resources', 'app')
+-			: path.join(outputDir, versionedResourcesFolder, 'resources', 'app');
+-		const appNodeModulesDir = path.join(appBase, 'node_modules.asar.unpacked');
+-
+-		const builtInCopilotExtensionDir = path.join(appBase, 'extensions', 'copilot');
+-		prepareBuiltInCopilotRipgrepShim(platform, arch, builtInCopilotExtensionDir, appNodeModulesDir);
+-	};
+-}
+-
+ const buildRoot = path.dirname(root);
+ 
+ const BUILD_TARGETS = [
+@@ -721,7 +704,6 @@ BUILD_TARGETS.forEach(buildTarget => {
+ 			compileNativeExtensionsBuildTask,
+ 			util.rimraf(path.join(buildRoot, destinationFolderName)),
+ 			packageTask(platform, arch, sourceFolderName, destinationFolderName, opts),
+-			prepareCopilotRipgrepShimTask(platform, arch, destinationFolderName)
+ 		];
+ 
+ 		if (platform === 'win32') {
+@@ -747,7 +729,6 @@ BUILD_TARGETS.forEach(buildTarget => {
+ 				copyCodiconsTask,
+ 				cleanExtensionsBuildTask,
+ 				compileNonNativeExtensionsBuildTask,
+-				compileCopilotExtensionBuildTask,
+ 				compileExtensionMediaBuildTask,
+ 				writeISODate('out-build'),
+ 				esbuildBundleTask,
+@@ -758,7 +739,6 @@ BUILD_TARGETS.forEach(buildTarget => {
+ 				minified ? compileBuildWithManglingTask : compileBuildWithoutManglingTask,
+ 				cleanExtensionsBuildTask,
+ 				compileNonNativeExtensionsBuildTask,
+-				compileCopilotExtensionBuildTask,
+ 				compileExtensionMediaBuildTask,
+ 				minified ? minifyVSCodeTask : bundleVSCodeTask,
+ 				vscodeTaskCI
+diff --git a/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts b/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts
+index c7d973c3..d26a9290 100644
+--- a/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts
++++ b/src/vs/workbench/contrib/chat/browser/chat.shared.contribution.ts
+@@ -2288,7 +2288,7 @@ configurationRegistry.registerConfiguration({
+ 		[ChatAIDisabledSettingId]: {
+ 			type: 'boolean',
+ 			description: nls.localize('chat.disableAIFeatures', "Disable and hide built-in AI features provided by GitHub Copilot, including chat and inline suggestions."),
+-			default: false,
++			default: true,
+ 			scope: ConfigurationScope.WINDOW,
+ 		},
+ 		[ChatConfiguration.TitleBarSignInEnabled]: {
+diff --git a/src/vs/workbench/services/chat/common/chatEntitlementService.ts b/src/vs/workbench/services/chat/common/chatEntitlementService.ts
+index c84b31cf..66e66ef2 100644
+--- a/src/vs/workbench/services/chat/common/chatEntitlementService.ts
++++ b/src/vs/workbench/services/chat/common/chatEntitlementService.ts
+@@ -455,8 +455,12 @@ export class ChatEntitlementService extends Disposable implements IChatEntitleme
+ 			return;
+ 		}
+ 
+-		if (!productService.defaultChatAgent) {
+-			return; // we need a default chat agent configured going forward from here
++		// Mermaide ships without the built-in Copilot extension, so there's no chat setup to offer:
++		// hide its UI the way web does, and create no entitlement context (no GitHub requests).
++		const copilotRemoved = true;
++		if (copilotRemoved || !productService.defaultChatAgent) {
++			ChatEntitlementContextKeys.Setup.hidden.bindTo(this.contextKeyService).set(true);
++			return;
+ 		}
+ 
+ 		const context = this.context = new Lazy(() => this._register(instantiationService.createInstance(ChatEntitlementContext)));
+@@ -736,7 +740,8 @@ export class ChatEntitlementService extends Disposable implements IChatEntitleme
+ 		} else {
+ 			// No ChatEntitlementContext (e.g. no defaultChatAgent in product.json).
+ 			// Set the context key directly as a fallback.
+-			ChatEntitlementContextKeys.Setup.hidden.bindTo(this.contextKeyService).set(hidden);
++			// Mermaide: without the built-in Copilot extension, chat setup stays hidden either way.
++			ChatEntitlementContextKeys.Setup.hidden.bindTo(this.contextKeyService).set(true);
+ 		}
+ 	}
+ 

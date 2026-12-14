@@ -1,0 +1,313 @@
+# Z.AI models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  zai:
+    name: Z.AI
+    api: https://api.z.ai/api/paas/v4
+    sdk: openai-compatible
+    env:
+      - ZHIPU_API_KEY
+    docs: https://docs.z.ai/guides/overview/pricing
+models:
+  zai/glm-4.5:
+    displayName: GLM-4.5
+    contextWindow: 131072
+    maxOutput: 98304
+    price:
+      input: 0.6
+      output: 2.2
+      cacheRead: 0.11
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-07-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.5-air:
+    displayName: GLM-4.5-Air
+    contextWindow: 131072
+    maxOutput: 98304
+    price:
+      input: 0.2
+      output: 1.1
+      cacheRead: 0.03
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-07-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.5-flash:
+    displayName: GLM-4.5-Flash
+    contextWindow: 131072
+    maxOutput: 98304
+    price:
+      input: 0
+      output: 0
+      cacheRead: 0
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-07-28
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.5v:
+    displayName: GLM-4.5V
+    contextWindow: 64000
+    maxOutput: 16384
+    price:
+      input: 0.6
+      output: 1.8
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-08-11
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.6:
+    displayName: GLM-4.6
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.6
+      output: 2.2
+      cacheRead: 0.11
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-09-30
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.6v:
+    displayName: GLM-4.6V
+    contextWindow: 128000
+    maxOutput: 32768
+    price:
+      input: 0.3
+      output: 0.9
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-12-08
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.6v-flash:
+    displayName: GLM-4.6V-Flash
+    contextWindow: 128000
+    maxOutput: 32768
+    price:
+      input: 0
+      output: 0
+      cacheRead: 0
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-12-08
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.7:
+    displayName: GLM-4.7
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.6
+      output: 2.2
+      cacheRead: 0.11
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-22
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.7-flash:
+    displayName: GLM-4.7-Flash
+    contextWindow: 200000
+    maxOutput: 131072
+    price:
+      input: 0
+      output: 0
+      cacheRead: 0
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-01-19
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-4.7-flashx:
+    displayName: GLM-4.7-FlashX
+    contextWindow: 200000
+    maxOutput: 131072
+    price:
+      input: 0.07
+      output: 0.4
+      cacheRead: 0.01
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-01-19
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5:
+    displayName: GLM-5
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 1
+      output: 3.2
+      cacheRead: 0.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-02-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5-turbo:
+    displayName: GLM-5-Turbo
+    contextWindow: 200000
+    maxOutput: 131072
+    price:
+      input: 1.2
+      output: 4
+      cacheRead: 0.24
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-03-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5.1:
+    displayName: GLM-5.1
+    contextWindow: 200000
+    maxOutput: 131072
+    price:
+      input: 1.4
+      output: 4.4
+      cacheRead: 0.26
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-04-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5.2:
+    displayName: GLM-5.2
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 1.4
+      output: 4.4
+      cacheRead: 0.26
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - high
+        - max
+    status: active
+    released: 2026-06-13
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5.3:
+    displayName: GLM-5.3
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 1.4
+      output: 4.4
+      cacheRead: 0.26
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-08-14
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5.3-flash:
+    displayName: GLM-5.3-Flash
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 0.15
+      output: 0.5
+      cacheRead: 0.03
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-08-26
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5.3-flashx:
+    displayName: GLM-5.3-FlashX
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 0.37
+      output: 1.25
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-09-18
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  zai/glm-5v-turbo:
+    displayName: GLM-5V-Turbo
+    contextWindow: 200000
+    maxOutput: 131072
+    price:
+      input: 1.2
+      output: 4
+      cacheRead: 0.24
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-04-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

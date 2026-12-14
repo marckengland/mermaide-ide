@@ -1,0 +1,6 @@
+# Team rules. Mermaide's shape, from before files carried a version.
+defaults:
+  shell: ask
+rules:
+  - { kind: shell, pattern: "npm test*", decision: allow }  # tests are safe
+  - { kind: write, pattern: "dist/**", decision: deny }

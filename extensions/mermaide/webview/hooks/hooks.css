@@ -1,0 +1,83 @@
+/* The guided hook form. Native form controls styled with theme variables only. */
+main {
+  max-width: 720px;
+}
+form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 14px;
+}
+fieldset.field {
+  border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
+  border-radius: 2px;
+  padding: 8px 12px;
+}
+fieldset.field:disabled {
+  opacity: 0.7;
+}
+legend {
+  padding: 0 4px;
+}
+label {
+  font-weight: 600;
+}
+label.choice {
+  font-weight: normal;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+input[type="text"],
+select,
+textarea {
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-editorWidget-border, var(--vscode-panel-border)));
+  border-radius: 2px;
+  padding: 4px 6px;
+  max-width: 100%;
+}
+select {
+  color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground));
+  background: var(--vscode-dropdown-background, var(--vscode-input-background));
+}
+textarea {
+  resize: vertical;
+}
+input[aria-invalid="true"],
+select[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.field p.hint {
+  margin: 0;
+}
+/* The text stays in the foreground color (errorForeground is too light for text on light
+   themes); the bar marks it, as the chat's turn errors do. */
+.field-error {
+  margin: 0;
+  padding-inline-start: 6px;
+  border-inline-start: 3px solid var(--vscode-errorForeground);
+}
+.row-actions.start {
+  justify-content: start;
+  margin: 8px 0 16px;
+}
+.entry-json {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  background: var(--vscode-textCodeBlock-background, transparent);
+  padding: 8px;
+  overflow-x: auto;
+}
+summary {
+  cursor: pointer;
+}

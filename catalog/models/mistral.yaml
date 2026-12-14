@@ -1,0 +1,414 @@
+# Mistral models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  mistral:
+    name: Mistral
+    api: https://api.mistral.ai/v1
+    sdk: openai-compatible
+    env:
+      - MISTRAL_API_KEY
+    docs: https://docs.mistral.ai/getting-started/models/
+models:
+  mistral/codestral-latest:
+    displayName: Codestral (latest)
+    contextWindow: 256000
+    maxOutput: 4096
+    price:
+      input: 0.3
+      output: 0.9
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-05-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/magistral-medium-latest:
+    displayName: Magistral Medium (latest)
+    contextWindow: 128000
+    maxOutput: 16384
+    price:
+      input: 2
+      output: 5
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-03-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/magistral-small:
+    displayName: Magistral Small
+    contextWindow: 128000
+    maxOutput: 128000
+    price:
+      input: 0.5
+      output: 1.5
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-03-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/ministral-3b-latest:
+    displayName: Ministral 3B (latest)
+    contextWindow: 128000
+    maxOutput: 128000
+    price:
+      input: 0.04
+      output: 0.04
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-10-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/ministral-8b-latest:
+    displayName: Ministral 8B (latest)
+    contextWindow: 128000
+    maxOutput: 128000
+    price:
+      input: 0.1
+      output: 0.1
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-10-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-embed:
+    displayName: Mistral Embed
+    contextWindow: 8000
+    maxOutput: 3072
+    price:
+      input: 0.1
+      output: 0
+    capabilities:
+      tools: false
+      vision: false
+    status: active
+    released: 2023-12-11
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-large-2411:
+    displayName: Mistral Large 2.1
+    contextWindow: 131072
+    maxOutput: 16384
+    price:
+      input: 2
+      output: 6
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-11-18
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-large-2512:
+    displayName: Mistral Large 3
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 0.5
+      output: 1.5
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-large-latest:
+    displayName: Mistral Large (latest)
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 0.5
+      output: 1.5
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-medium-2505:
+    displayName: Mistral Medium 3
+    contextWindow: 131072
+    maxOutput: 131072
+    price:
+      input: 0.4
+      output: 2
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-05-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-medium-2508:
+    displayName: Mistral Medium 3.1
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 0.4
+      output: 2
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-08-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-medium-2604:
+    displayName: Mistral Medium 3.5
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 1.5
+      output: 7.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-04-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-medium-latest:
+    displayName: Mistral Medium (latest)
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 1.5
+      output: 7.5
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-04-29
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-nemo:
+    displayName: Mistral Nemo
+    contextWindow: 128000
+    maxOutput: 128000
+    price:
+      input: 0.15
+      output: 0.15
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-07-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-small-2506:
+    displayName: Mistral Small 3.2
+    contextWindow: 128000
+    maxOutput: 16384
+    price:
+      input: 0.1
+      output: 0.3
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-06-20
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-small-2603:
+    displayName: Mistral Small 4
+    contextWindow: 256000
+    maxOutput: 256000
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-03-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/mistral-small-latest:
+    displayName: Mistral Small (latest)
+    contextWindow: 256000
+    maxOutput: 256000
+    price:
+      input: 0.15
+      output: 0.6
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - high
+    status: active
+    released: 2026-03-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/open-mistral-7b:
+    displayName: Mistral 7B
+    contextWindow: 8000
+    maxOutput: 8000
+    price:
+      input: 0.25
+      output: 0.25
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2023-09-27
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/open-mixtral-8x22b:
+    displayName: Mixtral 8x22B
+    contextWindow: 64000
+    maxOutput: 64000
+    price:
+      input: 2
+      output: 6
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2024-04-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/open-mixtral-8x7b:
+    displayName: Mixtral 8x7B
+    contextWindow: 32000
+    maxOutput: 32000
+    price:
+      input: 0.7
+      output: 0.7
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2023-12-11
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/pixtral-12b:
+    displayName: Pixtral 12B
+    contextWindow: 128000
+    maxOutput: 128000
+    price:
+      input: 0.15
+      output: 0.15
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-09-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/pixtral-large-latest:
+    displayName: Pixtral Large (latest)
+    contextWindow: 128000
+    maxOutput: 128000
+    price:
+      input: 2
+      output: 6
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2024-11-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/voxtral-mini-latest:
+    displayName: Voxtral Mini (latest)
+    capabilities:
+      tools: false
+      vision: false
+    status: active
+    released: 2026-02-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/voxtral-small-latest:
+    displayName: Voxtral Small (latest)
+    contextWindow: 32000
+    maxOutput: 32000
+    price:
+      input: 0.1
+      output: 0.3
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-07-15
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/zai-glm-5-2:
+    displayName: GLM-5.2
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 1.4
+      output: 4.4
+      cacheRead: 0.14
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - high
+        - max
+    status: preview
+    released: 2026-06-13
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  mistral/zai-glm-5-3:
+    displayName: GLM-5.3
+    contextWindow: 1000000
+    maxOutput: 131072
+    price:
+      input: 1.4
+      output: 4.4
+      cacheRead: 0.14
+    capabilities:
+      tools: true
+      vision: false
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-08-14
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

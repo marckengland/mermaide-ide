@@ -1,0 +1,16 @@
+{
+  "$comment": "The pinned Code-OSS release (R46.4: at least 14 days old, with at least one patch release). Bumped by .github/workflows/upstream-update.yml.",
+  "codeOss": {
+    "repository": "https://github.com/microsoft/vscode.git",
+    "tag": "1.136.2",
+    "commit": "88e44fa0e00b08f7758b4f6d05632e4fd5e4df6f",
+    "released": "2026-09-04",
+    "electron": "42.10.0",
+    "node": "24.18.0"
+  },
+  "vscodium": {
+    "$comment": "Where the ported patches and build logic came from (MIT). Only read when porting; never fetched by the build.",
+    "repository": "https://github.com/VSCodium/vscodium.git",
+    "commit": "5a73682ca091082675b10c9dc3f348c1d824d94f"
+  }
+}

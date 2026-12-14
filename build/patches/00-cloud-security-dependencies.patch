@@ -1,0 +1,678 @@
+Mermaide patch 00-cloud-security-dependencies
+Written for Mermaide (Apache-2.0). Exact user-approved Code-OSS-only runtime security pins.
+Code-OSS 1.136.2; R46.3 and R1.11. Original MIT dependency licenses remain in packaged notices.
+
+diff --git a/package.json b/package.json
+index 332dc9f..da5d985 100644
+--- a/package.json
++++ b/package.json
+@@ -99,7 +99,7 @@
+     "install-latest-component-explorer": "npm install @vscode/component-explorer@next @vscode/component-explorer-cli@next && cd build/rspack && npm install @vscode/component-explorer-webpack-plugin@next @vscode/component-explorer@next && cd ../vite && npm install @vscode/component-explorer-vite-plugin@next @vscode/component-explorer@next"
+   },
+   "dependencies": {
+-    "@anthropic-ai/sdk": "^0.82.0",
++    "@anthropic-ai/sdk": "0.91.1",
+     "@devcontainers/cli": "0.88.0",
+     "@github/copilot": "1.0.81-0",
+     "@github/copilot-sdk": "1.0.11",
+@@ -149,7 +149,7 @@
+     "http-proxy-agent": "^7.0.0",
+     "https-proxy-agent": "^7.0.2",
+     "jschardet": "3.1.4",
+-    "katex": "^0.16.22",
++    "katex": "0.18.2",
+     "kerberos": "2.1.1",
+     "minimist": "^1.2.8",
+     "native-is-elevated": "0.9.0",
+@@ -159,16 +159,16 @@
+     "open": "^10.1.2",
+     "playwright-core": "1.61.0-alpha-2026-06-04",
+     "ssh2": "^1.16.0",
+-    "tar": "^7.5.20",
++    "tar": "8.0.2",
+     "tas-client": "0.4.3",
+-    "undici": "^7.28.0",
++    "undici": "7.30.1",
+     "vscode-oniguruma": "1.7.0",
+     "vscode-regexpp": "^3.1.0",
+     "vscode-textmate": "^9.3.2",
+-    "ws": "^8.19.0",
++    "ws": "8.23.0",
+     "yauzl": "^3.3.1",
+     "yazl": "^2.4.3",
+-    "zod": "^4.4.3"
++    "zod": "4.6.6"
+   },
+   "devDependencies": {
+     "@anthropic-ai/claude-agent-sdk": "0.3.239",
+@@ -283,7 +283,29 @@
+       "node-addon-api": "7.1.0"
+     },
+     "serialize-javascript": "^7.0.3",
+-    "yauzl": "^3.3.1"
++    "yauzl": "^3.3.1",
++    "shell-quote": "1.11.0",
++    "ip-address": "10.7.4",
++    "undici": "7.30.1",
++    "@vscode/sqlite3": {
++      "tar": "8.0.2"
++    },
++    "@vscode/sandbox-runtime": {
++      "zod": "4.6.6"
++    },
++    "@microsoft/dev-tunnels-connections": {
++      "uuid": "11.1.1"
++    },
++    "foundry-local-sdk": {
++      "adm-zip": "0.6.1"
++    },
++    "chrome-remote-interface": {
++      "ws": "7.5.14"
++    },
++    "@microsoft/dev-tunnels-management": {
++      "axios": "1.20.0"
++    },
++    "follow-redirects": "1.16.2"
+   },
+   "repository": {
+     "type": "git",
+diff --git a/package-lock.json b/package-lock.json
+index a2ef766..d511f43 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,7 +10,7 @@
+       "hasInstallScript": true,
+       "license": "MIT",
+       "dependencies": {
+-        "@anthropic-ai/sdk": "^0.82.0",
++        "@anthropic-ai/sdk": "0.91.1",
+         "@devcontainers/cli": "0.88.0",
+         "@github/copilot": "1.0.81-0",
+         "@github/copilot-sdk": "1.0.11",
+@@ -60,7 +60,7 @@
+         "http-proxy-agent": "^7.0.0",
+         "https-proxy-agent": "^7.0.2",
+         "jschardet": "3.1.4",
+-        "katex": "^0.16.22",
++        "katex": "0.18.2",
+         "kerberos": "2.1.1",
+         "minimist": "^1.2.8",
+         "native-is-elevated": "0.9.0",
+@@ -70,16 +70,16 @@
+         "open": "^10.1.2",
+         "playwright-core": "1.61.0-alpha-2026-06-04",
+         "ssh2": "^1.16.0",
+-        "tar": "^7.5.20",
++        "tar": "8.0.2",
+         "tas-client": "0.4.3",
+-        "undici": "^7.28.0",
++        "undici": "7.30.1",
+         "vscode-oniguruma": "1.7.0",
+         "vscode-regexpp": "^3.1.0",
+         "vscode-textmate": "^9.3.2",
+-        "ws": "^8.19.0",
++        "ws": "8.23.0",
+         "yauzl": "^3.3.1",
+         "yazl": "^2.4.3",
+-        "zod": "^4.4.3"
++        "zod": "4.6.6"
+       },
+       "devDependencies": {
+         "@anthropic-ai/claude-agent-sdk": "0.3.239",
+@@ -341,9 +341,9 @@
+       ]
+     },
+     "node_modules/@anthropic-ai/sdk": {
+-      "version": "0.82.0",
+-      "resolved": "https://registry.npmjs.org/@anthropic-ai/sdk/-/sdk-0.82.0.tgz",
+-      "integrity": "sha512-xdHTjL1GlUlDugHq/I47qdOKp/ROPvuHl7ROJCgUQigbvPu7asf9KcAcU1EqdrP2LuVhEKaTs7Z+ShpZDRzHdQ==",
++      "version": "0.91.1",
++      "resolved": "https://registry.npmjs.org/@anthropic-ai/sdk/-/sdk-0.91.1.tgz",
++      "integrity": "sha512-LAmu761tSN9r66ixvmciswUj/ZC+1Q4iAfpedTfSVLeswRwnY3n2Nb6Tsk+cLPP28aLOPWeMgIuTuCcMC6W/iw==",
+       "license": "MIT",
+       "dependencies": {
+         "json-schema-to-ts": "^3.1.1"
+@@ -1751,18 +1751,6 @@
+         "url": "https://github.com/chalk/wrap-ansi?sponsor=1"
+       }
+     },
+-    "node_modules/@isaacs/fs-minipass": {
+-      "version": "4.0.1",
+-      "resolved": "https://registry.npmjs.org/@isaacs/fs-minipass/-/fs-minipass-4.0.1.tgz",
+-      "integrity": "sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==",
+-      "license": "ISC",
+-      "dependencies": {
+-        "minipass": "^7.0.4"
+-      },
+-      "engines": {
+-        "node": ">=18.0.0"
+-      }
+-    },
+     "node_modules/@istanbuljs/load-nyc-config": {
+       "version": "1.1.0",
+       "resolved": "https://registry.npmjs.org/@istanbuljs/load-nyc-config/-/load-nyc-config-1.1.0.tgz",
+@@ -5192,15 +5180,6 @@
+         "node": ">=18"
+       }
+     },
+-    "node_modules/@vscode/sandbox-runtime/node_modules/zod": {
+-      "version": "3.25.76",
+-      "resolved": "https://registry.npmjs.org/zod/-/zod-3.25.76.tgz",
+-      "integrity": "sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==",
+-      "license": "MIT",
+-      "funding": {
+-        "url": "https://github.com/sponsors/colinhacks"
+-      }
+-    },
+     "node_modules/@vscode/spdlog": {
+       "version": "0.15.8",
+       "resolved": "https://registry.npmjs.org/@vscode/spdlog/-/spdlog-0.15.8.tgz",
+@@ -5696,12 +5675,12 @@
+       }
+     },
+     "node_modules/adm-zip": {
+-      "version": "0.5.18",
+-      "resolved": "https://registry.npmjs.org/adm-zip/-/adm-zip-0.5.18.tgz",
+-      "integrity": "sha512-ufJnssQGbxzLNS1Ho9bCtX4rQKCCvoVuDLHoJyc3F9dOGDB4BkWs2Ci0kv53lqocAEQ/Cbi+I2XCsNYGqVYqng==",
++      "version": "0.6.1",
++      "resolved": "https://registry.npmjs.org/adm-zip/-/adm-zip-0.6.1.tgz",
++      "integrity": "sha512-Xwrja8nx9e5o2N1my4DsKCeKpdrnACyr1wtbPxBDgGzKzKyE9kRtBFA8mWldI+RVlD7CBZNWY/wQ2+ydwOR6kQ==",
+       "license": "MIT",
+       "engines": {
+-        "node": ">=12.0"
++        "node": ">=14.0"
+       }
+     },
+     "node_modules/agent-base": {
+@@ -6351,13 +6330,13 @@
+       "license": "MIT"
+     },
+     "node_modules/axios": {
+-      "version": "1.18.1",
+-      "resolved": "https://registry.npmjs.org/axios/-/axios-1.18.1.tgz",
+-      "integrity": "sha512-3nTvFlvpn9Zu/RkHUqtc7/+al4UpRW5az71ap5zccp6e8RAYEzhMTecX8Dz1wWDYrPpUoB1HAQEGEAEvUr7S9g==",
++      "version": "1.20.0",
++      "resolved": "https://registry.npmjs.org/axios/-/axios-1.20.0.tgz",
++      "integrity": "sha512-r8aOh8j9cGKpgQAqpzrUHnSIc6a59Y3Xf/cv8sy1DrHCkZHzQGEuoq1tARk6qSyDdtQGSDgpb9kFlruzPvrgwg==",
+       "license": "MIT",
+       "dependencies": {
+         "follow-redirects": "^1.16.0",
+-        "form-data": "^4.0.5",
++        "form-data": "^4.0.6",
+         "https-proxy-agent": "^5.0.1",
+         "proxy-from-env": "^2.1.0"
+       }
+@@ -7153,15 +7132,6 @@
+         "fsevents": "~2.3.2"
+       }
+     },
+-    "node_modules/chownr": {
+-      "version": "3.0.0",
+-      "resolved": "https://registry.npmjs.org/chownr/-/chownr-3.0.0.tgz",
+-      "integrity": "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+     "node_modules/chrome-remote-interface": {
+       "version": "0.33.0",
+       "resolved": "https://registry.npmjs.org/chrome-remote-interface/-/chrome-remote-interface-0.33.0.tgz",
+@@ -7180,9 +7150,9 @@
+       "integrity": "sha512-b0553uYA5YAEGgyYIGYROzKQ7X5RAqedkfjiZxwi0kL1g3bOaBNNZfYkzt/CL0umgD5wc9Jec2FbB98CjkMRvQ=="
+     },
+     "node_modules/chrome-remote-interface/node_modules/ws": {
+-      "version": "7.5.11",
+-      "resolved": "https://registry.npmjs.org/ws/-/ws-7.5.11.tgz",
+-      "integrity": "sha512-zS54Oen9bITtp7kp2XM3AydrCIq1D+HwJOuH+c+e4LfpL/lotP5osijd+UoMnxwAam1GN8R4KtLAyIrIcBNpiA==",
++      "version": "7.5.14",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-7.5.14.tgz",
++      "integrity": "sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=8.3.0"
+@@ -10229,9 +10199,9 @@
+       }
+     },
+     "node_modules/follow-redirects": {
+-      "version": "1.16.0",
+-      "resolved": "https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.16.0.tgz",
+-      "integrity": "sha512-y5rN/uOsadFT/JfYwhxRS5R7Qce+g3zG97+JrtFZlC9klX/W5hD7iiLzScI4nZqUS7DNUdhPgw4xI8W2LuXlUw==",
++      "version": "1.16.2",
++      "resolved": "https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.16.2.tgz",
++      "integrity": "sha512-/kVP2U8z596Ia0gwFrwyIeo74ta5aVmSeU1FfAUMAmcEP5EP7zydmag3SLiN64NaRKef3lxsq7i/g7ltJQDGow==",
+       "funding": [
+         {
+           "type": "individual",
+@@ -12885,9 +12855,9 @@
+       }
+     },
+     "node_modules/ip-address": {
+-      "version": "10.5.0",
+-      "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.5.0.tgz",
+-      "integrity": "sha512-R5SnVLJmgYYvf2F2ZgwSBnelz5G4q5AxIC277GDfUaNbrZKNANcBC7RHqYYePlszf4kBolVkJauG0ZjHHFh55g==",
++      "version": "10.7.4",
++      "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.4.tgz",
++      "integrity": "sha512-DWBMKyeM25D70nrIiTkgQth59/G+naKOTep6huF9j+GmeK3DMD60Zvxg5d5qQnz+38AHgou6ean2LECX+lrKDg==",
+       "license": "MIT",
+       "engines": {
+         "node": ">= 12"
+@@ -14006,9 +13976,9 @@
+       "dev": true
+     },
+     "node_modules/katex": {
+-      "version": "0.16.22",
+-      "resolved": "https://registry.npmjs.org/katex/-/katex-0.16.22.tgz",
+-      "integrity": "sha512-XCHRdUw4lf3SKBaJe4EvgqIuWwkPSo9XoeO8GjQW94Bp7TWv9hNhzZjZ+OH9yf1UmLygb7DIT5GSFQiyt16zYg==",
++      "version": "0.18.2",
++      "resolved": "https://registry.npmjs.org/katex/-/katex-0.18.2.tgz",
++      "integrity": "sha512-3snve4y0SXTMequLim1FMiPvLGElySam0blN5xQZBqEY3lOJz1TnuaaiugnBZBqHzlSAGmFTYL7MCQkORuLKCA==",
+       "funding": [
+         "https://opencollective.com/katex",
+         "https://github.com/sponsors/katex"
+@@ -14995,23 +14965,12 @@
+       "version": "7.1.3",
+       "resolved": "https://registry.npmjs.org/minipass/-/minipass-7.1.3.tgz",
+       "integrity": "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==",
++      "dev": true,
+       "license": "BlueOak-1.0.0",
+       "engines": {
+         "node": ">=16 || 14 >=14.17"
+       }
+     },
+-    "node_modules/minizlib": {
+-      "version": "3.1.0",
+-      "resolved": "https://registry.npmjs.org/minizlib/-/minizlib-3.1.0.tgz",
+-      "integrity": "sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==",
+-      "license": "MIT",
+-      "dependencies": {
+-        "minipass": "^7.1.2"
+-      },
+-      "engines": {
+-        "node": ">= 18"
+-      }
+-    },
+     "node_modules/mixin-deep": {
+       "version": "1.3.2",
+       "resolved": "https://registry.npmjs.org/mixin-deep/-/mixin-deep-1.3.2.tgz",
+@@ -18188,9 +18147,9 @@
+       }
+     },
+     "node_modules/shell-quote": {
+-      "version": "1.10.0",
+-      "resolved": "https://registry.npmjs.org/shell-quote/-/shell-quote-1.10.0.tgz",
+-      "integrity": "sha512-w1aiOKwKuRgtwAReIIj89puqg+I7GvX4IbLrvmhXbzQsj1+Zwi4VO3+fa6ZF91TWSjIxoEkKnMeHcLEODK5ZXA==",
++      "version": "1.11.0",
++      "resolved": "https://registry.npmjs.org/shell-quote/-/shell-quote-1.11.0.tgz",
++      "integrity": "sha512-JdxDPD0DBTyu08pq0kPC0xSNet/qsU07qT6IsX1AS8oO2ICNRY4ldNa8OAI6PuwAH8tG3lxEhbqmyp4Dw4036g==",
+       "license": "MIT",
+       "engines": {
+         "node": ">= 0.4"
+@@ -19399,19 +19358,12 @@
+       }
+     },
+     "node_modules/tar": {
+-      "version": "7.5.22",
+-      "resolved": "https://registry.npmjs.org/tar/-/tar-7.5.22.tgz",
+-      "integrity": "sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==",
++      "version": "8.0.2",
++      "resolved": "https://registry.npmjs.org/tar/-/tar-8.0.2.tgz",
++      "integrity": "sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==",
+       "license": "BlueOak-1.0.0",
+-      "dependencies": {
+-        "@isaacs/fs-minipass": "^4.0.0",
+-        "chownr": "^3.0.0",
+-        "minipass": "^7.1.2",
+-        "minizlib": "^3.1.0",
+-        "yallist": "^5.0.0"
+-      },
+       "engines": {
+-        "node": ">=18"
++        "node": ">=22"
+       }
+     },
+     "node_modules/tar-fs": {
+@@ -19453,15 +19405,6 @@
+         "streamx": "^2.15.0"
+       }
+     },
+-    "node_modules/tar/node_modules/yallist": {
+-      "version": "5.0.0",
+-      "resolved": "https://registry.npmjs.org/yallist/-/yallist-5.0.0.tgz",
+-      "integrity": "sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+     "node_modules/tas-client": {
+       "version": "0.4.3",
+       "resolved": "https://registry.npmjs.org/tas-client/-/tas-client-0.4.3.tgz",
+@@ -20253,9 +20196,9 @@
+       "dev": true
+     },
+     "node_modules/undici": {
+-      "version": "7.29.0",
+-      "resolved": "https://registry.npmjs.org/undici/-/undici-7.29.0.tgz",
+-      "integrity": "sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==",
++      "version": "7.30.1",
++      "resolved": "https://registry.npmjs.org/undici/-/undici-7.30.1.tgz",
++      "integrity": "sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=20.18.1"
+@@ -20474,13 +20417,16 @@
+       "integrity": "sha1-RQ1Nyfpw3nMnYvvS1KKJgUGaDM8= sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw=="
+     },
+     "node_modules/uuid": {
+-      "version": "3.4.0",
+-      "resolved": "https://registry.npmjs.org/uuid/-/uuid-3.4.0.tgz",
+-      "integrity": "sha512-HjSDRw6gZE5JMggctHBcjVak08+KEVhSIiDzFnT9S9aegmp85S/bReBVTb4QTFaRNptJ9kuYaNhnbNEOkbKb/A==",
+-      "deprecated": "uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).",
++      "version": "11.1.1",
++      "resolved": "https://registry.npmjs.org/uuid/-/uuid-11.1.1.tgz",
++      "integrity": "sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==",
++      "funding": [
++        "https://github.com/sponsors/broofa",
++        "https://github.com/sponsors/ctavan"
++      ],
+       "license": "MIT",
+       "bin": {
+-        "uuid": "bin/uuid"
++        "uuid": "dist/esm/bin/uuid"
+       }
+     },
+     "node_modules/v8-to-istanbul": {
+@@ -21202,9 +21148,9 @@
+       "integrity": "sha1-tSQ9jz7BqjXxNkYFvA0QNuMKtp8= sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ=="
+     },
+     "node_modules/ws": {
+-      "version": "8.21.0",
+-      "resolved": "https://registry.npmjs.org/ws/-/ws-8.21.0.tgz",
+-      "integrity": "sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==",
++      "version": "8.23.0",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.0.tgz",
++      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=10.0.0"
+@@ -21424,9 +21370,9 @@
+       }
+     },
+     "node_modules/zod": {
+-      "version": "4.4.3",
+-      "resolved": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz",
+-      "integrity": "sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==",
++      "version": "4.6.6",
++      "resolved": "https://registry.npmjs.org/zod/-/zod-4.6.6.tgz",
++      "integrity": "sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==",
+       "license": "MIT",
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+diff --git a/remote/package.json b/remote/package.json
+index deda964..f2f54f6 100644
+--- a/remote/package.json
++++ b/remote/package.json
+@@ -38,28 +38,37 @@
+     "http-proxy-agent": "^7.0.0",
+     "https-proxy-agent": "^7.0.2",
+     "jschardet": "3.1.4",
+-    "katex": "^0.16.22",
++    "katex": "0.18.2",
+     "kerberos": "2.1.1",
+     "minimist": "^1.2.8",
+     "node-addon-api": "^6.0.0",
+     "node-pty": "^1.2.0-beta.15",
+     "ssh2": "^1.16.0",
+-    "tar": "^7.5.20",
++    "tar": "8.0.2",
+     "tas-client": "0.4.3",
+     "vscode-oniguruma": "1.7.0",
+     "vscode-regexpp": "^3.1.0",
+     "vscode-textmate": "^9.3.2",
+-    "ws": "^8.19.0",
++    "ws": "8.23.0",
+     "yauzl": "^3.3.1",
+     "yazl": "^2.4.3",
+-    "zod": "^4.4.3"
++    "zod": "4.6.6"
+   },
+   "overrides": {
+     "node-gyp-build": "4.8.1",
+     "kerberos@2.1.1": {
+       "node-addon-api": "7.1.0"
+     },
+-    "yauzl": "^3.3.1"
++    "yauzl": "^3.3.1",
++    "shell-quote": "1.11.0",
++    "ip-address": "10.7.4",
++    "undici": "7.30.1",
++    "@vscode/sqlite3": {
++      "tar": "8.0.2"
++    },
++    "@vscode/sandbox-runtime": {
++      "zod": "4.6.6"
++    }
+   },
+   "allowScripts": {
+     "kerberos@2.1.1": true,
+diff --git a/remote/package-lock.json b/remote/package-lock.json
+index a631eb4..050f965 100644
+--- a/remote/package-lock.json
++++ b/remote/package-lock.json
+@@ -43,21 +43,21 @@
+         "http-proxy-agent": "^7.0.0",
+         "https-proxy-agent": "^7.0.2",
+         "jschardet": "3.1.4",
+-        "katex": "^0.16.22",
++        "katex": "0.18.2",
+         "kerberos": "2.1.1",
+         "minimist": "^1.2.8",
+         "node-addon-api": "^6.0.0",
+         "node-pty": "^1.2.0-beta.15",
+         "ssh2": "^1.16.0",
+-        "tar": "^7.5.20",
++        "tar": "8.0.2",
+         "tas-client": "0.4.3",
+         "vscode-oniguruma": "1.7.0",
+         "vscode-regexpp": "^3.1.0",
+         "vscode-textmate": "^9.3.2",
+-        "ws": "^8.19.0",
++        "ws": "8.23.0",
+         "yauzl": "^3.3.1",
+         "yazl": "^2.4.3",
+-        "zod": "^4.4.3"
++        "zod": "4.6.6"
+       }
+     },
+     "node_modules/@github/copilot": {
+@@ -399,18 +399,6 @@
+         "copilot-win32-x64": "copilot.exe"
+       }
+     },
+-    "node_modules/@isaacs/fs-minipass": {
+-      "version": "4.0.1",
+-      "resolved": "https://registry.npmjs.org/@isaacs/fs-minipass/-/fs-minipass-4.0.1.tgz",
+-      "integrity": "sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==",
+-      "license": "ISC",
+-      "dependencies": {
+-        "minipass": "^7.0.4"
+-      },
+-      "engines": {
+-        "node": ">=18.0.0"
+-      }
+-    },
+     "node_modules/@koromix/koffi-darwin-arm64": {
+       "version": "3.1.2",
+       "resolved": "https://registry.npmjs.org/@koromix/koffi-darwin-arm64/-/koffi-darwin-arm64-3.1.2.tgz",
+@@ -1125,15 +1113,6 @@
+         "node": ">=18"
+       }
+     },
+-    "node_modules/@vscode/sandbox-runtime/node_modules/zod": {
+-      "version": "3.25.76",
+-      "resolved": "https://registry.npmjs.org/zod/-/zod-3.25.76.tgz",
+-      "integrity": "sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==",
+-      "license": "MIT",
+-      "funding": {
+-        "url": "https://github.com/sponsors/colinhacks"
+-      }
+-    },
+     "node_modules/@vscode/spdlog": {
+       "version": "0.15.8",
+       "resolved": "https://registry.npmjs.org/@vscode/spdlog/-/spdlog-0.15.8.tgz",
+@@ -1630,9 +1609,9 @@
+       "integrity": "sha512-JV/yugV2uzW5iMRSiZAyDtQd+nxtUnjeLt0acNdw98kKLrvuRVyB80tsREOE7yvGVgalhZ6RNXCmEHkUKBKxew=="
+     },
+     "node_modules/ip-address": {
+-      "version": "10.4.0",
+-      "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.4.0.tgz",
+-      "integrity": "sha512-oSK96Grm3aP6OrS263xVxbNDGVL7rzBtYdpGqlDG8iQdoenDoTs/nkki+DflYbAEE8Xl6o5YxhxlrKvI3nqKXQ==",
++      "version": "10.7.4",
++      "resolved": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.4.tgz",
++      "integrity": "sha512-DWBMKyeM25D70nrIiTkgQth59/G+naKOTep6huF9j+GmeK3DMD60Zvxg5d5qQnz+38AHgou6ean2LECX+lrKDg==",
+       "license": "MIT",
+       "engines": {
+         "node": ">= 12"
+@@ -1678,9 +1657,9 @@
+       }
+     },
+     "node_modules/katex": {
+-      "version": "0.16.22",
+-      "resolved": "https://registry.npmjs.org/katex/-/katex-0.16.22.tgz",
+-      "integrity": "sha512-XCHRdUw4lf3SKBaJe4EvgqIuWwkPSo9XoeO8GjQW94Bp7TWv9hNhzZjZ+OH9yf1UmLygb7DIT5GSFQiyt16zYg==",
++      "version": "0.18.2",
++      "resolved": "https://registry.npmjs.org/katex/-/katex-0.18.2.tgz",
++      "integrity": "sha512-3snve4y0SXTMequLim1FMiPvLGElySam0blN5xQZBqEY3lOJz1TnuaaiugnBZBqHzlSAGmFTYL7MCQkORuLKCA==",
+       "funding": [
+         "https://opencollective.com/katex",
+         "https://github.com/sponsors/katex"
+@@ -1772,27 +1751,6 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
+-    "node_modules/minipass": {
+-      "version": "7.1.3",
+-      "resolved": "https://registry.npmjs.org/minipass/-/minipass-7.1.3.tgz",
+-      "integrity": "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=16 || 14 >=14.17"
+-      }
+-    },
+-    "node_modules/minizlib": {
+-      "version": "3.1.0",
+-      "resolved": "https://registry.npmjs.org/minizlib/-/minizlib-3.1.0.tgz",
+-      "integrity": "sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==",
+-      "license": "MIT",
+-      "dependencies": {
+-        "minipass": "^7.1.2"
+-      },
+-      "engines": {
+-        "node": ">= 18"
+-      }
+-    },
+     "node_modules/mkdirp": {
+       "version": "1.0.4",
+       "resolved": "https://registry.npmjs.org/mkdirp/-/mkdirp-1.0.4.tgz",
+@@ -1992,9 +1950,9 @@
+       }
+     },
+     "node_modules/shell-quote": {
+-      "version": "1.10.0",
+-      "resolved": "https://registry.npmjs.org/shell-quote/-/shell-quote-1.10.0.tgz",
+-      "integrity": "sha512-w1aiOKwKuRgtwAReIIj89puqg+I7GvX4IbLrvmhXbzQsj1+Zwi4VO3+fa6ZF91TWSjIxoEkKnMeHcLEODK5ZXA==",
++      "version": "1.11.0",
++      "resolved": "https://registry.npmjs.org/shell-quote/-/shell-quote-1.11.0.tgz",
++      "integrity": "sha512-JdxDPD0DBTyu08pq0kPC0xSNet/qsU07qT6IsX1AS8oO2ICNRY4ldNa8OAI6PuwAH8tG3lxEhbqmyp4Dw4036g==",
+       "license": "MIT",
+       "engines": {
+         "node": ">= 0.4"
+@@ -2116,19 +2074,12 @@
+       }
+     },
+     "node_modules/tar": {
+-      "version": "7.5.22",
+-      "resolved": "https://registry.npmjs.org/tar/-/tar-7.5.22.tgz",
+-      "integrity": "sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==",
++      "version": "8.0.2",
++      "resolved": "https://registry.npmjs.org/tar/-/tar-8.0.2.tgz",
++      "integrity": "sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==",
+       "license": "BlueOak-1.0.0",
+-      "dependencies": {
+-        "@isaacs/fs-minipass": "^4.0.0",
+-        "chownr": "^3.0.0",
+-        "minipass": "^7.1.2",
+-        "minizlib": "^3.1.0",
+-        "yallist": "^5.0.0"
+-      },
+       "engines": {
+-        "node": ">=18"
++        "node": ">=22"
+       }
+     },
+     "node_modules/tar-fs": {
+@@ -2158,24 +2109,6 @@
+         "node": ">=6"
+       }
+     },
+-    "node_modules/tar/node_modules/chownr": {
+-      "version": "3.0.0",
+-      "resolved": "https://registry.npmjs.org/chownr/-/chownr-3.0.0.tgz",
+-      "integrity": "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+-    "node_modules/tar/node_modules/yallist": {
+-      "version": "5.0.0",
+-      "resolved": "https://registry.npmjs.org/yallist/-/yallist-5.0.0.tgz",
+-      "integrity": "sha512-YgvUTfwqyc7UXVMrB+SImsVYSmTS8X/tSrtdNZMImM+n7+QTriRXyXim0mBrTXNeqzVF0KWGgHPeiyViFFrNDw==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+     "node_modules/tas-client": {
+       "version": "0.4.3",
+       "resolved": "https://registry.npmjs.org/tas-client/-/tas-client-0.4.3.tgz",
+@@ -2203,9 +2136,9 @@
+       "license": "Unlicense"
+     },
+     "node_modules/undici": {
+-      "version": "7.29.0",
+-      "resolved": "https://registry.npmjs.org/undici/-/undici-7.29.0.tgz",
+-      "integrity": "sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==",
++      "version": "7.30.1",
++      "resolved": "https://registry.npmjs.org/undici/-/undici-7.30.1.tgz",
++      "integrity": "sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=20.18.1"
+@@ -2274,9 +2207,9 @@
+       "integrity": "sha1-tSQ9jz7BqjXxNkYFvA0QNuMKtp8= sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ=="
+     },
+     "node_modules/ws": {
+-      "version": "8.21.0",
+-      "resolved": "https://registry.npmjs.org/ws/-/ws-8.21.0.tgz",
+-      "integrity": "sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==",
++      "version": "8.23.0",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.0.tgz",
++      "integrity": "sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=10.0.0"
+@@ -2316,9 +2249,9 @@
+       }
+     },
+     "node_modules/zod": {
+-      "version": "4.4.3",
+-      "resolved": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz",
+-      "integrity": "sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==",
++      "version": "4.6.6",
++      "resolved": "https://registry.npmjs.org/zod/-/zod-4.6.6.tgz",
++      "integrity": "sha512-4UmzQUF5fxvfcYHlbjBmejU+w+hbDnWFx4aS8kBx7nPBHcO2SqPbpAG8snbdg+Xse4pRefR98hgjFgIMCI/UhA==",
+       "license": "MIT",
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"

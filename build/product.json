@@ -1,0 +1,69 @@
+{
+  "$comment": "Mermaide's product.json, deep-merged over Code-OSS's by build/scripts/prepare.mjs (00-brand, 00-gallery, 00-cloud). A null value deletes the upstream key. extensionRecommendations comes from registry/recommended-extensions.json.",
+  "nameShort": "Mermaide",
+  "nameLong": "Mermaide",
+  "applicationName": "mermaide",
+  "dataFolderName": ".mermaide-app",
+  "sharedDataFolderName": ".mermaide-app-shared",
+  "serverApplicationName": "mermaide-server",
+  "serverDataFolderName": ".mermaide-server",
+  "tunnelApplicationName": "mermaide-tunnel",
+  "linuxIconName": "mermaide",
+  "urlProtocol": "mermaide",
+  "licenseName": "Apache-2.0 (Mermaide) and MIT (Code-OSS)",
+  "licenseUrl": "https://github.com/marckengland/mermaide-ide/blob/main/LICENSE",
+  "reportIssueUrl": "https://github.com/marckengland/mermaide-ide/issues/new",
+  "serverLicenseUrl": "https://github.com/marckengland/mermaide-ide/blob/main/LICENSE",
+  "darwinBundleIdentifier": "io.github.marckengland.mermaide",
+  "darwinProfileUUID": "B05BE9EA-B499-40FA-9D9C-5D0094FE8377",
+  "darwinProfilePayloadUUID": "AD99A79A-5C8E-4F1B-B725-DCC26086EE56",
+  "win32AppUserModelId": "Mermaide.Mermaide",
+  "win32DirName": "Mermaide",
+  "win32MutexName": "mermaide",
+  "win32NameVersion": "Mermaide",
+  "win32RegValueName": "Mermaide",
+  "win32ShellNameShort": "Mermaide",
+  "win32TunnelMutex": "mermaide-tunnel",
+  "win32TunnelServiceMutex": "mermaide-tunnelservice",
+  "win32x64AppId": "{{62BFE7C9-8121-47AF-8D3A-67ECBC2644A1}",
+  "win32arm64AppId": "{{D9F162DF-84FA-4BBE-AE28-EC6FFF25077E}",
+  "win32x64UserAppId": "{{458DBA6C-F9FB-4891-8F5B-3237F9F4DE1C}",
+  "win32arm64UserAppId": "{{94FD2F9A-752A-45E8-A3CD-2B3B9C0B8369}",
+  "win32ContextMenu": {
+    "x64": {
+      "clsid": "EE30307E-464D-4BCE-9833-5682164F9B68"
+    },
+    "arm64": {
+      "clsid": "E802FB57-DCA4-4953-A0E8-22CF34D82BE3"
+    }
+  },
+  "extensionsGallery": {
+    "serviceUrl": "https://open-vsx.org/vscode/gallery",
+    "itemUrl": "https://open-vsx.org/vscode/item",
+    "latestUrlTemplate": "https://open-vsx.org/vscode/gallery/{publisher}/{name}/latest",
+    "controlUrl": "https://raw.githubusercontent.com/EclipseFdn/publish-extensions/refs/heads/master/extension-control/extensions.json"
+  },
+  "linkProtectionTrustedDomains": [
+    "https://open-vsx.org"
+  ],
+  "voiceWsUrl": null,
+  "builtInExtensionsEnabledWithAutoUpdates": [],
+  "configBasedExtensionTips": {},
+  "exeBasedExtensionTips": {},
+  "remoteExtensionTips": {},
+  "virtualWorkspaceExtensionTips": {},
+  "keymapExtensionTips": [],
+  "webExtensionTips": [],
+  "languageExtensionTips": [],
+  "extensionEnabledApiProposals": {
+    "mermaide.mermaide-remote": [
+      "resolvers"
+    ]
+  },
+  "mermaideRegistry": {
+    "format": 1,
+    "registry": "marckengland/mermaide-registry",
+    "baseUrl": "https://mermaide.marckengland.com/registry/v1/",
+    "marketplaceKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAnX6Yjzqw3NNSEbqoW8rDNh+6vJ1luVREzs7KLXrDmqI=\n-----END PUBLIC KEY-----\n"
+  }
+}

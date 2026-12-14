@@ -1,0 +1,15 @@
+{
+  "name": "@mermaide/catalog",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/egress": "0.0.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  }
+}

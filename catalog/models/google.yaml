@@ -1,0 +1,362 @@
+# Google models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  google:
+    name: Google
+    sdk: google
+    env:
+      - GOOGLE_API_KEY
+      - GOOGLE_GENERATIVE_AI_API_KEY
+      - GEMINI_API_KEY
+    docs: https://ai.google.dev/gemini-api/docs/models
+models:
+  google/gemini-2.5-computer-use-preview-10-2025:
+    displayName: Gemini 2.5 Computer Use Preview 10-2025
+    contextWindow: 128000
+    maxOutput: 64000
+    price:
+      input: 1.25
+      output: 10
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 2.5
+        output: 15
+      - aboveInputTokens: 200000
+        scope: request
+        input: 2.5
+        output: 15
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-10-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-2.5-flash:
+    displayName: Gemini 2.5 Flash
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.3
+      output: 2.5
+      cacheRead: 0.03
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-06-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-2.5-flash-lite:
+    displayName: Gemini 2.5 Flash-Lite
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.1
+      output: 0.4
+      cacheRead: 0.01
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-06-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-2.5-pro:
+    displayName: Gemini 2.5 Pro
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 1.25
+      output: 10
+      cacheRead: 0.125
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 2.5
+        output: 15
+        cacheRead: 0.25
+      - aboveInputTokens: 200000
+        scope: request
+        input: 2.5
+        output: 15
+        cacheRead: 0.25
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2025-06-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3-flash-preview:
+    displayName: Gemini 3 Flash Preview
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.5
+      output: 3
+      cacheRead: 0.05
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2025-12-17
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.1-flash-lite:
+    displayName: Gemini 3.1 Flash Lite
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.25
+      output: 1.5
+      cacheRead: 0.025
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-05-07
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.1-pro-preview:
+    displayName: Gemini 3.1 Pro Preview
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 2
+      output: 12
+      cacheRead: 0.2
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-02-19
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.1-pro-preview-customtools:
+    displayName: Gemini 3.1 Pro Preview Custom Tools
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 2
+      output: 12
+      cacheRead: 0.2
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+      - aboveInputTokens: 200000
+        scope: request
+        input: 4
+        output: 18
+        cacheRead: 0.4
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-02-19
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.5-flash:
+    displayName: Gemini 3.5 Flash
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 1.5
+      output: 9
+      cacheRead: 0.15
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-05-19
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.5-flash-lite:
+    displayName: Gemini 3.5 Flash Lite
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.3
+      output: 2.5
+      cacheRead: 0.03
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-07-21
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.6-flash:
+    displayName: Gemini 3.6 Flash
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.75
+      output: 3.75
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-07-21
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.7-flash:
+    displayName: Gemini 3.7 Flash
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.75
+      output: 3.75
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-08-13
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-3.8-flash:
+    displayName: Gemini 3.8 Flash
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.75
+      output: 3.75
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-09-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-flash-latest:
+    displayName: Gemini Flash Latest
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.75
+      output: 3.75
+      cacheRead: 0.075
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-08-13
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemini-flash-lite-latest:
+    displayName: Gemini Flash-Lite Latest
+    contextWindow: 1048576
+    maxOutput: 65536
+    price:
+      input: 0.3
+      output: 2.5
+      cacheRead: 0.03
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - medium
+        - high
+    status: active
+    released: 2026-07-21
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemma-4-26b-a4b-it:
+    displayName: Gemma 4 26B A4B IT
+    contextWindow: 262144
+    maxOutput: 32768
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-04-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  google/gemma-4-31b-it:
+    displayName: Gemma 4 31B IT
+    contextWindow: 262144
+    maxOutput: 32768
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-04-02
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

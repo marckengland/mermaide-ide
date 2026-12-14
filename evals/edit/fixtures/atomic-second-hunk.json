@@ -1,0 +1,7 @@
+{
+  "id": "atomic-second-hunk",
+  "input": { "one.txt": "first\n", "two.txt": "second\n" },
+  "patch": "*** Begin Patch\n*** Update File: one.txt\n@@\n-first\n+changed\n*** Update File: two.txt\n@@\n-missing\n+changed\n*** End Patch\n",
+  "reject": true,
+  "expected": { "one.txt": "first\n", "two.txt": "second\n" }
+}

@@ -1,0 +1,41 @@
+import { afterEach, expect, it } from "vitest";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, realpathSync, rmSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import Database from "better-sqlite3";
+import { ActionAuditLog } from "../../src/audit.ts";
+const roots:string[]=[];afterEach(()=>roots.splice(0).forEach(root=>rmSync(root,{recursive:true,force:true})));
+const workspace="a".repeat(32),input={kind:"core.started",phase:"observed"} as const;
+function fixture(){const root=realpathSync(mkdtempSync(join(tmpdir(),"audit-process-")));roots.push(root);const directory=join(root,"audit"),log=new ActionAuditLog({directory});log.append(workspace,input);return {directory,log};}
+function child(script:string,args:string[]){return spawn(process.execPath,["--input-type=module","-e",script,...args],{stdio:["ignore","pipe","pipe"]});}
+const moduleUrl=new URL("../../src/audit.ts",import.meta.url).href;
+it("serializes separate writers into one sequence without forks",async()=>{
+ const h=fixture();const script=`import {ActionAuditLog} from ${JSON.stringify(moduleUrl)};const log=new ActionAuditLog({directory:process.argv[1]});for(let i=0;i<12;i++)log.append(process.argv[2],{kind:'core.event',phase:'observed'});`;
+ const writers=[workspace,"b".repeat(32),"c".repeat(32)].map(id=>child(script,[h.directory,id]));const results=await Promise.all(writers.map(async p=>{let err='';p.stderr.on('data',d=>err+=d);const [code]=await once(p,"exit");return {code,err};}));expect(results).toEqual(results.map(()=>({code:0,err:""})));expect(h.log.verify()).toMatchObject({state:"healthy",entries:37,complete:true});expect(h.log.page(workspace).entries).toHaveLength(13);
+});
+it.each([0,17,-1])("recovers only a committed pending prefix after writer death (%s bytes)",async prefix=>{
+ const h=fixture();const script=`import Database from 'better-sqlite3';import{createHash}from'node:crypto';import{appendFileSync}from'node:fs';import{acquireExclusiveLock}from ${JSON.stringify(new URL("../../src/database.ts",import.meta.url).href)};const root=process.argv[1];const lock=acquireExclusiveLock(root+'/actions.lock.db');const db=new Database(root+'/actions.db');const row=db.prepare('SELECT line FROM receipts ORDER BY seq DESC LIMIT 1').get();const prior=JSON.parse(row.line);const{hash,...body}=prior;body.seq++;body.prev=hash;const record={...body,hash:createHash('sha256').update('mermaide.actions.v1\\n'+JSON.stringify(body)).digest('hex')};const line=JSON.stringify(record);db.prepare('INSERT INTO receipts VALUES(?,?,?,?)').run(record.seq,record.workspace,line,record.hash);const bytes=Buffer.from(line+'\\n');const length=Number(process.argv[2]);appendFileSync(root+'/actions.jsonl',length<0?bytes:bytes.subarray(0,length));process.stdout.write('ready\\n');setInterval(()=>{},1000);`;
+ const p=child(script,[h.directory,String(prefix)]);let err='';p.stderr.on('data',d=>err+=d);try{await Promise.race([once(p.stdout,"data"),once(p,"exit").then(()=>{throw Error(err||"writer exited before admission");})]);}finally{p.kill("SIGKILL");await once(p,"exit");}
+ const before=readFileSync(h.log.path);expect(h.log.verify()).toMatchObject({state:"pending",complete:false});expect(readFileSync(h.log.path)).toEqual(before);
+ const record=h.log.append(workspace,input);expect(record.seq).toBe(3);expect(readFileSync(h.log.path).subarray(0,before.length)).toEqual(before);expect(h.log.verify()).toMatchObject({state:"healthy",entries:3,complete:true});
+});
+it("rejects an altered pending receipt without publishing it",()=>{const h=fixture(),db=new Database(h.log.ledgerPath);const row=db.prepare("SELECT * FROM receipts WHERE seq=1").get() as {workspace:string;line:string;hash:string};db.prepare("INSERT INTO receipts VALUES(2,?,?,?)").run(row.workspace,row.line,row.hash);db.close();const bytes=readFileSync(h.log.path);expect(()=>h.log.append(workspace,input)).toThrow();expect(readFileSync(h.log.path)).toEqual(bytes);});
+it("allows a concurrent writer to outwait one bounded full inspection without latching audit failure",async()=>{
+ const h=fixture();const script=`import fs from'node:fs';import{syncBuiltinESMExports}from'node:module';import{ActionAuditLog}from ${JSON.stringify(moduleUrl)};const read=fs.readSync;let first=true;fs.readSync=function(...args){if(first){first=false;process.stdout.write('reading\\n');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,2200);}return read(...args);};syncBuiltinESMExports();const health=new ActionAuditLog({directory:process.argv[1],readonly:true}).verify();if(!health.complete)process.exitCode=2;`;
+ const p=child(script,[h.directory]);let errors='';p.stderr.on('data',d=>errors+=d);const exit=once(p,"exit");await Promise.race([once(p.stdout,"data"),exit.then(()=>{throw Error(errors||"inspection exited before reading");})]);
+ try{expect(h.log.append(workspace,input).seq).toBe(2);}finally{const [code]=await exit;expect({code,errors}).toEqual({code:0,errors:""});}expect(h.log.verify()).toMatchObject({state:"healthy",entries:2,complete:true});
+});
+it.each(["append","same-size"])("never reports full health when the log changes during inspection: %s",async mode=>{
+ const h=fixture();const script=`import fs from'node:fs';import{syncBuiltinESMExports}from'node:module';import{ActionAuditLog}from ${JSON.stringify(moduleUrl)};const path=process.argv[1]+'/actions.jsonl',read=fs.readSync;let first=true;fs.readSync=function(...args){const value=read(...args);if(first){first=false;if(process.argv[2]==='append')fs.appendFileSync(path,'foreign-tail');else fs.writeFileSync(path,fs.readFileSync(path,'utf8').replace('core.started','core.stopped'));}return value;};syncBuiltinESMExports();process.stdout.write(JSON.stringify(new ActionAuditLog({directory:process.argv[1],readonly:true}).verify()));`;
+ const p=child(script,[h.directory,mode]);let output='',errors='';p.stdout.on('data',d=>output+=d);p.stderr.on('data',d=>errors+=d);const [code]=await once(p,"exit");expect({code,errors}).toEqual({code:0,errors:""});expect(JSON.parse(output)).toMatchObject({state:"invalid",complete:false});expect(h.log.verify().state).toBe("invalid");
+});
+it("refuses foreign bytes injected while publishing a committed line",async()=>{
+ const h=fixture();const before=readFileSync(h.log.path);const script=`import fs from'node:fs';import{syncBuiltinESMExports}from'node:module';import{ActionAuditLog}from ${JSON.stringify(moduleUrl)};const path=process.argv[1]+'/actions.jsonl',write=fs.writeSync;let first=true;fs.writeSync=function(...args){const value=write(...args);if(first){first=false;fs.appendFileSync(path,'foreign-tail');}return value;};syncBuiltinESMExports();let admitted=false;try{new ActionAuditLog({directory:process.argv[1]}).append('${workspace}',{kind:'core.started',phase:'observed'});admitted=true;}catch{}process.stdout.write(JSON.stringify({admitted}));`;
+ const p=child(script,[h.directory]);let output='',errors='';p.stdout.on('data',d=>output+=d);p.stderr.on('data',d=>errors+=d);const [code]=await once(p,"exit");expect({code,errors}).toEqual({code:0,errors:""});expect(JSON.parse(output)).toEqual({admitted:false});expect(readFileSync(h.log.path).subarray(0,before.length)).toEqual(before);expect(readFileSync(h.log.path,"utf8")).toContain("foreign-tail");expect(h.log.verify().state).toBe("invalid");
+});
+it("reports an incomplete page when its lock times out even if a later health scan succeeds",async()=>{
+ const h=fixture();const script=`import{acquireExclusiveLock}from ${JSON.stringify(new URL("../../src/database.ts",import.meta.url).href)};const lock=acquireExclusiveLock(process.argv[1]+'/actions.lock.db');process.stdout.write('locked');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,400);lock.release();`;
+ const p=child(script,[h.directory]),exit=once(p,"exit");let errors='';p.stderr.on('data',d=>errors+=d);await Promise.race([once(p.stdout,"data"),exit.then(()=>{throw Error(errors||"lock holder exited early");})]);const page=h.log.page(workspace);const [code]=await exit;expect({code,errors}).toEqual({code:0,errors:""});expect(page).toMatchObject({integrity:{state:"busy",complete:false},entries:[],next:null});expect(h.log.page(workspace).entries).toHaveLength(1);
+});

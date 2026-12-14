@@ -1,0 +1,14 @@
+.marketplace { max-width: 1200px; margin-inline: auto; }
+.marketplace-columns { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.5fr); gap: 24px; }
+.marketplace-results { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.marketplace-result { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: start; padding: 12px; gap: 5px; color: var(--vscode-foreground); background: var(--vscode-sideBar-background, var(--vscode-editor-background)); border: 1px solid var(--vscode-panel-border); }
+.marketplace-result[aria-pressed="true"] { border-color: var(--vscode-focusBorder); background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+.marketplace-result span { font-size: .95em; }
+.marketplace-actions { margin-top: 16px; }
+.marketplace dt { font-weight: 600; }
+.marketplace dd { margin: 0 0 10px; }
+.marketplace-text, .marketplace code { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.marketplace-review { border: 1px solid var(--vscode-focusBorder); padding: 16px; margin-top: 24px; overflow-wrap: anywhere; }
+.marketplace-review h2 { margin-top: 0; }
+.marketplace-consent { display: flex; gap: 8px; margin-block: 16px; align-items: center; }
+@media (max-width: 680px) { .marketplace-columns { grid-template-columns: 1fr; } }

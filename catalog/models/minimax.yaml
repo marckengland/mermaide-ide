@@ -1,0 +1,139 @@
+# MiniMax (minimax.io) models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  minimax:
+    name: MiniMax (minimax.io)
+    api: https://api.minimax.io/anthropic/v1
+    sdk: anthropic
+    env:
+      - MINIMAX_API_KEY
+    docs: https://platform.minimax.io/docs/guides/quickstart
+models:
+  minimax/MiniMax-M2:
+    displayName: MiniMax-M2
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.3
+      output: 1.2
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-10-27
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  minimax/MiniMax-M2.1:
+    displayName: MiniMax-M2.1
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.3
+      output: 1.2
+      cacheRead: 0.03
+      cacheWrite5m: 0.375
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2025-12-23
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  minimax/MiniMax-M2.5:
+    displayName: MiniMax-M2.5
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.3
+      output: 1.2
+      cacheRead: 0.03
+      cacheWrite5m: 0.375
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-02-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  minimax/MiniMax-M2.5-highspeed:
+    displayName: MiniMax-M2.5-highspeed
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.6
+      output: 2.4
+      cacheRead: 0.06
+      cacheWrite5m: 0.375
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-02-13
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  minimax/MiniMax-M2.7:
+    displayName: MiniMax-M2.7
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.3
+      output: 1.2
+      cacheRead: 0.06
+      cacheWrite5m: 0.375
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-03-18
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  minimax/MiniMax-M2.7-highspeed:
+    displayName: MiniMax-M2.7-highspeed
+    contextWindow: 204800
+    maxOutput: 131072
+    price:
+      input: 0.6
+      output: 2.4
+      cacheRead: 0.06
+      cacheWrite5m: 0.375
+    capabilities:
+      tools: true
+      vision: false
+    status: active
+    released: 2026-03-18
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  minimax/MiniMax-M3:
+    displayName: MiniMax-M3
+    contextWindow: 1000000
+    maxOutput: 512000
+    price:
+      input: 0.3
+      output: 1.2
+      cacheRead: 0.06
+    cliffs:
+      - aboveInputTokens: 200000
+        scope: request
+        input: 0.6
+        output: 2.4
+        cacheRead: 0.12
+      - aboveInputTokens: 512000
+        scope: request
+        input: 0.6
+        output: 2.4
+        cacheRead: 0.12
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-06-01
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

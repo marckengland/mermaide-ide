@@ -1,0 +1,27 @@
+import { execFile } from 'node:child_process';
+import { createHash,randomBytes } from 'node:crypto';
+import { mkdirSync,mkdtempSync,realpathSync,rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir,homedir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { afterEach,expect,it } from 'vitest';
+import { PROTOCOL_VERSION,RunFile } from '@mermaide/protocol';
+import { floorContext } from '@mermaide/policy';
+import { Sandbox,profileFromFloors } from '@mermaide/sandbox';
+import { startAttachBroker } from '../src/attach-broker.ts';
+import { startGitHookBroker } from '../src/git-workflow/hook-broker.ts';
+const exec=promisify(execFile),cleanups:(()=>Promise<void>|void)[]=[];afterEach(async()=>{for(const close of cleanups.splice(0).reverse())await close();});
+it.skipIf(process.platform!=='darwin')('allows a Git trigger but denies full attachment credentials and Core HTTP from the same sandbox',async()=>{
+ const root=realpathSync.native(mkdtempSync(join(tmpdir(),'mermaide-hook-authority-'))),dataDir=join(root,'data');mkdirSync(dataDir,{mode:0o700});cleanups.push(()=>rmSync(root,{recursive:true,force:true}));
+ let httpRequests=0;const server=createServer((_req,res)=>{httpRequests++;res.end('admin');});await new Promise<void>(resolve=>server.listen(0,'127.0.0.1',resolve));cleanups.push(()=>new Promise<void>(resolve=>server.close(()=>resolve())));const address=server.address();if(!address||typeof address==='string')throw Error('No fixture port');
+ const token=randomBytes(32).toString('base64url'),run=RunFile.parse({workspace:root,workspaceHash:createHash('sha256').update(root).digest('hex').slice(0,32),pid:process.pid,port:address.port,protocol:PROTOCOL_VERSION,version:'0.0.0-test',startedAt:new Date().toISOString(),tokenSha256:createHash('sha256').update(token).digest('hex')});
+ const full=await startAttachBroker({dataDir,run,token});cleanups.push(full.close);let hookCalls=0;
+ const hook=await startGitHookBroker({dataDir,run,hook:async()=>{hookCalls++;return{allowed:true,message:'limited trigger'};}});cleanups.push(hook.close);
+ const base=profileFromFloors(floorContext({workspace:root,home:homedir(),tempDirs:[root],git:{defaultBranches:()=>['main'],currentBranch:()=> 'main'}})),profile={...base,denyRead:{...base.denyRead,paths:[hook.directory]},gitHookSocket:hook.socketPath};
+ const broker=fileURLToPath(new URL('../src/git-workflow/hook-broker.ts',import.meta.url)),attach=fileURLToPath(new URL('../src/attach-broker.ts',import.meta.url));
+ const program=`import {requestGitHook} from ${JSON.stringify(broker)};import {requestAttachCredentials} from ${JSON.stringify(attach)};const input=${JSON.stringify({dataDir,run})};console.log('hook '+(await requestGitHook({...input,input:{trigger:'PreCommit',chain:[]}})).allowed);try{await requestAttachCredentials(input);process.exitCode=9;}catch{console.log('bearer blocked');}try{await fetch('http://127.0.0.1:${run.port}/admin');process.exitCode=9;}catch{console.log('http blocked');}`;
+ const sandbox=await Sandbox.detect(),wrapped=await sandbox.wrap({file:process.execPath,args:['--input-type=module','-e',program],cwd:root,env:{PATH:process.env.PATH??''}},profile,{label:'git-hook-authority'});cleanups.push(wrapped.release);
+ const result=await exec(wrapped.command,[...wrapped.args],{cwd:wrapped.cwd,env:{...wrapped.env},timeout:10000});expect(result.stdout).toBe('hook true\nbearer blocked\nhttp blocked\n');expect(hookCalls).toBe(1);expect(httpRequests).toBe(0);expect(result.stdout).not.toContain(token);expect(wrapped.sandboxed).toBe(true);
+});

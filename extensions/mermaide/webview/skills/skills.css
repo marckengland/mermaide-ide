@@ -1,0 +1,22 @@
+.skills-panel { max-width: 1200px; margin: 0 auto; }
+.skills-panel code, .skills-panel dd, .skills-panel li { overflow-wrap: anywhere; }
+.skills-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.skills-inventory { list-style: none; padding: 0; }
+.skills-inventory > li, .skills-plan { border: 1px solid var(--vscode-panel-border); padding: 12px; margin: 12px 0; }
+.skills-panel h3 { margin: 12px 0 6px; }
+.skills-panel h4 { margin: 8px 0; }
+.skills-facts { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 3fr); gap: 4px 12px; }
+.skills-facts dd { margin: 0; }
+.skills-findings p { margin: 4px 0; }
+.skills-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.skills-fields label, .skills-field { display: flex; flex-direction: column; gap: 4px; }
+.skills-form { margin-top: 24px; }
+.skills-check { display: flex; align-items: start; gap: 8px; margin: 12px 0; }
+.skills-check input { flex: 0 0 auto; }
+.skills-panel input:not([type="checkbox"]), .skills-panel select, .skills-panel textarea { box-sizing: border-box; width: 100%; min-height: 28px; padding: 4px 8px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-panel-border)); }
+.skills-panel textarea { min-height: 64px; resize: vertical; }
+.skills-panel summary { cursor: pointer; }
+.skills-diff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.skills-diff pre { max-height: 420px; overflow: auto; padding: 8px; border: 1px solid var(--vscode-panel-border); background: var(--vscode-textCodeBlock-background, var(--vscode-editor-background)); white-space: pre-wrap; overflow-wrap: anywhere; }
+.skills-changes > details { border-bottom: 1px solid var(--vscode-panel-border); padding: 8px 0; }
+@media (max-width: 700px) { .skills-fields, .skills-diff { grid-template-columns: 1fr; } .skills-facts { grid-template-columns: 1fr; } .skills-facts dd { margin-bottom: 8px; } }

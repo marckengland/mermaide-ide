@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./issues.schema.json
+# Every issue found while dogfooding the Mermaide build (task 3.10). See docs/dogfood.md.
+# `npm run dogfood:issues` checks this file, and CI runs it: a fixed issue must name a
+# regression test that exists (and, for a security bug, one in a security corpus, R51.4).
+#
+#   - id: DF-0001
+#     date: 2026-10-01
+#     severity: major          # blocker | major | minor
+#     status: fixed            # open | fixed | wontfix
+#     security: false
+#     title: Short summary
+#     description: What happened, how to reproduce it, and what the fix was.
+#     fixed: 2026-10-02
+#     regressionTests:
+#       - core/packages/engine/test/turns.test.ts::the test's name
+version: 1
+issues: []

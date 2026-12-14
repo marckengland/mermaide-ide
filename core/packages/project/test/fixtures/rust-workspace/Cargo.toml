@@ -1,0 +1,6 @@
+# A Cargo workspace with one member.
+[workspace]
+members = [
+  "crates/*",
+]
+resolver = "2"

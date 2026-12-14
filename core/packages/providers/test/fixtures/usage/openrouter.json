@@ -1,0 +1,15 @@
+{
+  "note": "OpenRouter speaks Chat Completions and adds usage.cost; tokens normalize the same way.",
+  "provider": {
+    "sdk": "openai-compatible"
+  },
+  "path": "/v1/chat/completions",
+  "body": "data: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [{\"index\": 0, \"delta\": {\"role\": \"assistant\", \"content\": \"ok\"}, \"finish_reason\": null}]}\n\ndata: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [{\"index\": 0, \"delta\": {}, \"finish_reason\": \"stop\"}]}\n\ndata: {\"id\": \"c\", \"object\": \"chat.completion.chunk\", \"created\": 1, \"model\": \"m\", \"choices\": [], \"usage\": {\"prompt_tokens\": 300, \"completion_tokens\": 10, \"total_tokens\": 310, \"cost\": 0.0012, \"prompt_tokens_details\": {\"cached_tokens\": 0}}}\n\ndata: [DONE]\n\n",
+  "expect": {
+    "input": 300,
+    "cacheRead": 0,
+    "output": 10,
+    "incomplete": false,
+    "providerCostUsd": 0.0012
+  }
+}

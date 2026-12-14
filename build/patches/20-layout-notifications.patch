@@ -1,0 +1,52 @@
+Mermaide patch 20-layout-notifications
+SPDX-License-Identifier: MIT
+Written for Mermaide; the surrounding Code-OSS source retains its MIT license.
+Source: microsoft/vscode, pinned by build/upstream.json (MIT).
+Changes: register a bounded internal command that reuses the existing native toast
+service, rechecks focus and the notification opt-out, and only displays generic text.
+No session content or arbitrary commands enter the native payload.
+
+diff --git a/src/vs/workbench/electron-browser/actions/windowActions.ts b/src/vs/workbench/electron-browser/actions/windowActions.ts
+--- a/src/vs/workbench/electron-browser/actions/windowActions.ts
++++ b/src/vs/workbench/electron-browser/actions/windowActions.ts
+@@ -14,7 +14,7 @@
+ import { ILanguageService } from '../../../editor/common/languages/language.js';
+ import { IQuickInputService, IQuickInputButton, IQuickPickItem, QuickPickInput } from '../../../platform/quickinput/common/quickInput.js';
+ import { getIconClasses } from '../../../editor/common/services/getIconClasses.js';
+-import { ICommandHandler } from '../../../platform/commands/common/commands.js';
++import { CommandsRegistry, ICommandHandler } from '../../../platform/commands/common/commands.js';
+ import { ServicesAccessor } from '../../../platform/instantiation/common/instantiation.js';
+ import { IConfigurationService } from '../../../platform/configuration/common/configuration.js';
+ import { INativeHostService, FocusMode } from '../../../platform/native/common/native.js';
+@@ -572,3 +572,31 @@
+ 		return nativeHostService.setWindowAlwaysOnTop(false, { targetWindowId: targetWindow.vscodeWindowId });
+ 	}
+ }
++
++// Mermaide: generic, opt-out OS notifications. Session content stays in the extension host.
++CommandsRegistry.registerCommand('_mermaide.notifications.show', async (accessor: ServicesAccessor, value: unknown) => {
++	const suppressed = { supported: false, clicked: false };
++	if (typeof value !== 'object' || value === null || Array.isArray(value) || Object.keys(value).sort().join(',') !== 'key,kind') {
++		return suppressed;
++	}
++	const notice = value as { kind?: unknown; key?: unknown };
++	if ((notice.kind !== 'attention' && notice.kind !== 'complete') || typeof notice.key !== 'string' || !/^[a-zA-Z0-9:_-]{1,200}$/.test(notice.key)) {
++		return suppressed;
++	}
++	const host = accessor.get(IHostService);
++	if (host.hasFocus || accessor.get(IConfigurationService).getValue<boolean>('mermaide.notifications.enabled') === false) {
++		return suppressed;
++	}
++	const result = await accessor.get(INativeHostService).showToast({
++		id: 'mermaide:' + notice.key,
++		dedupeKey: 'mermaide:' + notice.key,
++		title: 'Mermaide',
++		body: notice.kind === 'attention'
++			? localize('mermaideSessionAttention', "A Mermaide session needs your attention.")
++			: localize('mermaideSessionComplete', "A Mermaide session has completed.")
++	});
++	if (result.clicked) {
++		await host.focus();
++	}
++	return result;
++});

@@ -1,0 +1,25 @@
+import { z } from "zod";
+import { validateManifest } from "../packages/manifest.ts";
+import { publicKeyId, publicPem } from "../packages/signatures.ts";
+import { Scan } from "../packages/format.ts";
+
+export const Digest = z.string().regex(/^[a-f0-9]{64}$/);
+export const Name = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
+export const Version = z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/).max(128);
+export const Registry = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/);
+const PublicKeyPem = z.string().max(1024).startsWith("-----BEGIN PUBLIC KEY-----").refine(value => { try { return publicPem(value) === value; } catch { return false; } }, "Only canonical public Ed25519 PEM is accepted");
+export const Key = z.object({ id: Digest, key: PublicKeyPem }).strict().refine(value => { try { return value.id === publicKeyId(value.key); } catch { return false; } }, "Invalid public key identity");
+export const Publisher = z.object({ namespace: Name, keys: z.array(Key).min(1).max(10) }).strict();
+export const Settings = z.object({ format: z.literal(1), registry: Registry, baseUrl: z.string().max(2048).refine(value => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password && !url.search && !url.hash && url.href === value && value.endsWith("/"); } catch { return false; } }), marketplaceKey: PublicKeyPem }).strict();
+export type Settings = z.infer<typeof Settings>;
+export const Domain = z.string().max(253).regex(/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/);
+export const PublisherProof = z.object({ registry: Registry, namespace: Name, keyId: Digest, domain: Domain, checkedAt: z.iso.datetime(), expiresAt: z.iso.datetime() }).strict();
+export type PublisherProof = z.infer<typeof PublisherProof>;
+export const Entry = z.object({ manifest: z.unknown().transform(value => validateManifest(value)), archiveDigest: Digest, contentDigest: Digest, publisherKey: Key, scan: Scan, changelog: z.string().max(100_000), installCount: z.null(), verification: PublisherProof.nullable(), path: z.string().regex(/^packages\/[a-f0-9]{64}\.mpkg$/) }).strict();
+export type Entry = z.infer<typeof Entry>;
+export const Revocation = z.object({ publisher: Name, name: Name, version: Version, archiveDigest: Digest, reason: z.string().trim().min(1).max(1000), at: z.iso.datetime() }).strict();
+export type Revocation = z.infer<typeof Revocation>;
+const common = { format: z.literal(1), registry: Registry, sequence: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), issuedAt: z.iso.datetime(), expiresAt: z.iso.datetime() };
+export const Index = z.object({ ...common, baseUrl: Settings.shape.baseUrl, revocationsDigest: Digest, packages: z.array(Entry).max(1000) }).strict();
+export const Revocations = z.object({ ...common, entries: z.array(Revocation).max(10_000) }).strict();
+export const identity = (value: { publisher: string; name: string; version: string }) => `${value.publisher}/${value.name}@${value.version}`;

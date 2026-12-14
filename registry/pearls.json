@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "mermaide-review-kit",
+      "name": "review-kit",
+      "version": "1.0.0",
+      "description": "Review changes against requirements, inspect affected callers, and report verification evidence.",
+      "files": {
+        "PEARL.md": "---\nname: review-kit\ndisplayName: Review kit\ndescription: Review changes against requirements and report evidence.\nkeywords: [review, regression, verification]\npearlVersion: 1.0.0\nauthor: Mermaide contributors\n---\nAn authored guidance bundle. It contains no server or command hooks.\n",
+        "steering/review-evidence.md": "---\ninclusion: manual\ndescription: Evidence for a focused code review\n---\nRead the accepted requirements and affected callers. Report observable defects with file locations and a concrete failure scenario. Distinguish verified behavior from assumptions and checks that were not run.\n",
+        "skills/review-changes/SKILL.md": "---\nname: review-changes\ndescription: Review a focused change against accepted requirements and relevant callers.\ndisable-model-invocation: true\n---\n1. Read the requested behavior and the relevant diff.\n2. Inspect callers, persistence, policy boundaries, and error handling affected by the change.\n3. Run the narrowest meaningful verification available without paid provider calls.\n4. Report actionable findings with evidence. Identify any untested path. Do not change tests to hide a defect.\n"
+      }
+    }
+  ]
+}

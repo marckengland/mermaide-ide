@@ -1,0 +1,3 @@
+#!/bin/sh
+# The Gradle wrapper (a fixture: never run).
+exit 1

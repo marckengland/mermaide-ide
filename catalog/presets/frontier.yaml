@@ -1,0 +1,13 @@
+# Frontier: the most capable models for every role, whatever they cost.
+# A starting point, not a tested result (R13.5). Chains skip models you have no key for.
+version: 1
+roles:
+  default: [anthropic/claude-fable-5-1, openai/gpt-6-astra]
+  frontend: [anthropic/claude-fable-5-1, openai/gpt-6-astra, moonshot/kimi-k3]
+  backend: [openai/gpt-6-astra, anthropic/claude-fable-5-1]
+  spec: [anthropic/claude-fable-5-1, openai/gpt-6-astra]
+  review: [anthropic/claude-opus-5-5, openai/gpt-6-astra]
+  research: [google/gemini-3.1-pro-preview, anthropic/claude-sonnet-5]
+  summarize: [anthropic/claude-sonnet-5, google/gemini-3.8-flash]
+  cheap: [google/gemini-3.8-flash, openai/gpt-6-luna]
+  escalation: [openai/gpt-6-astra, anthropic/claude-fable-5-1]

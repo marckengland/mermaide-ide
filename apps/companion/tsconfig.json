@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "jsx": "react-jsx", "types": ["react", "react-native"], "lib": ["ES2024", "DOM", "DOM.Iterable"] },
+  "include": ["index.ts", "app.config.ts", "src/**/*.ts", "src/**/*.tsx", "test/**/*.ts"],
+  "exclude": ["node_modules", "ios", "android"]
+}

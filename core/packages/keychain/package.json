@@ -1,0 +1,14 @@
+{
+  "name": "@mermaide/keychain",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/protocol": "0.0.0",
+    "@napi-rs/keyring": "1.3.0"
+  }
+}

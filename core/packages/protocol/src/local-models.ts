@@ -1,0 +1,17 @@
+import { z } from "zod";
+const text = z.string().min(1).max(512), bytes = z.number().int().nonnegative().max(10 ** 15), metric = z.number().finite().nonnegative().max(10 ** 12).nullable();
+export const LocalBackend = z.enum(["cpu", "metal", "cuda", "rocm"]);
+export const LocalModelRequest = z.object({ provider: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,100}$/), contextLength: z.number().int().min(256).max(262144), backend: LocalBackend }).strict().meta({ id: "LocalModelRequest" });
+export type LocalModelRequest = z.infer<typeof LocalModelRequest>;
+export const LocalHardwareReport = z.object({ id: text, classId: text, platform: text, arch: text, cpu: z.string().max(160), cores: z.number().int().nonnegative().max(65536), totalMemoryBytes: bytes, availableMemoryBytes: bytes, supported: z.boolean(), accelerators: z.array(z.object({ name: text, backend: z.enum(["metal", "cuda", "rocm"]), memoryBytes: bytes.nullable(), availableMemoryBytes: bytes.nullable(), unified: z.boolean(), driver: z.string().max(160).nullable() }).strict()).max(8) }).strict();
+export const LocalMeasurementRecord = z.object({ hardwareId: text, hardwareClassId: text, runtimeId: text, modelId: text, modelRevision: text, quantization: text, contextLength: z.number().int().min(256).max(262144), backend: LocalBackend, at: z.iso.datetime(), status: z.enum(["ok", "failed", "unverified"]), tokensPerSecond: metric, timeToFirstTokenMs: metric, memoryBytes: bytes }).strict();
+export const LocalRecommendations = z.object({
+  sourceId: z.string().regex(/^[a-f0-9]{64}$/), hardware: LocalHardwareReport,
+  runtime: z.object({ id: text, name: text, version: text.nullable(), problem: z.enum(["unreachable", "unverified_runtime"]).nullable() }).strict(),
+  recommendations: z.array(z.object({ modelId: text, modelRevision: text, provider: text, displayName: text, parametersBillions: z.number().positive().nullable(), quantization: text, contextLength: z.number().int(), backend: LocalBackend, runtime: z.object({ id: text, name: text, version: text.nullable() }).strict(), fit: z.enum(["fits", "does_not_fit", "unknown"]), reason: z.enum(["memory", "context", "hardware", "host_memory", "metadata", "benchmark_failed"]).nullable(), memoryBytes: bytes.nullable(), availableMemoryBytes: bytes.nullable(), assumptions: z.array(z.string()).max(16), speed: z.object({ provenance: z.enum(["measured_here", "measured_matching_hardware", "calibrated_estimate", "formula_estimate", "unknown"]), tokensPerSecond: metric, timeToFirstTokenMs: metric }).strict(), installed: z.boolean(), canBenchmark: z.boolean() }).strict()).max(1024),
+}).strict().meta({ id: "LocalRecommendations" });
+export type LocalRecommendations = z.infer<typeof LocalRecommendations>;
+export const LocalBenchmarkRequest = LocalModelRequest.extend({ modelId: text, quantization: z.string().min(1).max(80), sourceId: z.string().regex(/^[a-f0-9]{64}$/), consent: z.literal(true) }).strict().meta({ id: "LocalBenchmarkRequest" });
+export type LocalBenchmarkRequest = z.infer<typeof LocalBenchmarkRequest>;
+export const LocalBenchmarkResult = z.object({ status: z.enum(["ok", "failed", "unverified"]), reason: z.enum(["runtime_failure", "invalid_metrics", "unverified_execution", "unverified_runtime"]).nullable(), measurement: LocalMeasurementRecord.nullable() }).strict().meta({ id: "LocalBenchmarkResult" });
+export type LocalBenchmarkResult = z.infer<typeof LocalBenchmarkResult>;

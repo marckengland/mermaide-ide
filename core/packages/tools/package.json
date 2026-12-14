@@ -1,0 +1,30 @@
+{
+  "name": "@mermaide/tools",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/engine": "0.0.0",
+    "@mermaide/lsp": "0.0.0",
+    "@mermaide/policy": "0.0.0",
+    "@mermaide/protocol": "0.0.0",
+    "@mermaide/sandbox": "0.0.0",
+    "@mozilla/readability": "0.6.0",
+    "@parcel/watcher": "2.6.0",
+    "@vscode/ripgrep": "1.18.0",
+    "linkedom": "0.18.13",
+    "node-pty": "1.1.0",
+    "playwright-core": "1.62.1",
+    "turndown": "7.2.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@mermaide/snapshot": "0.0.0",
+    "@mermaide/storage": "0.0.0",
+    "@types/turndown": "5.0.6"
+  }
+}

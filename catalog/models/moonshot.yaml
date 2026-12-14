@@ -1,0 +1,80 @@
+# Moonshot AI models. Imported from models.dev (MIT) by scripts/catalog-import.mjs; reviewed and committed by Mermaide maintainers.
+# Hand edits win over later imports, except price, contextWindow, and maxOutput.
+version: 1
+providers:
+  moonshot:
+    name: Moonshot AI
+    api: https://api.moonshot.ai/v1
+    sdk: openai-compatible
+    env:
+      - MOONSHOT_API_KEY
+    docs: https://platform.moonshot.ai/docs/api/chat
+models:
+  moonshot/kimi-k2.6:
+    displayName: Kimi K2.6
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 0.95
+      output: 4
+      cacheRead: 0.16
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-04-21
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  moonshot/kimi-k2.7-code:
+    displayName: Kimi K2.7 Code
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 0.95
+      output: 4
+      cacheRead: 0.19
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-06-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  moonshot/kimi-k2.7-code-highspeed:
+    displayName: Kimi K2.7 Code HighSpeed
+    contextWindow: 262144
+    maxOutput: 262144
+    price:
+      input: 1.9
+      output: 8
+      cacheRead: 0.38
+    capabilities:
+      tools: true
+      vision: true
+    status: active
+    released: 2026-06-12
+    training:
+      status: unknown
+    source: models.dev@2026-09-26
+  moonshot/kimi-k3:
+    displayName: Kimi K3
+    contextWindow: 1048576
+    maxOutput: 1048576
+    price:
+      input: 3
+      output: 15
+      cacheRead: 0.3
+    capabilities:
+      tools: true
+      vision: true
+      reasoning:
+        - low
+        - high
+        - max
+    status: active
+    released: 2026-07-16
+    training:
+      status: unknown
+    source: models.dev@2026-09-26

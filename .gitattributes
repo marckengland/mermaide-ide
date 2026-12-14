@@ -1,0 +1,23 @@
+# LF by default, including on Windows runners with core.autocrlf=true.
+* text=auto eol=lf
+
+# Preserve imported license bytes and the line endings under test.
+core/licenses/mobile/boost-1.84.0-LICENSE_1_0.txt -text
+evals/edit/fixtures/codex/scenarios/023_preserves_crlf_line_endings/** -text
+evals/edit/fixtures/codex/scenarios/024_preserves_mixed_line_endings/** -text
+
+# Binary: never normalized or diffed as text.
+*.gz binary
+*.tgz binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.wasm binary
+*.node binary

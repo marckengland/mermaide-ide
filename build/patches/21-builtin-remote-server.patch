@@ -1,0 +1,124 @@
+Mermaide patch 21-remote-server
+SPDX-License-Identifier: MIT
+Written for Mermaide; surrounding Code-OSS source retains its MIT license.
+Source: microsoft/vscode, pinned by build/upstream.json (MIT).
+Changes: omit Copilot build payloads and require the already verified Mermaide Node runtime.
+
+diff --git a/build/gulpfile.reh.ts b/build/gulpfile.reh.ts
+--- a/build/gulpfile.reh.ts
++++ b/build/gulpfile.reh.ts
+@@ -23,7 +23,7 @@
+ import { promisify } from 'util';
+ import rceditCallback from 'rcedit';
+ import { compileBuildWithManglingTask } from './gulpfile.compile.ts';
+-import { cleanExtensionsBuildTask, compileNonNativeExtensionsBuildTask, compileNativeExtensionsBuildTask, compileExtensionMediaBuildTask, compileCopilotExtensionBuildTask } from './gulpfile.extensions.ts';
++import { cleanExtensionsBuildTask, compileNonNativeExtensionsBuildTask, compileNativeExtensionsBuildTask, compileExtensionMediaBuildTask } from './gulpfile.extensions.ts';
+ import { vscodeWebResourceIncludes, createVSCodeWebFileContentMapper } from './gulpfile.vscode.web.ts';
+ import * as cp from 'child_process';
+ import crypto from 'crypto';
+@@ -31,8 +31,7 @@
+ import buildfile from './buildfile.ts';
+ import { fetchUrls } from './lib/fetch.ts';
+ import { downloadFeedPackage } from './lib/azureFeed.ts';
+-import { ensureCopilotPlatformPackage, getCopilotExcludeFilter, getCopilotRuntimePrebuildFiles, getCopilotTgrepExcludeFilter, getMxcExcludeFilter, getRipgrepExcludeFilter, prepareBuiltInCopilotRipgrepShim } from './lib/copilot.ts';
+-import { readAgentSdkResults } from './agent-sdk/common.ts';
++import { getMxcExcludeFilter, getRipgrepExcludeFilter } from './lib/copilot.ts';
+ 
+ 
+ const rcedit = promisify(rceditCallback);
+@@ -141,6 +140,11 @@
+ ];
+ 
+ function getNodeVersion() {
++	const pinned = process.env.MERMAIDE_SERVER_NODE_VERSION;
++	if (pinned) {
++		if (!/^24\.\d+\.\d+$/.test(pinned)) { throw new Error('Invalid Mermaide server Node pin'); }
++		return { nodeVersion: pinned, internalNodeVersion: undefined };
++	}
+ 	const npmrc = fs.readFileSync(path.join(REPO_ROOT, 'remote', '.npmrc'), 'utf8');
+ 	const nodeVersion = /^target="(.*)"$/m.exec(npmrc)![1];
+ 	const internalNodeVersion = /^ms_build_id="(.*)"$/m.exec(npmrc)![1];
+@@ -252,11 +256,8 @@
+ 	task.task(task.define(`node-${platform}-${arch}`, () => {
+ 		const nodePath = path.join('.build', 'node', `v${nodeVersion}`, `${platform}-${arch}`);
+ 
+-		if (!fs.existsSync(nodePath)) {
+-			util.rimraf(nodePath);
+-
+-			return nodejs(platform, arch)!
+-				.pipe(vfs.dest(nodePath));
++		if (!fs.existsSync(path.join(nodePath, platform === 'win32' ? 'node.exe' : 'node'))) {
++			throw new Error('Stage the verified Mermaide Node runtime before packaging a remote server');
+ 		}
+ 
+ 		return Promise.resolve(null);
+@@ -414,16 +415,7 @@
+ 				json.commit = commit;
+ 				json.date = readISODate(sourceFolderName);
+ 				json.version = version;
+-				// Stamp agentSdks from the per-platform results file produced
+-				// by `build/agent-sdk/produce.ts`. REH-only: REH-web is
+-				// browser-served and the agent host is node-only, so the
+-				// SDK config has no consumer there.
+-				if (type === 'reh') {
+-					const agentSdks = readAgentSdkResults();
+-					if (Object.keys(agentSdks).length > 0) {
+-						json.agentSdks = agentSdks;
+-					}
+-				}
++
+ 				return json;
+ 			}))
+ 			.pipe(es.through(function (file) {
+@@ -439,14 +431,10 @@
+ 		const dependenciesSrc = productionDependencies.map(d => path.relative(REPO_ROOT, d)).map(d => [`${d}/**`, `!${d}/**/{test,tests}/**`, `!${d}/.bin/**`]).flat();
+ 		const cleanedDeps = gulp.src(dependenciesSrc, { base: 'remote', dot: true })
+ 			// filter out unnecessary files, no source maps in server build
+-			.pipe(filter(['**', '!**/package-lock.json', '!**/*.{js,css}.map']))
++			.pipe(filter(['**', '!**/package-lock.json', '!**/*.{js,css}.map', '!**/@github/copilot*/**']))
+ 			.pipe(util.cleanNodeModules(path.join(import.meta.dirname, '.moduleignore')))
+ 			.pipe(util.cleanNodeModules(path.join(import.meta.dirname, `.moduleignore.${process.platform}`)));
+-		ensureCopilotPlatformPackage(platform, arch, 'remote/node_modules');
+-		const copilotRuntimePrebuilds = gulp.src(getCopilotRuntimePrebuildFiles(platform, arch, 'remote/node_modules'), { base: 'remote', dot: true, allowEmpty: true });
+-		const deps = es.merge(cleanedDeps, copilotRuntimePrebuilds)
+-			.pipe(filter(getCopilotExcludeFilter(platform, arch)))
+-			.pipe(filter(getCopilotTgrepExcludeFilter(platform, arch)))
++		const deps = cleanedDeps
+ 			.pipe(filter(getRipgrepExcludeFilter(platform, arch)))
+ 			.pipe(filter(getMxcExcludeFilter(arch)))
+ 			.pipe(jsFilter)
+@@ -604,16 +592,6 @@
+ 	};
+ }
+ 
+-function prepareCopilotRipgrepShimTaskREH(platform: string, arch: string, destinationFolderName: string) {
+-	return async () => {
+-		const outputDir = path.join(BUILD_ROOT, destinationFolderName);
+-		const nodeModulesDir = path.join(outputDir, 'node_modules');
+-
+-		const builtInCopilotExtensionDir = path.join(outputDir, 'extensions', 'copilot');
+-		prepareBuiltInCopilotRipgrepShim(platform, arch, builtInCopilotExtensionDir, nodeModulesDir);
+-	};
+-}
+-
+ /**
+  * @param product The parsed product.json file contents
+  */
+@@ -662,8 +640,7 @@
+ 				compileNativeExtensionsBuildTask,
+ 				task.task(`node-${platform}-${arch}`) as task.Task,
+ 				util.rimraf(path.join(BUILD_ROOT, destinationFolderName)),
+-				packageTask(type, platform, arch, sourceFolderName, destinationFolderName),
+-				prepareCopilotRipgrepShimTaskREH(platform, arch, destinationFolderName)
++				packageTask(type, platform, arch, sourceFolderName, destinationFolderName)
+ 			];
+ 
+ 			if (platform === 'win32') {
+@@ -677,7 +654,6 @@
+ 				compileBuildWithManglingTask,
+ 				cleanExtensionsBuildTask,
+ 				compileNonNativeExtensionsBuildTask,
+-				compileCopilotExtensionBuildTask,
+ 				compileExtensionMediaBuildTask,
+ 				minified ? minifyTask : bundleTask,
+ 				serverTaskCI

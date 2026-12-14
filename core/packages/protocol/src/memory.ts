@@ -1,0 +1,27 @@
+import {z} from "zod";
+import {SessionId,TurnId} from "./schemas.ts";
+export const MemoryId=z.string().regex(/^mem_[a-f0-9]{32}$/);
+export const MemoryParams=z.object({id:MemoryId});
+export const LessonDetails=z.object({trigger:z.enum(["correction","fixed-failure"]),applicability:z.string().trim().min(1).max(2000),action:z.string().trim().min(1).max(4000),verificationMethod:z.string().trim().min(1).max(2000),supersedes:z.array(MemoryId).max(20),source:z.object({sessionId:SessionId,turnId:TurnId,digest:z.string().regex(/^[a-f0-9]{64}$/),outcomeRevision:z.number().int().nonnegative(),failureTurnId:TurnId.nullable()}).strict()}).strict();
+export const MemoryOutcomeRequest=z.object({sessionId:SessionId,turnId:TurnId,outcome:z.enum(["accepted","rejected","reopened","reverted","failed"]),resolvesTurnId:TurnId.nullable().optional(),expectedRevision:z.number().int().nonnegative(),verificationMethod:z.string().trim().min(1).max(2000),evidence:z.array(z.string().trim().min(1).max(1000)).min(1).max(20)}).strict();
+export const MemoryOutcome=MemoryOutcomeRequest.omit({expectedRevision:true}).extend({revision:z.number().int().positive(),at:z.string().datetime(),sourceDigest:z.string().regex(/^[a-f0-9]{64}$/)});
+export type MemoryOutcome=z.infer<typeof MemoryOutcome>;
+export const MemoryDraft=z.object({scope:z.enum(["repo","global"]),kind:z.enum(["fact","preference","fix","lesson"]),lesson:LessonDetails.optional(),content:z.string().trim().min(1).max(8000),evidence:z.array(z.string().trim().min(1).max(1000)).min(1).max(20),strength:z.number().min(0).max(1)}).strict().refine(value=>(value.kind==="lesson")===(value.lesson!==undefined),"Lessons require structured applicability, action and evidence; other memory does not accept lesson metadata.");
+export type MemoryDraft=z.infer<typeof MemoryDraft>;
+export const MemorySettings=z.object({enabled:z.boolean(),autoLessons:z.boolean().optional(),byteBudget:z.number().int().min(256).max(65536),topK:z.number().int().min(1).max(20)}).strict();
+export type MemorySettings=z.infer<typeof MemorySettings>;
+export const MemoryRecord=z.object({id:MemoryId,revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),applications:z.number().int().nonnegative().default(0),status:z.enum(["proposed","approved","rejected","changed","invalid","unsupported"]),draft:MemoryDraft.nullable(),repo:z.string().nullable(),updated:z.string().datetime(),file:z.string().nullable()}).strict();
+export type MemoryRecord=z.infer<typeof MemoryRecord>;
+export const MemoryList=z.object({settings:MemorySettings,entries:z.array(MemoryRecord).max(200),problems:z.array(z.string()).max(20),outcomes:z.array(MemoryOutcome).max(100).default([])}).strict();
+export type MemoryList=z.infer<typeof MemoryList>;
+export const ReviewMemory=z.object({revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),decision:z.enum(["approve","reject"]),allowGlobal:z.boolean()}).strict();
+export type ReviewMemory=z.infer<typeof ReviewMemory>;
+export const EditMemory=z.object({revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/),draft:MemoryDraft}).strict();
+export const RemoveMemory=z.object({revision:z.number().int().positive(),digest:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
+export const MemoryRemoved=z.object({removed:z.boolean()}).strict();
+export const DraftMemory=z.object({sessionId:SessionId,scope:z.enum(["repo","global"]),kind:z.enum(["fact","preference","fix","lesson"]),lessonTrigger:z.enum(["correction","fixed-failure"]).optional(),supersedes:z.array(MemoryId).max(20).optional(),instruction:z.string().trim().min(1).max(2000),verified:z.boolean().default(false)}).strict();
+export const MemoryBudget=z.object({enabled:z.boolean(),usedBytes:z.number().int().nonnegative(),limitBytes:z.number().int().nonnegative(),entries:z.number().int().nonnegative()}).strict();
+export type MemoryBudget=z.infer<typeof MemoryBudget>;
+
+export const MemorySourceInfo=z.object({sessionId:SessionId,turnId:TurnId,state:z.string().max(100),outcome:MemoryOutcome.nullable()}).strict();
+export type MemorySourceInfo=z.infer<typeof MemorySourceInfo>;

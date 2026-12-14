@@ -1,0 +1,20 @@
+Mermaide patch 00-cloud-tunnel-recommendation: don't recommend the Microsoft remote-tunnels extension
+
+Ported from VSCodium/vscodium@5a73682ca091082675b10c9dc3f348c1d824d94f patches/00-tunnel-disable-recommendation.patch
+(MIT, see build/licenses/VSCodium.LICENSE), refreshed for Code-OSS 1.136.2.
+git apply ignores this header.
+
+diff --git a/src/vs/workbench/contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.ts b/src/vs/workbench/contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.ts
+index 5d9e7c58..584e9e42 100644
+--- a/src/vs/workbench/contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.ts
++++ b/src/vs/workbench/contrib/remoteTunnel/electron-browser/remoteTunnel.contribution.ts
+@@ -155,6 +155,9 @@ export class RemoteTunnelWorkbenchContribution extends Disposable implements IWo
+ 
+ 		const remoteExtension = this.serverConfiguration.extension;
+ 		const shouldRecommend = async () => {
++			if (!Boolean(remoteExtension)) {
++				return false;
++			}
+ 			if (this.storageService.getBoolean(REMOTE_TUNNEL_EXTENSION_RECOMMENDED_KEY, StorageScope.APPLICATION)) {
+ 				return false;
+ 			}

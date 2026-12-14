@@ -1,0 +1,67 @@
+#!/bin/sh
+# Local verification before every push (it stands in for PR CI until v1).
+#   - every pushed commit carries a DCO Signed-off-by (scripts/check-dco.mjs)
+#   - npm run check on every push; npm run check:full when the push updates main
+# Both are macOS-only runs (check:full has no Docker step). The Linux and Windows runs,
+# npm run check:linux and npm run check:windows, are optional and never started from here.
+# Escape hatch: SKIP_CHECKS=1 git push ...   or   git push --no-verify
+# Installed by `npm install` / `npm ci` (the prepare script sets core.hooksPath to .githooks).
+# SPDX-License-Identifier: Apache-2.0
+set -u
+
+if [ "${SKIP_CHECKS:-}" = "1" ]; then
+  echo "pre-push: SKIP_CHECKS=1, so the local checks are skipped." >&2
+  exit 0
+fi
+
+remote="${1:-origin}"
+zero="0000000000000000000000000000000000000000"
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+full=0
+pushed=0
+dco_failed=0
+# stdin: <local ref> <local sha> <remote ref> <remote sha>, one line per ref being pushed.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  # A deletion pushes nothing.
+  [ "$local_sha" = "$zero" ] && continue
+  pushed=1
+  [ "$remote_ref" = "refs/heads/main" ] && full=1
+  # Tags point at commits already checked on their branch.
+  case "$remote_ref" in refs/tags/*) continue ;; esac
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+    base="$remote_sha"
+  elif git rev-parse --verify -q "refs/remotes/$remote/main" >/dev/null; then
+    base="$(git merge-base "refs/remotes/$remote/main" "$local_sha")"
+  else
+    echo "pre-push: no base to compare $remote_ref against, so its DCO check is skipped." >&2
+    continue
+  fi
+  if ! node scripts/check-dco.mjs "$base..$local_sha"; then
+    dco_failed=1
+  fi
+done
+
+[ "$pushed" = "1" ] || exit 0
+if [ "$dco_failed" = "1" ]; then
+  echo "pre-push: the push was stopped because a commit isn't signed off." >&2
+  exit 1
+fi
+
+# Validation runs Git in this worktree and in disposable repositories. Let each
+# command discover its own repository instead of inheriting the push's GIT_DIR.
+local_vars=$(git rev-parse --local-env-vars) || exit 1
+for name in $local_vars; do unset "$name"; done
+
+if [ "$full" = "1" ]; then
+  echo "pre-push: the push updates main, so running npm run check:full (macOS)." >&2
+  npm run check:full
+else
+  npm run check
+fi
+status=$?
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: the checks failed, so the push was stopped. Fix them, or skip with SKIP_CHECKS=1 (say why)." >&2
+fi
+exit "$status"

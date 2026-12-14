@@ -1,0 +1,74 @@
+{
+  "$comment": "Reviewed exceptions to the dependency policy (Requirement 46). Each entry names one exact package@version, the rule it's excepted from (exact-pin, stable, age, deprecated, archived, registry), and why. Security fixes may skip the age rule with rule \"age\". prereleaseTransitive lists pre-release packages that arrive through other dependencies, each with a justification.",
+  "exceptions": [
+    {
+      "package": "undici",
+      "version": "8.12.3",
+      "rule": "age",
+      "reason": "Security update under R46.2: fixes the affected 8.x line, including TLS validation bypass GHSA-2m5v-pch6-74hx and redirect credential disclosure GHSA-4w7w-5xrc-9h26. The 8.12 release line is younger than 30 days; exact pin, stable-release, license, and audit checks still apply. Reviewed 2026-11-02."
+    },
+    {
+      "package": "mermaid",
+      "version": "12.2.0",
+      "rule": "age",
+      "reason": "Security update under R46.2: Mermaid 11 pins KaTeX to vulnerable ^0.16.47; Mermaid 12.2 permits patched KaTeX >=0.18.2 for GHSA-238p-pmpm-9mq7 without an unsupported transitive override. The 12.2 release line is younger than 30 days; exact pin, stable-release, license, and audit checks still apply. Reviewed 2026-11-02."
+    },
+    {
+      "package": "expo",
+      "version": "58.0.23",
+      "rule": "age",
+      "reason": "User-approved R46.2 security upgrade for task 18.1, reviewed 2026-11-04: Expo 57 brings affected Zod/deepmerge/glob/minimatch toolchain paths (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Expo 58.0.23 and its published matching native module/React Native pins remove those paths together with scoped patched glob/minimatch overrides; isolated exact-set audit reports zero vulnerabilities. This matching security upgrade includes release lines/majors younger than the normal age gates. Exact stable pins, license, deprecation, archive, and other dependency checks remain enforced. See docs/superpowers/plans/2026-11-04-companion-security-update.md."
+    },
+    {
+      "package": "react-native",
+      "version": "0.88.1",
+      "rule": "age",
+      "reason": "User-approved R46.2 security upgrade for task 18.1, reviewed 2026-11-04: Expo 57 brings affected Zod/deepmerge/glob/minimatch toolchain paths (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Expo 58.0.23 and its published matching native module/React Native pins remove those paths together with scoped patched glob/minimatch overrides; isolated exact-set audit reports zero vulnerabilities. This matching security upgrade includes release lines/majors younger than the normal age gates. Exact stable pins, license, deprecation, archive, and other dependency checks remain enforced. See docs/superpowers/plans/2026-11-04-companion-security-update.md."
+    },
+    {
+      "package": "expo-camera",
+      "version": "58.0.14",
+      "rule": "age",
+      "reason": "User-approved R46.2 security upgrade for task 18.1, reviewed 2026-11-04: Expo 57 brings affected Zod/deepmerge/glob/minimatch toolchain paths (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Expo 58.0.23 and its published matching native module/React Native pins remove those paths together with scoped patched glob/minimatch overrides; isolated exact-set audit reports zero vulnerabilities. This matching security upgrade includes release lines/majors younger than the normal age gates. Exact stable pins, license, deprecation, archive, and other dependency checks remain enforced. See docs/superpowers/plans/2026-11-04-companion-security-update.md."
+    },
+    {
+      "package": "expo-notifications",
+      "version": "58.1.8",
+      "rule": "age",
+      "reason": "User-approved R46.2 security upgrade for task 18.1, reviewed 2026-11-04: Expo 57 brings affected Zod/deepmerge/glob/minimatch toolchain paths (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Expo 58.0.23 and its published matching native module/React Native pins remove those paths together with scoped patched glob/minimatch overrides; isolated exact-set audit reports zero vulnerabilities. This matching security upgrade includes release lines/majors younger than the normal age gates. Exact stable pins, license, deprecation, archive, and other dependency checks remain enforced. See docs/superpowers/plans/2026-11-04-companion-security-update.md."
+    },
+    {
+      "package": "expo-secure-store",
+      "version": "58.0.2",
+      "rule": "age",
+      "reason": "User-approved R46.2 security upgrade for task 18.1, reviewed 2026-11-04: Expo 57 brings affected Zod/deepmerge/glob/minimatch toolchain paths (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Expo 58.0.23 and its published matching native module/React Native pins remove those paths together with scoped patched glob/minimatch overrides; isolated exact-set audit reports zero vulnerabilities. This matching security upgrade includes release lines/majors younger than the normal age gates. Exact stable pins, license, deprecation, archive, and other dependency checks remain enforced. See docs/superpowers/plans/2026-11-04-companion-security-update.md."
+    },
+    {
+      "package": "expo-crypto",
+      "version": "58.0.7",
+      "rule": "age",
+      "reason": "User-approved R46.2 security upgrade for task 18.1, reviewed 2026-11-04: Expo 57 brings affected Zod/deepmerge/glob/minimatch toolchain paths (GHSA-mrhx-c7xc-m3w5, GHSA-gcqx-w48m-w2h4, GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249). Expo 58.0.23 and its published matching native module/React Native pins remove those paths together with scoped patched glob/minimatch overrides; isolated exact-set audit reports zero vulnerabilities. This matching security upgrade includes release lines/majors younger than the normal age gates. Exact stable pins, license, deprecation, archive, and other dependency checks remain enforced. See docs/superpowers/plans/2026-11-04-companion-security-update.md."
+    }
+  ],
+  "prereleaseTransitive": [
+    {
+      "package": "gensync",
+      "version": "1.0.0-beta.2",
+      "reason": "Expo 57.0.26 uses the Babel toolchain; the locked @babel/core 7.29.7 requires gensync ^1.0.0-beta.2. This MIT version was published 2020-10-27, is not deprecated, and has no compatible stable 1.x release (the published stable line is 0.1.0). Retain the upstream dependency rather than override it to an incompatible API. This exact transitive prerelease exception does not relax direct stable pins, licenses, or other dependency checks. Reviewed 2026-11-04 for task 18.1."
+    }
+  ],
+  "upstream": [
+    {
+      "package": "node-pty",
+      "version": "1.2.0-beta (the Code-OSS pin's)",
+      "source": "Code-OSS, for the editor's integrated terminal",
+      "reason": "Code-OSS pins it; the Agent Core doesn't use it and ships its own node-pty 1.1.0 (the npm `latest` tag), because the Core also runs headless outside the IDE (design: technology stack)."
+    },
+    {
+      "package": "@vscode/ripgrep",
+      "version": "the Code-OSS pin's",
+      "source": "Code-OSS, for workspace search",
+      "reason": "Code-OSS pins it; the Agent Core ships @vscode/ripgrep 1.18.0's binary for its grep and glob tools, for the same reason."
+    }
+  ]
+}

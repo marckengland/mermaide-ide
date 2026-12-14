@@ -1,0 +1,5 @@
+{
+  "hooks": [
+    { "name": "Lint on save", "trigger": "PostFileSave", "matcher": "\\.ts$", "action": { "type": "command", "command": "npm run lint" } }
+  ]
+}

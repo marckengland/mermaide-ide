@@ -1,0 +1,57 @@
+{"direction":"client","method":"initialize","client":{"name":"JetBrains.IntelliJ IDEA","version":"2026.2.4"}}
+{"direction":"agent","method":"initialize","protocolVersion":1}
+{"direction":"client","method":"session/new"}
+{"direction":"agent","method":"session/new"}
+{"direction":"client","method":"session/set_config_option","mode":"vibe"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/prompt"}
+{"direction":"agent","method":"session/update","update":"agent_message_chunk","fixtureReply":true}
+{"direction":"agent","method":"session/update","update":"usage_update","usage":{"used":2687,"size":10000,"output":4}}
+{"direction":"agent","method":"session/prompt","stopReason":"end_turn"}
+{"direction":"client","method":"session/set_config_option","mode":"plan"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/set_config_option","mode":"spec"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/set_config_option","mode":"bugfix"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/set_config_option","mode":"vibe"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/set_config_option","mode":"vibe"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/prompt"}
+{"direction":"client","method":"session/cancel"}
+{"direction":"agent","method":"session/update","update":"agent_message_chunk","fixtureReply":false}
+{"direction":"agent","method":"session/prompt","stopReason":"cancelled"}
+{"direction":"client","method":"initialize","client":{"name":"JetBrains.IntelliJ IDEA","version":"2026.2.4"}}
+{"direction":"agent","method":"initialize","protocolVersion":1}
+{"direction":"client","method":"session/new"}
+{"direction":"agent","method":"session/new"}
+{"direction":"client","method":"session/set_config_option","mode":"vibe"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/prompt"}
+{"direction":"agent","method":"session/request_permission"}
+{"direction":"agent","method":"session/update","update":"usage_update","usage":{"used":2689,"size":10000,"output":4}}
+{"direction":"client","method":"session/request_permission"}
+{"direction":"agent","method":"session/update","update":"tool_call","status":"in_progress"}
+{"direction":"agent","method":"session/update","update":"tool_call","status":"in_progress"}
+{"direction":"agent","method":"session/update","update":"tool_call","status":"completed"}
+{"direction":"agent","method":"session/update","update":"agent_message_chunk","fixtureReply":true}
+{"direction":"agent","method":"session/update","update":"usage_update","usage":{"used":2796,"size":10000,"output":4}}
+{"direction":"agent","method":"session/prompt","stopReason":"end_turn"}
+{"direction":"client","method":"initialize","client":{"name":"JetBrains.IntelliJ IDEA","version":"2026.2.4"}}
+{"direction":"agent","method":"initialize","protocolVersion":1}
+{"direction":"client","method":"session/new"}
+{"direction":"agent","method":"session/new"}
+{"direction":"client","method":"initialize","client":{"name":"JetBrains.IntelliJ IDEA","version":"2026.2.4"}}
+{"direction":"agent","method":"initialize","protocolVersion":1}
+{"direction":"client","method":"session/load"}
+{"direction":"agent","method":"session/update","update":"user_message_chunk","fixtureReply":false}
+{"direction":"agent","method":"session/update","update":"tool_call","status":"completed"}
+{"direction":"agent","method":"session/update","update":"agent_message_chunk","fixtureReply":true}
+{"direction":"agent","method":"session/load"}
+{"direction":"client","method":"session/set_config_option","mode":"vibe"}
+{"direction":"agent","method":"session/set_config_option"}
+{"direction":"client","method":"session/prompt"}
+{"direction":"agent","method":"session/update","update":"agent_message_chunk","fixtureReply":true}
+{"direction":"agent","method":"session/update","update":"usage_update","usage":{"used":2836,"size":10000,"output":4}}
+{"direction":"agent","method":"session/prompt","stopReason":"end_turn"}

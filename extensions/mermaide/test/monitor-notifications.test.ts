@@ -1,0 +1,10 @@
+import {afterEach,expect,it,vi} from "vitest";
+import type {EventEnvelope} from "@mermaide/protocol";
+const ui=vi.hoisted(()=>({enabled:true,warning:vi.fn(async()=>"Open monitor session"),open:vi.fn(async(_id:string)=>undefined)}));
+vi.mock("vscode",()=>({window:{showWarningMessage:ui.warning},workspace:{getConfiguration:()=>({get:()=>ui.enabled})},l10n:{t:(text:string)=>text}}));
+import {createMonitorNotifications} from "../src/notifications/monitors.ts";
+afterEach(()=>{vi.clearAllMocks();ui.enabled=true;});
+const now=Date.UTC(2026,10,6),sessionId="ses_00000000000000000000000000";
+const event=():EventEnvelope=>({seq:1,schemaVersion:1,at:new Date(now).toISOString(),type:"monitor.attention",data:{monitorId:"mon_"+"a".repeat(32),runId:"monitor:private-id",sessionId,reason:"triggered"}});
+it("shows one generic monitor notification and opens its session without approving or running work",async()=>{const show=createMonitorNotifications(ui.open,()=>now);await show(event());await show({...event(),seq:2});expect(ui.warning).toHaveBeenCalledExactlyOnceWith("A monitor needs your attention.","Open monitor session");expect(ui.open).toHaveBeenCalledExactlyOnceWith(sessionId);expect(JSON.stringify(ui.warning.mock.calls)).not.toContain("private");});
+it("respects opt-out and ignores historical or invalid monitor events",async()=>{const show=createMonitorNotifications(ui.open,()=>now);ui.enabled=false;await show(event());ui.enabled=true;await show({...event(),at:new Date(now-1).toISOString()});await show({...event(),data:{reason:"failed"}});expect(ui.warning).not.toHaveBeenCalled();});

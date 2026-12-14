@@ -1,0 +1,39 @@
+.budget-controls { margin: 16px 0; }
+.budget-controls summary { cursor: pointer; }
+.budget-form { display: grid; grid-template-columns: minmax(8em, max-content) minmax(8em, 24em); gap: 8px 12px; margin: 16px 0; align-items: center; }
+.budget-form h3, .budget-form .row-actions, .budget-form .budget-enabled { grid-column: 1 / -1; }
+.budget-controls input:not([type="checkbox"]), .budget-controls select {
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-editorWidget-border, transparent));
+  padding: 5px 8px;
+  font: inherit;
+  min-width: 0;
+}
+.budget-controls button {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 1px solid var(--vscode-button-border, transparent);
+  padding: 5px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.budget-controls button:hover { background: var(--vscode-button-hoverBackground); }
+.budget-controls button:disabled { opacity: 0.5; cursor: default; }
+.budget-controls :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+@media (max-width: 480px) { .budget-form { grid-template-columns: minmax(0, 1fr); } }
+.billing-controls { margin: 16px 0; overflow-wrap: anywhere; }
+.billing-controls summary { cursor: pointer; }
+.billing-controls label { display: block; margin: 10px 0 4px; }
+.billing-controls input:not([type="checkbox"]), .billing-controls select, .billing-controls textarea {
+  display: block; box-sizing: border-box; width: 100%; max-width: 42em; min-width: 0;
+  color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-editorWidget-border, transparent)); padding: 5px 8px; font: inherit;
+}
+.billing-controls textarea { min-height: 6em; resize: vertical; }
+.billing-controls input[type="file"] { overflow: hidden; }
+.billing-controls button { color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 1px solid var(--vscode-button-border, transparent); padding: 5px 10px; margin: 8px 8px 8px 0; font: inherit; cursor: pointer; }
+.billing-controls button:hover { background: var(--vscode-button-hoverBackground); }
+.billing-controls button:disabled { opacity: .5; cursor: default; }
+.billing-controls :focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.billing-controls .table-wrap { overflow-x: auto; }

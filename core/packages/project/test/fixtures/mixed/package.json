@@ -1,0 +1,6 @@
+{
+  "name": "mixed",
+  "private": true,
+  "scripts": { "test": "jest", "lint": "eslint ." },
+  "devDependencies": { "jest": "30.0.0" }
+}

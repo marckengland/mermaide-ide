@@ -1,0 +1,44 @@
+{
+  "linux-keyutils@0.2.5": {
+    "file": "core/licenses/native/linux-keyutils-0.2.5.LICENSE",
+    "sha256": "9d6dc8bab6e7a23ec4cc091523ffdce80403092adacd48eed905f2ff7e427666",
+    "vcsCommit": "7b508d396669fd046136e9928283b2eca4bd7bf6",
+    "source": "https://github.com/landhb/linux-keyutils/commit/179685688da97cecb30aa34ff22bb586cf628496",
+    "reason": "The 0.2.5 crate omits license files. Upstream added both original texts for the existing Apache-2.0 OR MIT grant in this follow-up commit."
+  },
+  "napi-build@2.3.1": {
+    "file": "core/licenses/native/napi-build-2.3.1.LICENSE",
+    "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215",
+    "vcsCommit": "67e711d69b7e681807d157ea85cf8173fd923537",
+    "source": "https://raw.githubusercontent.com/napi-rs/napi-rs/67e711d69b7e681807d157ea85cf8173fd923537/LICENSE",
+    "reason": "Published crate omits the workspace LICENSE. Exact crate vcs commit identifies this unchanged repository license."
+  },
+  "napi@3.8.6": {
+    "file": "core/licenses/native/napi-3.8.6.LICENSE",
+    "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215",
+    "vcsCommit": "5ed87dd7e930961e9273f95cd0ed77c2da967bc1",
+    "source": "https://raw.githubusercontent.com/napi-rs/napi-rs/5ed87dd7e930961e9273f95cd0ed77c2da967bc1/LICENSE",
+    "reason": "Published crate omits the workspace LICENSE. Exact crate vcs commit identifies this unchanged repository license."
+  },
+  "napi-derive@3.5.5": {
+    "file": "core/licenses/native/napi-derive-3.5.5.LICENSE",
+    "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215",
+    "vcsCommit": "5ed87dd7e930961e9273f95cd0ed77c2da967bc1",
+    "source": "https://raw.githubusercontent.com/napi-rs/napi-rs/5ed87dd7e930961e9273f95cd0ed77c2da967bc1/LICENSE",
+    "reason": "Published crate omits the workspace LICENSE. Exact crate vcs commit identifies this unchanged repository license."
+  },
+  "napi-derive-backend@5.0.4": {
+    "file": "core/licenses/native/napi-derive-backend-5.0.4.LICENSE",
+    "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215",
+    "vcsCommit": "5ed87dd7e930961e9273f95cd0ed77c2da967bc1",
+    "source": "https://raw.githubusercontent.com/napi-rs/napi-rs/5ed87dd7e930961e9273f95cd0ed77c2da967bc1/LICENSE",
+    "reason": "Published crate omits its workspace LICENSE. Exact crate vcs commit identifies this unchanged repository text."
+  },
+  "napi-sys@3.2.1": {
+    "file": "core/licenses/native/napi-sys-3.2.1.LICENSE",
+    "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215",
+    "vcsCommit": "be4b16ca00aa2cecd19be6ffe6de59495b471b14",
+    "source": "https://raw.githubusercontent.com/napi-rs/napi-rs/be4b16ca00aa2cecd19be6ffe6de59495b471b14/LICENSE",
+    "reason": "Published crate omits its workspace LICENSE. Exact crate vcs commit identifies this unchanged repository text."
+  }
+}

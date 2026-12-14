@@ -1,0 +1,22 @@
+{
+  "name": "@mermaide/specs",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/config": "0.0.0",
+    "@mermaide/policy": "0.0.0",
+    "@mermaide/project": "0.0.0",
+    "@mermaide/protocol": "0.0.0"
+  },
+  "devDependencies": {
+    "@mermaide/engine": "0.0.0",
+    "@mermaide/hooks": "0.0.0",
+    "@mermaide/sandbox": "0.0.0",
+    "@mermaide/storage": "0.0.0"
+  }
+}

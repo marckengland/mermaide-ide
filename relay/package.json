@@ -1,0 +1,13 @@
+{
+  "name": "@mermaide/relay",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": { "start": "node src/main.ts" },
+  "dependencies": {
+    "@mermaide/companion": "0.0.0",
+    "fastify": "5.12.7",
+    "zod": "4.6.7"
+  }
+}

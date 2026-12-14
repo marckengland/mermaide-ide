@@ -1,0 +1,15 @@
+{
+  "name": "@mermaide/storage",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@mermaide/protocol": "0.0.0",
+    "better-sqlite3": "13.0.3",
+    "zod": "4.6.7"
+  }
+}

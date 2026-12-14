@@ -1,0 +1,13 @@
+{
+  "note": "Gemini: promptTokenCount includes cachedContentTokenCount, which is subtracted.",
+  "provider": {
+    "sdk": "google"
+  },
+  "path": "/v1beta/models/m:streamGenerateContent?alt=sse",
+  "body": "data: {\"candidates\": [{\"content\": {\"parts\": [{\"text\": \"ok\"}], \"role\": \"model\"}, \"finishReason\": \"STOP\", \"index\": 0}], \"usageMetadata\": {\"promptTokenCount\": 5000, \"candidatesTokenCount\": 40, \"thoughtsTokenCount\": 10, \"totalTokenCount\": 5050, \"cachedContentTokenCount\": 4096}}\n\n",
+  "expect": {
+    "input": 904,
+    "cacheRead": 4096,
+    "incomplete": false
+  }
+}

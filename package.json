@@ -1,0 +1,97 @@
+{
+  "name": "mermaide",
+  "private": true,
+  "description": "Mermaide: a bring-your-own-model, agent-first IDE.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.21.0 <25"
+  },
+  "packageManager": "npm@11.19.0",
+  "workspaces": [
+    "core/packages/*",
+    "extensions/*",
+    "relay",
+    "apps/*"
+  ],
+  "scripts": {
+    "prepare": "node scripts/install-hooks.mjs",
+    "check": "node scripts/check.mjs",
+    "check:full": "node scripts/check.mjs --full",
+    "check:linux": "node scripts/check.mjs --linux",
+    "check:windows": "node scripts/check-windows.mjs",
+    "test": "node --test \"scripts/test/**/*.test.mjs\"",
+    "check:dco": "node scripts/check-dco.mjs",
+    "check:licenses": "node scripts/check-licenses.mjs",
+    "check:deps": "node scripts/deps-policy.mjs",
+    "deps:inventory": "node scripts/deps-inventory.mjs",
+    "fetch:node": "node build/scripts/fetch-node.mjs",
+    "schemas:build": "node scripts/build-schemas.mjs",
+    "validate:config": "node scripts/validate-config.mjs",
+    "build:core": "node core/build.mjs",
+    "typecheck": "tsc -p tsconfig.json && tsc -p extensions/mermaide/webview/tsconfig.json && tsc -p extensions/mermaide/test/webview/tsconfig.json && npm run typecheck --workspace @mermaide/companion-app",
+    "test:core": "vitest run",
+    "test:os-keychain": "node scripts/test-os-keychain.mjs",
+    "check:ported": "node scripts/check-ported.mjs",
+    "build:ide": "node build/scripts/build.mjs",
+    "verify:ide": "node build/scripts/verify-build.mjs",
+    "package:ide": "node build/scripts/package.mjs",
+    "check:patches": "node build/scripts/apply-patches.mjs --check",
+    "check:recommendations": "node build/scripts/verify-recommendations.mjs",
+    "build:extension": "node extensions/mermaide/build.mjs",
+    "test:webviews": "node extensions/mermaide/build.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON extensions/mermaide/test/a11y/webviews.mjs",
+    "l10n:export": "node scripts/l10n-export.mjs",
+    "l10n:check": "node scripts/l10n-export.mjs --check",
+    "catalog:build": "node scripts/catalog-build.mjs",
+    "catalog:check": "node scripts/catalog-build.mjs --check",
+    "catalog:import": "node scripts/catalog-import.mjs",
+    "smoke:providers": "node core/packages/providers/test/live/smoke.ts",
+    "dogfood:issues": "node scripts/dogfood-issues.mjs",
+    "dogfood:gate": "node scripts/dogfood-gate.mjs",
+    "eval:spec": "node evals/spec/run.ts",
+    "eval:security": "node evals/security/run.ts",
+    "eval:acp": "node evals/acp/run.mjs",
+    "eval:acp:prepare": "node evals/acp/prepare.mjs",
+    "eval:edit": "node evals/edit/run.ts",
+    "eval:prompts": "node evals/prompts/run.ts",
+    "native:prepare": "node build/scripts/native-inputs.mjs",
+    "build:native": "node build/scripts/build-native.mjs",
+    "check:apis": "node scripts/sdk-compat.mjs",
+    "registry:build": "node scripts/build-registry.mjs",
+    "eval:chat": "node evals/chat/run.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@playwright/test": "1.62.1",
+    "@types/better-sqlite3": "7.6.13",
+    "@types/node": "24.13.6",
+    "@types/semver": "7.8.0",
+    "@types/vscode": "1.134.0",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "axe-core": "4.13.0",
+    "esbuild": "0.28.2",
+    "fast-check": "4.9.0",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "@expo/cli": {
+      "glob": "14.0.6"
+    },
+    "@expo/fingerprint": {
+      "glob": "14.0.6",
+      "minimatch": "11.0.10"
+    }
+  },
+  "allowScripts": {
+    "better-sqlite3@13.0.3": true,
+    "esbuild@0.28.2": true,
+    "fsevents": false,
+    "node-pty@1.1.0": true,
+    "@parcel/watcher": false,
+    "tree-sitter-bash": false
+  },
+  "version": "0.0.0"
+}

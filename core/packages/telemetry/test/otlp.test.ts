@@ -1,0 +1,25 @@
+import { mkdtempSync,rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Catalog } from '@mermaide/catalog';
+import { afterEach,expect,it } from 'vitest';
+import { openDatabase } from '@mermaide/storage';
+import { openTelemetryStore,priceCall } from '../src/index.ts';
+import { otlpSnapshot } from '../src/otlp.ts';
+const cleanup:(()=>void)[]=[];afterEach(()=>{for(const f of cleanup.splice(0).reverse())f();});
+it('exports cumulative GenAI metrics with inclusive token totals, subset counters, unknown omission and no private record data',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'metrics-'));cleanup.push(()=>rmSync(dir,{recursive:true,force:true}));const path=join(dir,'telemetry.db'),store=openTelemetryStore(path);cleanup.push(()=>store.close());const db=openDatabase(path);cleanup.push(()=>{db.close();});
+ const catalog=new Catalog({bundled:{version:1,providers:{acme:{sdk:'openai-compatible'}},models:{'acme/model':{price:{input:1,output:1,cacheRead:0.1,cacheWrite5m:1}}}}});
+ const usage={at:'2026-11-05T00:00:00.000Z',sessionId:'private-session-canary',turnId:'trn_00000000000000000000000001',step:1,model:'acme/model',provider:'acme',input:100,output:20,cacheRead:30,cacheWrite:10,cacheWrite5m:10,cacheWrite1h:0,reasoning:5,finishReason:'stop',incomplete:false,latencyMs:2000,providerCostUsd:null,raw:{private:'secret-canary'}};
+ store.record(priceCall({catalog,workspaceHash:'a'.repeat(32),usage}));store.record(priceCall({catalog,workspaceHash:'a'.repeat(32),usage:{...usage,input:null,cacheRead:null,cacheWrite:null,cacheWrite5m:null,cacheWrite1h:null,output:null,reasoning:null,latencyMs:null,incomplete:true}}));store.record(priceCall({catalog,workspaceHash:'b'.repeat(32),usage}));
+ const result=otlpSnapshot(db,'a'.repeat(32),Date.parse(usage.at)+1000),metrics=result.payload.resourceMetrics[0]!.scopeMetrics[0]!.metrics;
+ expect(result.calls).toBe(2);const metric=(name:string)=>metrics.find(m=>m.name===name)!;
+ expect(metric('gen_ai.client.inference.usage.input_tokens').sum?.dataPoints[0]?.asDouble).toBe(140);
+ expect(metric('gen_ai.client.inference.usage.output_tokens').sum?.dataPoints[0]?.asDouble).toBe(20);
+ expect(metric('gen_ai.client.inference.usage.reasoning.output_tokens').sum?.dataPoints[0]?.asDouble).toBe(5);
+ expect(metric('gen_ai.client.inference.operation.input_tokens').histogram).toMatchObject({aggregationTemporality:2,dataPoints:[{count:'1',sum:140,bucketCounts:expect.any(Array)}]});
+ expect(metric('gen_ai.client.operation.duration').histogram?.dataPoints[0]?.sum).toBe(2);
+ expect(metric('mermaide.usage.incomplete_calls').sum?.dataPoints[0]?.asDouble).toBe(1);
+ const text=JSON.stringify(result.payload);expect(text).not.toMatch(/secret-canary|private-session-canary|raw_usage|workspace_hash|turn_id/);
+ expect(text).toContain('1793836800000000000');expect(otlpSnapshot(db,'a'.repeat(32),Date.parse(usage.at)+1000)).toEqual(result);
+});

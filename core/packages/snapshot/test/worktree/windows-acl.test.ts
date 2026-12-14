@@ -1,0 +1,30 @@
+import { execFile } from "node:child_process";
+import path from "node:path";
+import { promisify } from "node:util";
+import { expect, it } from "vitest";
+import { WorktreeManager } from "../../src/worktree/manager.ts";
+import { fixture } from "./fixture.ts";
+
+const execute = promisify(execFile);
+const everyone = "*S-1-1-0";
+const icacls = (file: string, ...args: string[]) => execute(path.join(process.env.SystemRoot!, "System32", "icacls.exe"), [file, ...args], { windowsHide: true });
+
+it.runIf(process.platform === "win32")("rechecks the Windows ACL and refuses a new grant to other users", async () => {
+  const h = await fixture();
+  const worktrees = path.join(h.dataDir, "worktrees");
+  try {
+    await expect(h.manager.list()).resolves.toEqual([]);
+    // An inherit-only grant can expose files created beneath an apparently private directory.
+    await icacls(worktrees, "/grant", `${everyone}:(OI)(CI)(IO)W`);
+    try {
+      const expected = { code: "unsafe", message: expect.stringContaining("grants access to another Windows principal") };
+      await expect(h.manager.configure({ concurrency: 1, basePort: 3000 })).rejects.toMatchObject(expected);
+      await expect(WorktreeManager.open(h.input).then(manager => manager.close())).rejects.toMatchObject(expected);
+    } finally {
+      await icacls(worktrees, "/remove:g", everyone);
+    }
+    await expect(h.manager.settings()).resolves.toEqual({ concurrency: 3, basePort: 3000 });
+  } finally {
+    await h.dispose();
+  }
+});

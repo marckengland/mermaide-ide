@@ -1,0 +1,8 @@
+{
+  "PCRE2@10.46": {
+    "license": "BSD-3-Clause WITH PCRE2-exception",
+    "file": "core/licenses/native/pcre2-10.46.LICENSE",
+    "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a",
+    "source": "https://raw.githubusercontent.com/PCRE2Project/pcre2/b2bd4254b379b9d7dc9a3dda060a7e27009ccdff/LICENCE.md"
+  }
+}
