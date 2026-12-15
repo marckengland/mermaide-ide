@@ -11,6 +11,11 @@ const marker = "\n\n--- Mermaide patched Code-OSS dependency notices ---\n";
 const original = readFileSync(file, "utf8");
 if (!original.trim()) throw new Error("Original Code-OSS notices are missing.");
 const patched = ["shell-quote", "ip-address", "undici", "@anthropic-ai/sdk", "adm-zip", "axios", "follow-redirects", "katex", "tar", "uuid", "ws", "chrome-remote-interface/node_modules/ws", "zod"];
-const entries = collectBundledNoticeEntries({ root, inputs: patched.map(name => "node_modules/" + name + "/package.json") });
+const inputs = [
+  ...patched.map(name => "node_modules/" + name + "/package.json"),
+  "extensions/npm/node_modules/brace-expansion/package.json",
+  "extensions/npm/node_modules/js-yaml/package.json",
+];
+const entries = collectBundledNoticeEntries({ root, inputs });
 const boundary = original.indexOf(marker), upstream = boundary < 0 ? original : original.slice(0, boundary);
 writeFileSync(file, upstream + marker + renderBundledNotices(entries));

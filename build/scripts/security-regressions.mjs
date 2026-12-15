@@ -1,6 +1,7 @@
 // Characterize the advisory boundaries in the actual installed or packaged dependency tree.
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { createRequire } from "node:module";
@@ -45,6 +46,23 @@ for (const [index, directory] of directories.entries()) {
       const metadata = require("./" + name + "/package.json"), terms = readFileSync(join(directory, name, "LICENSE"), "utf8");
       assert.ok(notices.includes("--- " + metadata.name + "@" + metadata.version + " / LICENSE ---"), name + " identity");
       assert.ok(terms.trim() && notices.includes(terms), name + " original license");
+    }
+  });
+  if (directory.endsWith(".asar")) test("the bundled npm extension contains the patched sources and their notices", () => {
+    const app = dirname(directory);
+    const notices = readFileSync(join(app, "ThirdPartyNotices.txt"), "utf8");
+    const map = JSON.parse(readFileSync(join(app, "extensions", "npm", "dist", "npmMain.js.map"), "utf8"));
+    // These hashes come from the integrity-checked npm tarballs pinned for the extension.
+    const packages = [
+      { id: "brace-expansion@2.1.7", source: "brace-expansion/index.js", sha256: "e29eb4a5a3a589c7fd88f1dc9e80220961acd3a6f2e40b485949c1f0174f3847" },
+      { id: "js-yaml@3.15.2", source: "js-yaml/lib/js-yaml/loader.js", sha256: "8e4ed747ed7d61600bc638db7a815c6833752c7d51cd63d0ed3d7ba874e4f166" },
+    ];
+    for (const { id, source, sha256 } of packages) {
+      const index = map.sources.findIndex(file => file.replaceAll("\\", "/") === "../node_modules/" + source);
+      const content = map.sourcesContent[index];
+      assert.equal(typeof content, "string", id + " source is missing from the bundled npm extension");
+      assert.equal(createHash("sha256").update(content).digest("hex"), sha256, id + " bundled source hash");
+      assert.ok(notices.includes("--- " + id + " / LICENSE ---"), id + " original license notice");
     }
   });
   test(`dependency tree ${index + 1}: quoting rejects line terminators after a shell comment`, () => {
