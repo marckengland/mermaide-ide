@@ -48,20 +48,14 @@ for (const [index, directory] of directories.entries()) {
       assert.ok(terms.trim() && notices.includes(terms), name + " original license");
     }
   });
-  if (directory.endsWith(".asar")) test("the bundled npm extension contains the patched sources and their notices", () => {
+  if (directory.endsWith(".asar")) test("the npm extension ships the reviewed JavaScript bundle and patched dependency notices", () => {
     const app = dirname(directory);
     const notices = readFileSync(join(app, "ThirdPartyNotices.txt"), "utf8");
-    const map = JSON.parse(readFileSync(join(app, "extensions", "npm", "dist", "npmMain.js.map"), "utf8"));
-    // These hashes come from the integrity-checked npm tarballs pinned for the extension.
-    const packages = [
-      { id: "brace-expansion@2.1.7", source: "brace-expansion/index.js", sha256: "e29eb4a5a3a589c7fd88f1dc9e80220961acd3a6f2e40b485949c1f0174f3847" },
-      { id: "js-yaml@3.15.2", source: "js-yaml/lib/js-yaml/loader.js", sha256: "8e4ed747ed7d61600bc638db7a815c6833752c7d51cd63d0ed3d7ba874e4f166" },
-    ];
-    for (const { id, source, sha256 } of packages) {
-      const index = map.sources.findIndex(file => file.replaceAll("\\", "/") === "../node_modules/" + source);
-      const content = map.sourcesContent[index];
-      assert.equal(typeof content, "string", id + " source is missing from the bundled npm extension");
-      assert.equal(createHash("sha256").update(content).digest("hex"), sha256, id + " bundled source hash");
+    const bundle = readFileSync(join(app, "extensions", "npm", "dist", "npmMain.js"));
+    // Produced by extensions/npm/esbuild.mts after npm ci installed the integrity-pinned fixes.
+    assert.equal(createHash("sha256").update(bundle).digest("hex"),
+      "f6ca89956a9b6c4fd46fc27e44706971b5c4651657e0b7784b5399abcc009e3d", "bundled npm extension JavaScript hash");
+    for (const id of ["brace-expansion@2.1.7", "js-yaml@3.15.2"]) {
       assert.ok(notices.includes("--- " + id + " / LICENSE ---"), id + " original license notice");
     }
   });

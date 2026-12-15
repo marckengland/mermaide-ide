@@ -916,7 +916,7 @@ models:
 try {
   // Inspect the actual archive with Electron\'s ASAR-aware Node runtime.
   const security = await exec(executable, [join(repoRoot, "build/scripts/security-regressions.mjs"), join(appRootOf(outDir, platform), "node_modules.asar")], { timeoutMs: 30000, environment: { ...env, ELECTRON_RUN_AS_NODE: "1" } });
-  check(security.status === 0, "packaged shell quoting, IPv6 classification, and TLS verification pass advisory regressions" + (security.status === 0 ? "" : ": " + (security.stdout + security.stderr).slice(-3000)));
+  check(security.status === 0, "packaged dependencies pass advisory regressions and npm bundle verification" + (security.status === 0 ? "" : ": " + (security.stdout + security.stderr).slice(-3000)));
   // 1. Version.
   const version = await exec(cli, ["--version"], { timeoutMs: 60_000 });
   check(version.status === 0 && version.stdout.split("\n")[0]?.trim() === codeOss.tag, `CLI --version prints ${codeOss.tag} (got "${version.stdout.split("\n")[0]?.trim() ?? ""}")`);
