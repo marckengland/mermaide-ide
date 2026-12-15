@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { WorktreeManager } from "../../src/worktree/manager.ts";
@@ -20,7 +20,15 @@ it("recognizes worker workspaces only with a matching registry record and Git me
   await mkdir(unregistered, { mode: 0o700 });
   expect(await WorktreeManager.isOwnedWorkspace({ ...worker, workspace: unregistered })).toBe(false);
 
-  await writeFile(path.join(worker.workspace, ".git"), `gitdir: ${path.join(h.workspace, ".git")}\n`);
+  // Git for Windows marks this pointer hidden. Open the existing file without truncation.
+  const pointer = Buffer.from(`gitdir: ${path.join(h.workspace, ".git")}\n`);
+  const marker = await open(path.join(worker.workspace, ".git"), "r+");
+  try {
+    await marker.writeFile(pointer);
+    await marker.truncate(pointer.length);
+  } finally {
+    await marker.close();
+  }
   expect(await WorktreeManager.isOwnedWorkspace(worker)).toBe(false);
 });
 
