@@ -31,7 +31,7 @@ export async function commitHooks(git:WorkflowGit){
    await writeFile(path.join(owned,name),'#!/bin/sh\nexec '+hookPath(name)+' "$@"\n',{mode:0o700,flag:'wx'});
   }
   const legacy=before['post-commit']?.executable?hookPath('post-commit')+' "$@" || code=$?':'true';
-  await writeFile(path.join(owned,'post-commit'),`#!/bin/sh\ncode=0\n${legacy}\nprintf '%s\\n' "$code" > ${quote(receipt)}\nexit "$code"\n`,{mode:0o700,flag:'wx'});
+  await writeFile(path.join(owned,'post-commit'),`#!/bin/sh\ncode=0\n${legacy}\nprintf '%s\\n' "$code" > ${quote(receipt.split(path.sep).join('/'))}\nexit "$code"\n`,{mode:0o700,flag:'wx'});
   return {directory:owned,current:async()=>hash(JSON.stringify(await capture()))===fingerprint,
    result:async()=>{try{const value=(await readBytes(receipt,64)).toString('utf8').trim();if(!/^(?:0|[1-9][0-9]{0,2})$/.test(value)||Number(value)>255)throw Error('Invalid');return Number(value);}catch{throw Error('PostCommit did not leave a valid completion receipt. The commit was retained for review.');}},
    close:async()=>{if(await realpath(owned)===owned)await rm(owned,{recursive:true});},

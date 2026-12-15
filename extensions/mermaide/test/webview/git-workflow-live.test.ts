@@ -16,7 +16,7 @@ it(`runs a verified spec task on its branch, commits only its edit, and ${window
  '.mermaide/specs/demo/spec.json':JSON.stringify({version:1,workflow:'requirements-first',phase:'executing',approvals:{requirements:null,design:null,tasks:null}}),
  },replies:[{pieces:[],pauseMs:0,toolCalls:[{id:'task-write',name:'write',args:{path:'src/value.txt',content:'42\n'}}]},{pieces:['Task complete'],pauseMs:0},{pieces:['feat: write verified value'],pauseMs:0}]});
  const call=async(route:Parameters<typeof core.bridge.call>[0],request:unknown={})=>{const result=await core.bridge.call(route,request);if(!result.ok)throw Error(result.error.message);return result.value;};
- const git=(...args:string[])=>execFileSync('git',['-C',core.workspace,...args],{encoding:'utf8',env:{...process.env,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1'}}).trim();
+ const git=(...args:string[])=>execFileSync('git',['-C',core.workspace,...args],{encoding:'utf8',env:{...process.env,GIT_CONFIG_GLOBAL:windows?'NUL':'/dev/null',GIT_CONFIG_NOSYSTEM:'1'}}).trim();
  git('init','-b','main');git('config','user.name','Fixture');git('config','user.email','fixture@invalid');
  await call('saveProject',{body:{text:JSON.stringify({version:1,build:'node --version',test:'node --version'}),baseSha256:null}});
  const session=Session.parse(await call('createSession',{body:{title:'Git workflow',mode:'supervised'}})),spec={id:'demo',root:'.mermaide/specs'};
@@ -29,7 +29,7 @@ it(`runs a verified spec task on its branch, commits only its edit, and ${window
  await call('runSpecTask',{params:{id:'demo',task:'1'},query:{root:'.mermaide/specs'},body:{maxAttempts:1}});
  await expect.poll(async()=>SpecRunState.parse(await call('getSpecRun',{params:{id:'demo'},query:{root:'.mermaide/specs'}})).mode,{timeout:30000}).toBeNull();
  const receipt=TaskReceiptList.parse(await call('listTaskReceipts',{params:{id:'demo'},query:{root:'.mermaide/specs',task:'1'}})).receipts[0]!;
- expect(receipt).toMatchObject({outcome:'passed',verification:'passed'});expect(git('branch','--show-current')).toMatch(/^mermaide\/spec\/demo-/);
+ expect(receipt,receipt.reason??'Verified task should have completed').toMatchObject({outcome:'passed',verification:'passed'});expect(git('branch','--show-current')).toMatch(/^mermaide\/spec\/demo-/);
  expect(git('show','--pretty=','--name-only','HEAD')).toBe('src/value.txt');expect(git('log','-1','--format=%B')).toContain('Refs: spec/demo task 1, Req 1.1');
  if(windows){
   for(const file of ['core-events','hooks/pre-commit','hooks/post-commit','hooks/.mermaide-git-hooks.json']){

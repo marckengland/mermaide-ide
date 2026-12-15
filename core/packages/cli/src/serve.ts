@@ -33,7 +33,7 @@ import type { RunConfig } from "./run/config.ts";
 import { startGitHookBroker } from './git-workflow/hook-broker.ts';
 import { fileURLToPath } from 'node:url';
 import { createGitWorkflowRuntime } from './git-workflow/runtime.ts';
-import { gitExecutor, gitEnvironment, windowsPublicationShell } from './git-workflow/executor.ts';
+import { gitExecutor, gitEnvironment, windowsGitShell } from './git-workflow/executor.ts';
 import { createCodeReviewRuntime, type CodeReviewRuntime } from "./code-review/runtime.ts";
 import { createCodeReviewProfile } from "./code-review/profile.ts";
 import { createCodeReviewStore } from "@mermaide/storage";
@@ -1141,12 +1141,13 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
       run: async input => {
         if (!listening) throw Error("The owning Core is not listening.");
         const env = gitEnvironment();
-        const windowsPublication = process.platform === "win32" && input.hosts.length > 0;
-        if (windowsPublication) for (const name of Object.keys(env)) {
+        // Local commits and publication both use the Git workflow's POSIX quoting.
+        const windows = process.platform === "win32";
+        if (windows) for (const name of Object.keys(env)) {
           if (/^(?:BASH_ENV|ENV|BASHOPTS|SHELLOPTS|BASH_FUNC_.*|MSYS2_ARG_CONV_EXCL)$/i.test(name)) delete env[name];
         }
-        const shell = windowsPublication ? await windowsPublicationShell(workspace, commandEnv(env)) : undefined;
-        if (windowsPublication) env.MSYS2_ARG_CONV_EXCL = "*";
+        const shell = windows ? await windowsGitShell(workspace, commandEnv(env)) : undefined;
+        if (windows) env.MSYS2_ARG_CONV_EXCL = "*";
         const runner = new CommandRunner({ sandbox, env, ...(shell ? {shell} : {}), profile: () => ({ ...sandboxProfile(input.hosts), ...(input.hosts.length === 0 && gitHookBroker ? { gitHookSocket: gitHookBroker.socketPath } : {}) }), secrets: hookSecrets });
         return runner.run({ command: input.command, cwd: workspace, sessionId: input.sessionId, signal: AbortSignal.any([closing.signal, ...(input.signal ? [input.signal] : [])]), timeoutSec: 180, label: "git-workflow", env: { MERMAIDE_GIT_SESSION: input.sessionId, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: process.platform === "win32" ? "NUL" : "/dev/null", GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1" } });
       },

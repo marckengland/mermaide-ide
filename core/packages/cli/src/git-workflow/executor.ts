@@ -6,7 +6,7 @@ import type { PolicyAction,PolicyVerdict } from '@mermaide/policy';
 import type { VerifierAsk,VerifierApproval,VerifierRunOutcome } from '@mermaide/specs';
 export function gitEnvironment(base:Readonly<Record<string,string|undefined>>=process.env){return Object.fromEntries(Object.entries(base).filter(([name,value])=>value!==undefined&&!/^GIT_/i.test(name))) as Record<string,string>;}
 
-export async function windowsPublicationShell(workspace:string,env:Readonly<Record<string,string>>):Promise<string>{
+export async function windowsGitShell(workspace:string,env:Readonly<Record<string,string>>):Promise<string>{
  try {
   const {stdout}=await promisify(execFile)('git.exe',['--exec-path'],{cwd:path.parse(workspace).root,env,encoding:'utf8',timeout:5000,windowsHide:true});
   const execPath=stdout.trim();
@@ -16,7 +16,7 @@ export async function windowsPublicationShell(workspace:string,env:Readonly<Reco
   if(!(await stat(shell)).isFile())throw Error('Invalid Bash executable.');
   return shell;
  } catch {
-  throw Error('Git publication on Windows requires Git for Windows with Bash on the installed Git path.');
+  throw Error('Git workflows on Windows require Git for Windows with Bash on the installed Git path.');
  }
 }
 
