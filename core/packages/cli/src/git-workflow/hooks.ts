@@ -54,6 +54,7 @@ function script(input:{workspace:string;dataDir:string;executable:string;entry:s
 export function createGitHookInstaller(input:{workspace:string;dataDir:string;executable:string;entry:string;allowed?:(file:string)=>boolean|Promise<boolean>}){
  if([input.workspace,input.dataDir,input.executable,input.entry].some(value=>/[\x00-\x1f\x7f]/.test(value)))throw Error('Hook paths cannot contain control characters.');
  return {async plan(remove:boolean){
+  if(process.platform==='win32')throw Error('Mermaide Git hooks are disabled on Windows until the private broker is supported.');
   const root=await realpath(input.workspace),git=new ReviewGitReader(root,input.allowed??(()=>true));await git.admit();
   const configured=await git.run(['config','--local','--get','core.hooksPath'],undefined,{expectedCodes:[1]});
   const directory=path.resolve(root,configured.code===0?configured.stdout.trim():'.git/hooks'),relative=path.relative(root,directory);
