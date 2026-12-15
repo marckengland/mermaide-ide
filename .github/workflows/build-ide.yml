@@ -1,5 +1,6 @@
 name: Build IDE
 # Builds stay manual during the experimental public source release.
+# This validation branch runs the Linux packaging job against the reviewed source commit.
 # Automatic triggers are off until v1 or until Actions has budget. Verification is local:
 # `npm run check:full` on macOS, optionally `npm run check:linux` and `npm run check:windows`.
 
@@ -16,9 +17,16 @@ on:
         type: choice
         default: all
         options: [all, windows-x64]
+      linux_only:
+        description: When building all platforms, run only the Linux x64 package verification
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+env:
+  MERMAIDE_SOURCE_SHA: de4b834bb1a5772a167a8427a0dd685b5f127e4e
 
 concurrency:
   group: build-ide-${{ github.ref }}
@@ -30,6 +38,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.MERMAIDE_SOURCE_SHA }}
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
@@ -48,7 +59,7 @@ jobs:
       fail-fast: false
       matrix:
         # Code-OSS 1.136 accepts Visual Studio 2022 or 2019. Use the Windows 2022 image for VS 2022.
-        include: ${{ fromJSON(inputs.platforms == 'windows-x64' && '[{"name":"Windows x64","os":"windows-2022"}]' || '[{"name":"macOS arm64","os":"macos-15"},{"name":"Linux x64","os":"ubuntu-24.04"},{"name":"Windows x64","os":"windows-2022"}]') }}
+        include: ${{ fromJSON(inputs.platforms == 'windows-x64' && '[{"name":"Windows x64","os":"windows-2022"}]' || !inputs.linux_only && '[{"name":"macOS arm64","os":"macos-15"},{"name":"Linux x64","os":"ubuntu-24.04"},{"name":"Windows x64","os":"windows-2022"}]' || '[{"name":"Linux x64","os":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
@@ -56,6 +67,9 @@ jobs:
         shell: bash
         run: echo "MERMAIDE_BUILD_ROOT=$RUNNER_TEMP/mermaide-build" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.MERMAIDE_SOURCE_SHA }}
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .nvmrc
@@ -87,6 +101,25 @@ jobs:
         run: npm run native:prepare
       - name: Build native payloads and notice records
         run: npm run build:native
+      - name: Stage the verified Code-OSS ripgrep release asset
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$MERMAIDE_SOURCE_SHA"
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
+          printf 'Source commit %s on %s\n' "$MERMAIDE_SOURCE_SHA" "$(uname -sm)"
+          asset=ripgrep-v15.0.1-x86_64-unknown-linux-musl.tar.gz
+          download="$(mktemp "$RUNNER_TEMP/ripgrep.XXXXXX")"
+          trap 'rm -f "$download"' EXIT
+          # Use the release archive expected by the Code-OSS @vscode/ripgrep@1.17.1 installer.
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 \
+            --output "$download" "https://github.com/microsoft/ripgrep-prebuilt/releases/download/v15.0.1/$asset"
+          printf '%s  %s\n' '4499958bfd5252df3d9e7504127fd448e4a14fbf2805ef4f14baaa1bcf775188' "$download" | sha256sum --check --strict
+          cache="$(node -p "require('node:os').tmpdir()")/vscode-ripgrep-cache-1.17.1"
+          install -d -m 700 "$cache"
+          install -m 600 "$download" "$cache/$asset"
       - name: Build
         shell: bash
         env:
