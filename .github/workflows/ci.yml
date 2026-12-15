@@ -193,6 +193,9 @@ jobs:
           npm run test:core -- --maxWorkers=1 --reporter=verbose @tests
           $result = $LASTEXITCODE
           for ($attempt = 1; $attempt -le 3; $attempt++) {
+            Write-Output "Isolated worktree review and merge cases, attempt $attempt of 3 (5000 ms deadline)"
+            npm run test:core -- --maxWorkers=1 --reporter=verbose --testTimeout=5000 core/packages/snapshot/test/worktree/review-merge.test.ts -t 'new Unicode paths|Git patch text and binary flags|a tracked deletion|with two parents'
+            if ($LASTEXITCODE -ne 0) { $result = $LASTEXITCODE }
             Write-Output "Isolated stale worktree removal, attempt $attempt of 3 (5000 ms deadline)"
             npm run test:core -- --maxWorkers=1 --reporter=verbose --testTimeout=5000 core/packages/snapshot/test/worktree/review-merge.test.ts -t 'removes a retained merged task only while its exact reviewed state remains clean'
             if ($LASTEXITCODE -ne 0) { $result = $LASTEXITCODE }

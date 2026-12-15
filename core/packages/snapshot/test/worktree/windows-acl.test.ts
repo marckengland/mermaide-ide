@@ -3,6 +3,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
 import { WorktreeManager } from "../../src/worktree/manager.ts";
+import { WindowsDirectoryAcl } from "../../src/worktree/windows-acl.ts";
 import { fixture } from "./fixture.ts";
 
 const execute = promisify(execFile);
@@ -18,6 +19,18 @@ it.runIf(process.platform === "win32")("rechecks the Windows ACL and refuses a n
     await icacls(worktrees, "/grant", `${everyone}:(OI)(CI)(IO)W`);
     try {
       const expected = { code: "unsafe", message: expect.stringContaining("grants access to another Windows principal") };
+      const acl = new WindowsDirectoryAcl();
+      try {
+        await expect(Promise.allSettled([
+          acl.verify([h.dataDir]),
+          acl.verify([worktrees]),
+          acl.verify([h.dataDir]),
+        ])).resolves.toEqual([
+          { status: "fulfilled", value: undefined },
+          { status: "rejected", reason: expect.objectContaining(expected) },
+          { status: "fulfilled", value: undefined },
+        ]);
+      } finally { acl.close(); }
       await expect(h.manager.configure({ concurrency: 1, basePort: 3000 })).rejects.toMatchObject(expected);
       await expect(WorktreeManager.open(h.input).then(manager => manager.close())).rejects.toMatchObject(expected);
     } finally {

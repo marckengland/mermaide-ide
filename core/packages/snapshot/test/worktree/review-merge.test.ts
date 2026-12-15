@@ -21,26 +21,38 @@ describe("exact worktree reviews and local merges", () => {
     const h = await setup(), task = await changed(h);
     const filename = process.platform === "win32" ? "new café file.txt" : "new café\nfile.txt";
     await writeFile(path.join(task.root!, filename), "new content\n");
-    const sourceIndex = (await git(task.root!, "rev-parse", "--git-path", "index")).trim();
-    const sourceBefore = await readFile(sourceIndex), destinationBefore = await readFile(path.join(h.workspace, ".git/index"));
-    const objects = await git(h.workspace, "count-objects", "-v"), head = await git(h.workspace, "rev-parse", "HEAD");
+    const [indexPath, destinationBefore, objects, head] = await Promise.all([
+      git(task.root!, "rev-parse", "--git-path", "index"),
+      readFile(path.join(h.workspace, ".git/index")),
+      git(h.workspace, "count-objects", "-v"),
+      git(h.workspace, "rev-parse", "HEAD"),
+    ]);
+    const sourceIndex = indexPath.trim(), sourceBefore = await readFile(sourceIndex);
     const review = await h.manager.review(task.id);
     expect(review.canMerge).toBe(true); expect(review.conflicts).toEqual([]);
     expect(review.files.map(file => file.path).sort()).toEqual(["hello.txt", filename].sort());
     expect(review.patch).toContain("+task one"); expect(review.patch).toContain("+new content");
     expect(review.reviewHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(await readFile(sourceIndex)).toEqual(sourceBefore);
-    expect(await readFile(path.join(h.workspace, ".git/index"))).toEqual(destinationBefore);
-    expect(await git(h.workspace, "count-objects", "-v")).toBe(objects);
-    expect(await git(h.workspace, "rev-parse", "HEAD")).toBe(head);
+    const [sourceAfter, destinationAfter, objectsAfter, headAfter] = await Promise.all([
+      readFile(sourceIndex),
+      readFile(path.join(h.workspace, ".git/index")),
+      git(h.workspace, "count-objects", "-v"),
+      git(h.workspace, "rev-parse", "HEAD"),
+    ]);
+    expect(sourceAfter).toEqual(sourceBefore);
+    expect(destinationAfter).toEqual(destinationBefore);
+    expect(objectsAfter).toBe(objects);
+    expect(headAfter).toBe(head);
     expect((await h.manager.review(task.id)).reviewHash).toBe(review.reviewHash);
   });
 
   it("keeps Git patch text and binary flags when reviewing mixed files", async () => {
     const h = await setup(), task = await changed(h);
     const root = task.root!;
-    await writeFile(path.join(root, "binary.dat"), Buffer.from([0, 1, 2]));
-    await git(root, "config", "core.abbrev", "10");
+    await Promise.all([
+      writeFile(path.join(root, "binary.dat"), Buffer.from([0, 1, 2])),
+      git(root, "config", "core.abbrev", "10"),
+    ]);
     await git(root, "add", "hello.txt", "binary.dat");
     const patch = await git(root, "diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "--src-prefix=a/", "--dst-prefix=b/");
 
@@ -56,8 +68,7 @@ describe("exact worktree reviews and local merges", () => {
     const h = await setup(), task = await changed(h);
     const root = task.root!;
     const transient = path.join(root, "transient.txt");
-    await unlink(path.join(root, "hello.txt"));
-    await writeFile(transient, "discarded addition\n");
+    await Promise.all([unlink(path.join(root, "hello.txt")), writeFile(transient, "discarded addition\n")]);
     await git(root, "add", "transient.txt");
     await unlink(transient);
 
@@ -71,12 +82,20 @@ describe("exact worktree reviews and local merges", () => {
     const h = await setup(), task = await changed(h), review = await h.manager.review(task.id);
     const result = await h.manager.merge(task.id, { reviewHash: review.reviewHash, mode: "merge", keep: true });
     expect(result.retained).toBe(true); expect(existsSync(task.root!)).toBe(true);
-    expect((await git(h.workspace, "rev-parse", "HEAD")).trim()).toBe(result.commit);
-    expect((await git(h.workspace, "rev-list", "--parents", "-n", "1", "HEAD")).trim().split(" ")).toHaveLength(3);
-    expect(await readFile(path.join(h.workspace, "hello.txt"), "utf8")).toBe("task one\n");
-    expect(await git(h.workspace, "status", "--porcelain")).toBe("");
-    expect(await git(task.root!, "status", "--porcelain")).toBe("");
-    expect((await h.manager.list()).find(record => record.id === task.id)?.status).toBe("merged");
+    const [head, parents, content, destinationStatus, sourceStatus, records] = await Promise.all([
+      git(h.workspace, "rev-parse", "HEAD"),
+      git(h.workspace, "rev-list", "--parents", "-n", "1", "HEAD"),
+      readFile(path.join(h.workspace, "hello.txt"), "utf8"),
+      git(h.workspace, "status", "--porcelain"),
+      git(task.root!, "status", "--porcelain"),
+      h.manager.list(),
+    ]);
+    expect(head.trim()).toBe(result.commit);
+    expect(parents.trim().split(" ")).toHaveLength(3);
+    expect(content).toBe("task one\n");
+    expect(destinationStatus).toBe("");
+    expect(sourceStatus).toBe("");
+    expect(records.find(record => record.id === task.id)?.status).toBe("merged");
   });
 
   it("squashes into one parent and removes only the clean owned worktree and branch", async () => {

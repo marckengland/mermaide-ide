@@ -88,8 +88,16 @@ async function identity(file: string) {
 export class WindowsDirectoryAcl {
   #child: ChildProcessByStdio<Writable, Readable, null> | undefined;
   #reply: ((status: string) => void) | undefined;
+  #tail: Promise<void> = Promise.resolve();
 
-  async verify(files: readonly string[]): Promise<void> {
+  verify(files: readonly string[]): Promise<void> {
+    const result = this.#tail.then(() => this.#verify(files));
+    // A failed check cannot satisfy a later request. Each request reads its own current ACL.
+    this.#tail = result.catch(() => {});
+    return result;
+  }
+
+  async #verify(files: readonly string[]): Promise<void> {
     const before = await Promise.all(files.map(identity));
     const status = await this.#inspect(files).catch(() => "helper");
     if (status !== "ok") throw unsafe(status);
@@ -120,7 +128,7 @@ export class WindowsDirectoryAcl {
   }
 
   async #inspect(files: readonly string[]): Promise<string> {
-    // Manager operations run in series. A second request must not consume the first reply.
+    // Even when Git reads overlap, the helper handles one request and reply at a time.
     if (this.#reply || files.length === 0) return "helper";
     const child = this.#child ?? this.#start();
     return new Promise(resolve => {

@@ -109,22 +109,29 @@ export async function captureReview(input: { readonly git: WorktreeGit; readonly
   const temporary = await mkdtemp(path.join(input.directory, "review-"));
   const dispose = () => rm(temporary, { recursive: true, force: true });
   try {
-    const metadata = await git.metadata(record), indexFile = path.join(temporary, "index");
+    const indexFile = path.join(temporary, "index");
+    const readSource = () => collectReviewInputs(
+      git.head(record),
+      git.run(changed, record).then(({ stdout }) => stdout),
+    );
     const sourceState = async () => {
+      const metadata = await git.metadata(record);
       const sourceIndexHash = digest(await readBytes(path.join(metadata, "index")));
-      const sourceHead = await git.head(record);
-      const originalStatus = (await git.run(changed, record)).stdout;
+      const [sourceHead, originalStatus] = await readSource();
       const committed = record.base === sourceHead ? [] : names((await git.run(["diff", ...diffFlags, "--name-only", "-z", record.base, sourceHead], record)).stdout);
-      return { sourceIndexHash, sourceHead, originalStatus, committed };
+      return { metadata, sourceIndexHash, sourceHead, originalStatus, committed };
     };
     const destinationState = async () => {
       const destinationIndexHash = digest(await readBytes(path.join(git.gitDir, "index")));
-      const destinationHead = await git.head();
-      const destinationBranch = (await git.run(["symbolic-ref", "--quiet", "--short", "--no-recurse", "HEAD"], undefined, { expectedCodes: [1] })).stdout.trim();
+      const [destinationHead, branch] = await collectReviewInputs(
+        git.head(),
+        git.run(["symbolic-ref", "--quiet", "--short", "--no-recurse", "HEAD"], undefined, { expectedCodes: [1] }),
+      );
+      const destinationBranch = branch.stdout.trim();
       if (destinationBranch) await git.directBranch(destinationBranch);
       return { destinationIndexHash, destinationHead, destinationBranch };
     };
-    const [{ sourceIndexHash, sourceHead, originalStatus, committed }, { destinationIndexHash, destinationHead, destinationBranch }] = await collectReviewInputs(sourceState(), destinationState());
+    const [{ metadata, sourceIndexHash, sourceHead, originalStatus, committed }, { destinationIndexHash, destinationHead, destinationBranch }] = await collectReviewInputs(sourceState(), destinationState());
     const working = statusNames(originalStatus);
     await admitPaths(git, record, [...new Set([...committed, ...working])], input.readAllowed);
     const objectDirectory = input.publishObjects ? undefined : path.join(temporary, "objects");
@@ -143,7 +150,9 @@ export async function captureReview(input: { readonly git: WorktreeGit; readonly
     const taskTree = (await git.run(["write-tree"], record, options)).stdout.trim();
     if (!SHA.test(taskTree)) throw new WorktreeError("unsafe", "Git returned an invalid task tree.");
     const sameWorking = await git.run(["diff", ...diffFlags, "--quiet", "--exit-code"], record, { ...options, expectedCodes: [1] });
-    if (sameWorking.code !== 0 || await git.head(record) !== sourceHead || (await git.run(changed, record)).stdout !== originalStatus || digest(await readBytes(path.join(metadata, "index"))) !== sourceIndexHash) throw new WorktreeError("conflict", "The task changed while its review was being captured.");
+    if (sameWorking.code !== 0) throw new WorktreeError("conflict", "The task changed while its review was being captured.");
+    const [currentHead, currentStatus] = await readSource();
+    if (currentHead !== sourceHead || currentStatus !== originalStatus || digest(await readBytes(path.join(metadata, "index"))) !== sourceIndexHash) throw new WorktreeError("conflict", "The task changed while its review was being captured.");
     const sourceCommit = (await git.run(["commit-tree", taskTree, "-p", sourceHead, "-m", `Task snapshot ${record.spec}/${record.task}`], record, options)).stdout.trim();
     if (!SHA.test(sourceCommit)) throw new WorktreeError("unsafe", "Git returned an invalid task snapshot.");
     const previewMerge = () => git.run(["merge-tree", "--write-tree", "--name-only", "-z", "--no-messages", destinationHead, sourceCommit], undefined, { ...options, expectedCodes: [1] });
