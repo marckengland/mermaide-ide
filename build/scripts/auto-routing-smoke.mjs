@@ -28,12 +28,19 @@ export async function verifyAutoRouting({ workbench, workspace, dataDir, check, 
     check(completed.routing?.some(decision => decision.taskClass === 'default:vibe:M' && decision.model === 'fake/model-1'), 'packaged routing exposes actual model and task-class evidence');
     await runCommand(workbench, 'Mermaide: Show Router Scorecard');
     const editor = 'document.querySelector(\'.part.editor .monaco-editor[data-uri^="mermaide-routing:"]\')';
-    const opened = await waitFor(() => workbench.evaluate(`(() => {
+    const viewState = () => workbench.evaluate(`(() => {
       const editor = ${editor};
-      return editor?.textContent.includes("Router Scorecard") &&
-        (editor.querySelector(".native-edit-context")?.getAttribute("aria-autocomplete") === "none" ||
-         editor.querySelector("textarea.inputarea")?.getAttribute("aria-readonly") === "true");
-    })()`), 10000);
+      const input = editor?.querySelector(".native-edit-context, textarea.inputarea");
+      return {
+        document: Boolean(editor),
+        title: Boolean(editor?.textContent.replaceAll(String.fromCharCode(160), " ").includes("Router Scorecard")),
+        readOnly: input?.getAttribute("aria-autocomplete") === "none" || input?.getAttribute("aria-readonly") === "true",
+      };
+    })()`);
+    const opened = await waitFor(async () => {
+      const state = await viewState();
+      return state?.title && state.readOnly;
+    }, 10000);
     const row = () => workbench.evaluate(`(${editor})?.querySelector(".view-lines")?.textContent
       .replaceAll(String.fromCharCode(160), " ").includes("fake/model-1 · default:vibe:M")`);
     let found = opened && await row();
@@ -52,6 +59,11 @@ export async function verifyAutoRouting({ workbench, workspace, dataDir, check, 
         found = await waitFor(row, 10000);
       }
       for (const type of ['keyDown', 'keyUp']) await workbench.call('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    }
+    if (!found) {
+      const report = RoutingReport.parse(await call('getRouting'));
+      const measured = report.rows.some(item => item.model === 'fake/model-1' && item.taskClass === 'default:vibe:M');
+      console.log(`[scorecard-smoke] ${JSON.stringify({ ...(await viewState()), measured, rowVisible: Boolean(await row()) })}`);
     }
     check(Boolean(found), 'packaged native scorecard displays measured evidence read-only');
     check(modelCalls() === before + 1, 'packaged scorecard makes no extra provider or sampling calls for a turn without a diff');

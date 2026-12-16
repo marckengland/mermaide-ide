@@ -742,7 +742,10 @@ async function verifyReviewUi(workbench, fakeModel) {
   if (!chat) return;
   await waitFor(async () => chat.evaluate(`Boolean(document.querySelector(".message-actions button")) || null`), 20_000);
   await chat.evaluate(`document.querySelector(".message-actions button")?.click()`);
-  const restored = await waitFor(async () => disk() === DEMO_ORIGINAL && (await chat.evaluate(`document.querySelector(".restore-banner")?.textContent ?? null`))?.includes("1 file was put back"), 20_000);
+  const restored = await waitFor(async () => disk() === DEMO_ORIGINAL && await chat.evaluate(`(() => {
+    const banner = document.querySelector(".restore-banner")?.textContent;
+    return Boolean(banner?.includes("1 file was put back") && document.querySelectorAll("[role=feed] article").length === 0);
+  })()`), 20_000);
   check(Boolean(restored), "Restore to here on the prompt puts the file back as it was before the turn and says so");
   const hidden = await chat.evaluate(`document.querySelectorAll("[role=feed] article").length`);
   check(hidden === 0, `the restored turn's messages are hidden (${hidden} left)`);
