@@ -1,17 +1,11 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createClient } from '@mermaide/protocol';
-import { requestAttachCredentials } from '../../core/packages/cli/src/attach-broker.ts';
-import { readRunFile, runFilePath, workspaceHash } from '../../core/packages/cli/src/runfile.ts';
 
 /** Native Run with, fixed-choice login, supervised review and actual verifier commands against the packaged Core. */
-export async function verifyExternalWorkflows({ workbench, workspace, dataDir, node, artifacts, check, waitFor, runCommand, connectWebview, choose, input, modelCalls }) {
+export async function verifyExternalWorkflows({ workbench, workspace, client, node, artifacts, check, waitFor, runCommand, connectWebview, choose, input, modelCalls }) {
   const before = modelCalls(), id = 'packaged-workflow', spec = 'acp-workflow', task = '12.2', file = 'external-task-smoke.txt';
   appendFileSync(join(workspace, '.gitignore'), `\n!/${file}\n`);
-  const run = readRunFile(runFilePath(dataDir, workspaceHash(workspace))); if (!run) throw new Error('Packaged external workflow has no owned Core run.');
-  const attached = await requestAttachCredentials({ dataDir, run });
-  const client = createClient({ baseUrl: `http://127.0.0.1:${attached.run.port}`, token: attached.token });
   const call = async (route, request) => { const result = await client.call(route, request); if (!result.ok) throw new Error(result.error.message); return result.value; };
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
   const projectFile = join(workspace, '.mermaide/project.json');

@@ -88,3 +88,17 @@ test("Build IDE can dispatch a single Windows startup smoke while all platforms 
   assert.equal(smoke.if, "inputs.platforms == 'windows-x64'");
   assert.equal(build.steps.find(step => step.run === "node build/scripts/verify-build.mjs").if, "runner.os != 'Linux' && inputs.platforms != 'windows-x64'");
 });
+
+test("Build IDE can dispatch the full Linux x64 package gate on its own", () => {
+  const workflow = workflows["build-ide.yml"];
+  const { type, default: defaultValue } = workflow.on.workflow_dispatch.inputs.linux_only;
+  assert.equal(type, "boolean");
+  assert.equal(defaultValue, false);
+  const matrix = workflow.jobs.build.strategy.matrix.include;
+  const linuxOnly = /\|\| !inputs\.linux_only && '\[.*?\]' \|\| '(\[.*?\])'/.exec(matrix)?.[1];
+  assert.deepEqual(JSON.parse(linuxOnly), [{ name: "Linux x64", os: "ubuntu-24.04" }]);
+  const steps = workflow.jobs.build.steps;
+  const verify = steps.find((step) => step.if === "runner.os == 'Linux'" && step.run?.includes("xvfb-run"));
+  assert.match(verify.run, /xvfb-run -a node build\/scripts\/verify-build\.mjs\s*$/);
+  assert.ok(steps.indexOf(verify) < steps.findIndex((step) => step.name === "Package"));
+});

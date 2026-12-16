@@ -31,7 +31,7 @@ import { verifyAutoRouting } from "./auto-routing-smoke.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { homeEnv, log, readUpstream, repoRoot, target, workRoot } from "./lib.mjs";
@@ -781,7 +781,9 @@ const builtInExtensions = join(appRootOf(outDir, platform), "extensions");
 const copilotExtensions = existsSync(join(builtInExtensions, "mermaide")) ? builtInCopilotExtensions(builtInExtensions) : [`(no built-in extensions at ${builtInExtensions})`];
 check(copilotExtensions.length === 0, `the build has no built-in Copilot extension${copilotExtensions.length ? `: ${copilotExtensions.join(", ")}` : ""}`);
 
-const sandbox = mkdtempSync(join(tmpdir(), "mermaide-verify-"));
+// Bubblewrap gives the fixture's agent processes a private /tmp. Keep the test workspace
+// outside that mount on Linux and continue to give the app an empty home inside the fixture.
+const sandbox = mkdtempSync(join(platform === "linux" ? homedir() : tmpdir(), "mermaide-verify-"));
 const userDataDir = join(sandbox, "user");
 const extensionsDir = join(sandbox, "extensions");
 mkdirSync(join(userDataDir, "User"), { recursive: true });
@@ -1019,7 +1021,7 @@ try {
     await verifyStorage({ workbench, check, waitFor, runCommand, connectWebview, dataDir: coreDataDir, corePid, artifacts: workRoot, modelCalls: fakeModel.calls });
     await verifyDecisions({ workbench, workspace: workspaceDir, check, waitFor, runCommand, connectWebview, dataDir: coreDataDir, modelCalls: fakeModel.calls, model: fakeModel.decisions });
     await verifyMemory({ workbench, workspace: workspaceDir, check, waitFor, runCommand, connectWebview, dataDir: coreDataDir, modelCalls: fakeModel.calls });
-    await verifyCompanion({ workbench, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
+    await verifyCompanion({ workbench, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls, platform });
     await verifyCustomAgents({ workbench, workspace: workspaceDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
     await verifyCustomCommands({ workbench, workspace: workspaceDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
     await verifyPearls({ workbench, workspace: workspaceDir, node: join(appRootOf(outDir, platform), "core", platform === "win32" ? "node.exe" : "node"), check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });

@@ -56,6 +56,7 @@ function TerminalScreen({ model }: { model: TerminalModel }) {
 }
 
 export async function runTui(model: TerminalModel): Promise<void> {
-  const screen = render(h(TerminalScreen, { model }), { exitOnCtrlC: false, patchConsole: false });
+  // The CLI admits this entry point only on a TTY. Ink's CI heuristic would hide live updates.
+  const screen = render(h(TerminalScreen, { model }), { interactive: true, exitOnCtrlC: false, patchConsole: false });
   try { await screen.waitUntilExit(); } finally { screen.unmount(); }
 }

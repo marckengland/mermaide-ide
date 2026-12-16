@@ -16,6 +16,10 @@ on:
         type: choice
         default: all
         options: [all, windows-x64]
+      linux_only:
+        description: When building all platforms, run only the full Linux x64 build and verification
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         # Code-OSS 1.136 accepts Visual Studio 2022 or 2019. Use the Windows 2022 image for VS 2022.
-        include: ${{ fromJSON(inputs.platforms == 'windows-x64' && '[{"name":"Windows x64","os":"windows-2022"}]' || '[{"name":"macOS arm64","os":"macos-15"},{"name":"Linux x64","os":"ubuntu-24.04"},{"name":"Windows x64","os":"windows-2022"}]') }}
+        include: ${{ fromJSON(inputs.platforms == 'windows-x64' && '[{"name":"Windows x64","os":"windows-2022"}]' || !inputs.linux_only && '[{"name":"macOS arm64","os":"macos-15"},{"name":"Linux x64","os":"ubuntu-24.04"},{"name":"Windows x64","os":"windows-2022"}]' || '[{"name":"Linux x64","os":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
@@ -63,7 +67,8 @@ jobs:
         if: runner.os == 'Linux'
         # gcc-aarch64-linux-gnu: build:core compiles the sandbox's Landlock helper for linux-arm64
         # too (task 3.8); the app ships the x64 one, built with the runner's gcc.
-        run: sudo apt-get update && sudo apt-get install -y libkrb5-dev libx11-dev libxkbfile-dev libsecret-1-dev libgbm1 xvfb gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+        # The packaged ACP peer uses the same bubblewrap sandbox as the Linux Core checks.
+        run: sudo apt-get update && sudo apt-get install -y libkrb5-dev libx11-dev libxkbfile-dev libsecret-1-dev libgbm1 xvfb gcc-aarch64-linux-gnu libc6-dev-arm64-cross bubblewrap
       # The checkout, its node_modules, and the build take about 12 GB, and the minified bundle
       # (with private-name mangling) needs a large heap. The ubuntu runner lost its connection
       # during that step with the stock disk and swap, so make room: drop preinstalled SDKs this
@@ -87,6 +92,25 @@ jobs:
         run: npm run native:prepare
       - name: Build native payloads and notice records
         run: npm run build:native
+      - name: Stage the verified Code-OSS ripgrep release asset
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$RUNNER_ARCH" = X64
+          test "$(uname -m)" = x86_64
+          printf 'Source commit %s on %s\n' "$GITHUB_SHA" "$(uname -sm)"
+          asset=ripgrep-v15.0.1-x86_64-unknown-linux-musl.tar.gz
+          download="$(mktemp "$RUNNER_TEMP/ripgrep.XXXXXX")"
+          trap 'rm -f "$download"' EXIT
+          # The Code-OSS @vscode/ripgrep@1.17.1 installer otherwise queries the rate-limited release API.
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 \
+            --output "$download" "https://github.com/microsoft/ripgrep-prebuilt/releases/download/v15.0.1/$asset"
+          printf '%s  %s\n' '4499958bfd5252df3d9e7504127fd448e4a14fbf2805ef4f14baaa1bcf775188' "$download" | sha256sum --check --strict
+          cache="$(node -p "require('node:os').tmpdir()")/vscode-ripgrep-cache-1.17.1"
+          install -d -m 700 "$cache"
+          install -m 600 "$download" "$cache/$asset"
       - name: Build
         shell: bash
         env:
@@ -113,6 +137,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --version
           xvfb-run -a node build/scripts/verify-build.mjs
       - name: Package
         run: node build/scripts/package.mjs

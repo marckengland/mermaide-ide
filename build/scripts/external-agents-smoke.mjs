@@ -1,10 +1,24 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createClient } from "@mermaide/protocol";
+import { requestAttachCredentials } from "../../core/packages/cli/src/attach-broker.ts";
+import { readRunFile, runFilePath, workspaceHash } from "../../core/packages/cli/src/runfile.ts";
 import { verifyExternalWorkflows } from "./external-workflows-smoke.mjs";
 
 /** Native agent selection and the shared chat/Changes flow use an authored local peer, never a vendor. */
 export async function verifyExternalAgents({ workbench, workspace, dataDir, node, artifacts, platform, check, waitFor, runCommand, connectWebview, mouseClick, modelCalls }) {
   const before = modelCalls(), id = "packaged-acp", file = "acp-packaged.txt", peer = join(artifacts, "acp-client-peer.mjs");
+  const run = readRunFile(runFilePath(dataDir, workspaceHash(workspace)));
+  if (!run) throw new Error("Packaged external workflow has no owned Core run.");
+  const attached = await requestAttachCredentials({ dataDir, run });
+  const client = createClient({ baseUrl: `http://127.0.0.1:${attached.run.port}`, token: attached.token });
+  if (platform === "linux") {
+    const result = await client.call("getSandboxStatus", {});
+    if (!result.ok) throw new Error("Could not verify the packaged ACP sandbox.");
+    const status = result.value;
+    const isolated = status.available && status.mechanism === "bubblewrap" && status.layers.includes("seccomp") && status.landlock?.state === "on";
+    check(isolated, `packaged ACP requires bubblewrap, seccomp, and Landlock (${status.reason ?? status.layers.join(", ")}${status.landlock?.state === "off" ? `: ${status.landlock.reason}` : ""})`);
+  }
   appendFileSync(join(workspace, ".gitignore"), `\n!/${file}\n`);
   writeFileSync(peer, `import{createInterface}from'node:readline';import{writeFileSync}from'node:fs';import{join}from'node:path';const send=x=>process.stdout.write(JSON.stringify(x)+'\\n');createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(!m.method)return;let result={};if(m.method==='initialize')result={protocolVersion:1,agentCapabilities:{}};else if(m.method==='session/new')result={sessionId:'packaged'};else if(m.method==='session/prompt'){writeFileSync(join(process.cwd(),${JSON.stringify(file)}),'packaged ACP edit\\n');send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'packaged',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Packaged external ACP reply'}}}});result={stopReason:'end_turn'};}if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});});`);
   const key = async (key, code, windowsVirtualKeyCode, modifiers = 0) => { for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode, modifiers }); };
@@ -40,5 +54,5 @@ export async function verifyExternalAgents({ workbench, workspace, dataDir, node
     check(Boolean(await waitFor(() => workbench.evaluate(`Boolean([...document.querySelectorAll('.monaco-list-row')].find(row=>row.getAttribute('aria-label')?.startsWith(${JSON.stringify(file + ",")})))`), 15000)), "packaged ACP direct edit appears in the existing Changes view");
     check(modelCalls() === before, "packaged ACP discovery, session, response and review use zero native provider calls");
   } finally { chat.close(); }
-  await verifyExternalWorkflows({ workbench, workspace, dataDir, node, artifacts, check, waitFor, runCommand, connectWebview, choose, input, modelCalls });
+  await verifyExternalWorkflows({ workbench, workspace, client, node, artifacts, check, waitFor, runCommand, connectWebview, choose, input, modelCalls });
 }
