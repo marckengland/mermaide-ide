@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** Actual packaged Core, slash catalogue and private-IPC session handoff through the native terminal. */
-export async function verifyCommandsAndCli({ workbench, check, waitFor, runCommand, connectWebview, platform, corePid, dataDir, modelCalls, artifacts }) {
+export async function verifyCommandsAndCli({ workbench, check, waitFor, runCommand, connectWebview, mouseClick, platform, corePid, dataDir, modelCalls, artifacts }) {
   await runCommand(workbench, "Mermaide: Focus on Chat View");
   const chat = await waitFor(() => connectWebview(workbench.port, "Chat"), 30000);
   check(Boolean(chat), "packaged slash commands can reach the chat sidebar"); if (!chat) return;
@@ -25,26 +25,37 @@ export async function verifyCommandsAndCli({ workbench, check, waitFor, runComma
     await chat.evaluate('[...document.querySelectorAll(".session-tools button")].find((node) => node.textContent.trim() === "Open in CLI")?.click()');
     const terminal = await waitFor(() => workbench.evaluate('document.querySelector(".terminal .xterm-helper-textarea") || document.querySelector(".xterm-helper-textarea") ? true : null'), 20000);
     check(Boolean(terminal), "Open in CLI creates the packaged integrated terminal"); if (!terminal) return;
-    // Canvas terminal rendering has no readable rows until native accessibility mode is enabled.
-    // This isolated smoke runs after the existing app checks and uses its own user-data directory.
-    if (!(await workbench.evaluate('Boolean(document.querySelector(".xterm-accessibility-tree"))'))) await runCommand(workbench, "Toggle Screen Reader Accessibility Mode");
-    const ready = await waitFor(() => workbench.evaluate(`(() => { const text = document.querySelector(".xterm-accessibility-tree")?.textContent ?? ""; return text.includes(${JSON.stringify("Mermaide · " + sessionId)}) && text.includes("Connected") ? true : null; })()`), 20000);
+    // On Linux the isolated profile uses xterm's DOM renderer instead of changing accessibility mode.
+    const rows = platform === "linux" ? ".xterm-rows" : ".xterm-accessibility-tree";
+    if (platform !== "linux" && !(await workbench.evaluate('Boolean(document.querySelector(".xterm-accessibility-tree"))'))) await runCommand(workbench, "Toggle Screen Reader Accessibility Mode");
+    const ready = await waitFor(() => workbench.evaluate(`(() => { const text = document.querySelector(${JSON.stringify(rows)})?.textContent?.replaceAll(String.fromCharCode(160), " ") ?? ""; return text.includes(${JSON.stringify("Mermaide · " + sessionId)}) && text.includes("Connected") ? true : null; })()`), 20000);
     if (!ready) {
       const state = await workbench.evaluate(`({ expectedSession: ${JSON.stringify(sessionId)}, focus: document.activeElement?.className, palette: document.querySelector(".quick-input-widget input")?.value, rows: [...document.querySelectorAll(".quick-input-widget .monaco-list-row")].slice(0, 4).map((node) => node.getAttribute("aria-label")), accessibility: [...document.querySelectorAll(".xterm-accessibility-tree")].map((node) => ({ text: node.textContent, html: node.innerHTML.slice(0, 8000) })), terminals: [...document.querySelectorAll(".terminal")].map((node) => ({ text: node.textContent?.slice(0, 12000), html: node.innerHTML.slice(0, 2000) })), notifications: [...document.querySelectorAll(".notification-list-item")].map((node) => node.textContent) })`);
       console.log(`[commands-cli-smoke] readiness: ${JSON.stringify(state)}`);
       if (artifacts) { writeFileSync(join(artifacts, "commands-cli-readiness.json"), JSON.stringify(state, null, 2)); const screenshot = await workbench.screenshot(); if (screenshot) writeFileSync(join(artifacts, "commands-cli-readiness.png"), Buffer.from(screenshot, "base64")); }
     }
     check(Boolean(ready), "the packaged CLI renders its connected session before accepting the smoke prompt"); if (!ready) return;
-    await workbench.evaluate('document.querySelector(".xterm-helper-textarea")?.focus()');
-    const inputFocus = await workbench.evaluate('({ focus: document.activeElement?.className, terminalFocused: Boolean(document.activeElement?.matches(".xterm-helper-textarea")), text: document.querySelector(".xterm-accessibility-tree")?.textContent })');
+    if (platform === "linux") await mouseClick(workbench, 'document.querySelector(".terminal .xterm-screen")');
+    else await workbench.evaluate('document.querySelector(".xterm-helper-textarea")?.focus()');
+    const inputFocus = await waitFor(() => workbench.evaluate('document.activeElement?.matches(".xterm-helper-textarea") || false'), 5000);
+    if (!inputFocus) {
+      const focus = await workbench.evaluate('document.activeElement?.className ?? "unknown"');
+      check(false, `the packaged CLI terminal receives keyboard focus (active element: ${focus})`);
+      return;
+    }
     const callsBeforePrompt = modelCalls();
+    const keyEvent = async (params) => {
+      if (await workbench.call("Input.dispatchKeyEvent", params) === undefined) {
+        throw new Error("The workbench stopped accepting packaged CLI key events.");
+      }
+    };
     // xterm consumes keyboard events; bulk insertText only changes its hidden textarea.
     const enter = async text => {
       for (const character of text) {
-        await workbench.call("Input.dispatchKeyEvent", { type: "keyDown", key: character, text: character });
-        await workbench.call("Input.dispatchKeyEvent", { type: "keyUp", key: character });
+        await keyEvent({ type: "keyDown", key: character, text: character });
+        await keyEvent({ type: "keyUp", key: character });
       }
-      for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, ...(type === "keyDown" ? { text: "\r" } : {}) });
+      for (const type of ["keyDown", "keyUp"]) await keyEvent({ type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, ...(type === "keyDown" ? { text: "\r" } : {}) });
     };
     await enter("CLI handoff smoke message");
     const continued = await waitFor(async () => {
@@ -71,7 +82,7 @@ export async function verifyCommandsAndCli({ workbench, check, waitFor, runComma
       }, 15000);
       check(Boolean(exported), "the packaged CLI writes a readable " + format + " session export");
     }
-    for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key: "d", code: "KeyD", windowsVirtualKeyCode: 68, modifiers: 2 });
+    for (const type of ["keyDown", "keyUp"]) await keyEvent({ type, key: "d", code: "KeyD", windowsVirtualKeyCode: 68, modifiers: 2 });
     check(corePid(dataDir) === pid, "disconnecting the packaged CLI preserves the IDE Core");
   } finally { chat.close(); }
 }

@@ -791,7 +791,16 @@ const recorder = await startRecorder();
 // Route the app's own requests (Chromium network stack) and Node-side requests through the recorder.
 const coreDataDir = join(sandbox, "core-data");
 // The in-window file dialog, so the CSV export's save dialog can be answered over DevTools.
-const profileSettings = JSON.stringify({ "http.proxy": recorder.url, "http.proxySupport": "override", "update.mode": "none", "window.title": "${appName}", "files.simpleDialog.enable": true, "window.dialogStyle": "custom" }, null, 2);
+const profileSettings = JSON.stringify({
+  "http.proxy": recorder.url,
+  "http.proxySupport": "override",
+  "update.mode": "none",
+  "window.title": "${appName}",
+  "files.simpleDialog.enable": true,
+  "window.dialogStyle": "custom",
+  // Xvfb blocklists the terminal's WebGL renderer. Its DOM renderer exposes the same PTY output.
+  ...(platform === "linux" ? { "terminal.integrated.gpuAcceleration": "off" } : {}),
+}, null, 2);
 writeFileSync(join(userDataDir, "User", "settings.json"), profileSettings);
 // The folder the app opens: the Core's workspace, apart from the sandbox's app and Core data,
 // so its checkpoints (task 3.5) cover only the workspace. It holds the file the review check edits.
@@ -1014,7 +1023,7 @@ try {
     await approvePackagedFixture({ workbench, check, waitFor, runCommand, connectWebview });
     await verifyReviewUi(workbench, fakeModel);
     await verifyEditorIntegration({ workbench, workspace: workspaceDir, platform, check, waitFor, runCommand, connectWebview, mouseClick, artifacts: workRoot });
-    await verifyCommandsAndCli({ workbench, check, waitFor, runCommand, connectWebview, platform, corePid, dataDir: coreDataDir, modelCalls: fakeModel.calls, artifacts: workRoot });
+    await verifyCommandsAndCli({ workbench, check, waitFor, runCommand, connectWebview, mouseClick, platform, corePid, dataDir: coreDataDir, modelCalls: fakeModel.calls, artifacts: workRoot });
     await verifyGoals({ workbench, check, waitFor, runCommand, connectWebview, appRoot: appRootOf(outDir, platform), modelCalls: fakeModel.calls });
     await verifyBudgets({ workbench, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
     await verifyBilling({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
