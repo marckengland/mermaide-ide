@@ -121,7 +121,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then
             (while sleep 120; do echo "[resources] $(df -h --output=avail / | tail -1 | tr -d ' ') disk free, $(free -m | awk '/Mem/{print $7}') MB memory available, $(free -m | awk '/Swap/{print $3}') MB swap used"; done) &
             monitor=$!
-            trap 'pkill -P "$monitor"; kill "$monitor"' EXIT
+            trap 'pkill -P "$monitor" 2>/dev/null || true; kill "$monitor" 2>/dev/null || true' EXIT
           fi
           node build/scripts/build.mjs
       - name: Verify (launch, Open VSX install, no Microsoft traffic)
