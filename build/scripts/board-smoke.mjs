@@ -16,7 +16,8 @@ export async function verifyBoard({ workbench, workspace, dataDir, check, waitFo
   const job = () => read("board.json")?.jobs.find(job => job.spec === "board-smoke");
   const task = () => read("state.json")?.records.find(record => record.id === job()?.worktreeId);
   await runCommand(workbench, "Mermaide: Open Task Board");
-  let panel = await waitFor(() => connectWebview(workbench.port, "Mermaide Task Board"), 30_000);
+  const openPanel = () => connectWebview(workbench.port, "Mermaide Task Board", { selector: "main.board-panel" });
+  let panel = await waitFor(openPanel, 30_000);
   check(Boolean(panel), "packaged Task Board command opens its panel"); if (!panel) return;
   try {
     const candidate = await waitFor(() => panel.evaluate("Boolean([...document.querySelectorAll('.board-queue select option')].find(option=>option.value==='.mermaide/specs/board-smoke'))"), 15_000);
@@ -35,7 +36,7 @@ export async function verifyBoard({ workbench, workspace, dataDir, check, waitFo
     const reviewed = await waitFor(() => panel.evaluate("(() => {const button=document.querySelector('button[aria-label=\"Review board-smoke / 11.2\"]');if(!button||button.disabled)return false;button.click();return true;})()"), 10_000);
     if (!reviewed) throw new Error("Packaged board review action is unavailable.");
     check(Boolean(await waitFor(() => workbench.evaluate(`Boolean([...document.querySelectorAll('.part.editor .tab.active')].find(tab=>tab.textContent.includes(${JSON.stringify(prepared.id)})))`), 15_000)), "packaged board opens the exact owned worktree in the native read-only review");
-    panel.close(); await runCommand(workbench, "Mermaide: Open Task Board"); panel = await waitFor(() => connectWebview(workbench.port, "Mermaide Task Board"), 15_000);
+    panel.close(); await runCommand(workbench, "Mermaide: Open Task Board"); panel = await waitFor(openPanel, 15_000);
     if (!panel) throw new Error("Packaged board could not reopen.");
     check(Boolean(await waitFor(() => panel.evaluate("Boolean([...document.querySelectorAll('.board-card')].find(card=>card.textContent.includes('Stopped by you')&&!card.querySelector('button[aria-label^=\"Merge \"]')))"), 10_000)), "packaged cancelled task stays waiting without a verified merge claim");
     check(modelCalls() === before, "packaged board queue, cancellation, hydration and native review make zero provider requests");

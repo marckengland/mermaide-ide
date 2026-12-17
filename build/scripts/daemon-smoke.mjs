@@ -2,6 +2,7 @@ import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { homedir } from "node:os";
+import { readlinkSync } from "node:fs";
 import { connectCore } from "../../core/packages/cli/src/connect.ts";
 import { stopVerificationApp } from "./verify-process.mjs";
 const execute = promisify(execFile);
@@ -14,7 +15,12 @@ export async function verifyDaemon({ platform, appRoot, executable, common, keyc
  const command = async action => JSON.parse((await execute(node, [entry, "daemon", action, "--workspace", workspace, "--data-dir", dataDir, "--json"], { env: serviceEnv, timeout: 45000, maxBuffer: 65536 })).stdout);
  let app, connection, attached, sampler;
  try {
-  check((await command("install")).installed === true, "packaged daemon installs only its isolated workspace user service");
+  const installed = await command("install");
+  check(installed.installed === true, "packaged daemon installs only its isolated workspace user service");
+  if (platform === "linux") {
+   const unit = join(homedir(), ".config", "systemd", "user", installed.service + ".service");
+   await execute("systemd-analyze", ["--user", "verify", unit], { env: serviceEnv, timeout: 15000, maxBuffer: 65536 });
+  }
   const starts = await Promise.allSettled(platform === "linux" ? [command("start"), command("start")] : [command("start")]);
   const [started, concurrent] = starts.map(result => {
    if (result.status === "rejected") throw result.reason;
@@ -24,6 +30,7 @@ export async function verifyDaemon({ platform, appRoot, executable, common, keyc
   if (platform === "linux") {
    const { stdout } = await execute("systemctl", ["--user", "show", "--property=MainPID", "--value", started.service + ".service"], { env: serviceEnv, timeout: 15000 });
    check(concurrent.running && concurrent.pid === started.pid && Number(stdout.trim()) === started.pid, "concurrent activation converges on one systemd-owned Core PID");
+   check(readlinkSync("/proc/" + started.pid + "/cwd") === workspace, "systemd starts the packaged daemon in the exact workspace directory");
   }
   attached = await connectCore({ workspace, dataDir, startIfMissing: false });
   check(attached.run.owner === "daemon" && !attached.owned, "packaged daemon publishes authenticated run-file ownership");

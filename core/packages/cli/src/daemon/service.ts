@@ -46,17 +46,27 @@ export function servicePlan(input: ServiceInput): ServicePlan {
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 const systemd = (value: string) => '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/%/g, "%%") + '"';
 export function renderService(plan: ServicePlan): string {
+ return renderServiceUnit(plan);
+}
+function renderServiceUnit(plan: ServicePlan, legacyLinuxDirectory = false): string {
  const args = [plan.node, ...plan.entry, "daemon", "run", "--workspace", plan.workspace, "--data-dir", plan.dataDir];
  if (plan.platform === "darwin") return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>Label</key><string>${xml(plan.label)}</string><key>ProgramArguments</key><array>${args.map(arg => `<string>${xml(arg)}</string>`).join("")}</array><key>RunAtLoad</key><true/><key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict><key>ThrottleInterval</key><integer>10</integer><key>WorkingDirectory</key><string>${xml(plan.workspace)}</string><key>EnvironmentVariables</key><dict>${Object.entries(plan.environment).map(([key, value]) => `<key>${xml(key)}</key><string>${xml(value)}</string>`).join("")}</dict></dict></plist>\n`;
- return `[Unit]\nDescription=Mermaide workspace Core (--user)\n[Service]\nType=exec\nExecStart=${args.map(value => systemd(value.replace(/\$/g, "$$$$"))).join(" ")}\nWorkingDirectory=${systemd(plan.workspace)}\n${Object.entries(plan.environment).map(([key, value]) => "Environment=" + systemd(key + "=" + value) + "\n").join("")}Restart=on-failure\nRestartSec=10\nTimeoutStopSec=30\nUMask=0077\n[Install]\nWantedBy=default.target\n`;
+ // Unlike ExecStart=, WorkingDirectory= reads the path verbatim. Keep trailing
+ // spaces and backslashes in the path away from the end of the unit file line.
+ const directory = legacyLinuxDirectory ? systemd(plan.workspace) : plan.workspace.replace(/%/g, "%%") + "/.";
+ return `[Unit]\nDescription=Mermaide workspace Core (--user)\n[Service]\nType=exec\nExecStart=${args.map(value => systemd(value.replace(/\$/g, "$$$$"))).join(" ")}\nWorkingDirectory=${directory}\n${Object.entries(plan.environment).map(([key, value]) => "Environment=" + systemd(key + "=" + value) + "\n").join("")}Restart=on-failure\nRestartSec=10\nTimeoutStopSec=30\nUMask=0077\n[Install]\nWantedBy=default.target\n`;
 }
 function manifestPath(input: Pick<ServiceInput, "workspace" | "dataDir">): string { return join(canonicalDataDir(input.dataDir), "daemon", "io.mermaide.core." + digest(canonicalDataDir(input.dataDir) + "\0" + realpathSync(input.workspace)).slice(0,32) + ".json"); }
 export function readInstallation(input: Pick<ServiceInput, "workspace" | "dataDir">, options: { allowMissingUnit?: boolean } = {}): ServicePlan | undefined {
  const manifest = manifestPath(input);
  try { lstatSync(dirname(manifest)); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
- try { privateEntry(canonicalDataDir(input.dataDir), true); privateEntry(dirname(manifest), true); const record = Plan.extend({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse(JSON.parse(readPrivate(manifest))); const { sha256, ...plan } = record; const expected = servicePlan(plan); if (JSON.stringify(expected) !== JSON.stringify(plan) || manifest !== plan.manifest || realpathSync(input.workspace) !== plan.workspace || canonicalDataDir(input.dataDir) !== plan.dataDir || digest(renderService(plan)) !== sha256) throw new Error("Daemon installation identity or contents changed.");
+ try { privateEntry(canonicalDataDir(input.dataDir), true); privateEntry(dirname(manifest), true); const record = Plan.extend({ sha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse(JSON.parse(readPrivate(manifest))); const { sha256, ...plan } = record; const expected = servicePlan(plan); if (JSON.stringify(expected) !== JSON.stringify(plan) || manifest !== plan.manifest || realpathSync(input.workspace) !== plan.workspace || canonicalDataDir(input.dataDir) !== plan.dataDir) throw new Error("Daemon installation identity or contents changed.");
+ const currentUnit = renderService(plan);
+ // Old Linux units have an invalid quoted WorkingDirectory. Check their exact bytes only during uninstall.
+ const expectedUnit = digest(currentUnit) !== sha256 && options.allowMissingUnit && plan.platform === "linux" ? renderServiceUnit(plan, true) : currentUnit;
+ if (digest(expectedUnit) !== sha256) throw new Error("Daemon installation identity or contents changed.");
  const unit = (() => { try { return readPrivate(plan.file); } catch (error) { if (options.allowMissingUnit && (error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; } })();
- if (unit !== undefined && unit !== renderService(plan)) throw new Error("Daemon service contents changed."); return plan; }
+ if (unit !== undefined && unit !== expectedUnit) throw new Error("Daemon service contents changed."); return plan; }
  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") { try { lstatSync(manifest); } catch (absent) { if ((absent as NodeJS.ErrnoException).code === "ENOENT") return undefined; } } throw error; }
 }
 export function installService(input: ServiceInput): ServicePlan {

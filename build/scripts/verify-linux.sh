@@ -46,7 +46,9 @@ sudo useradd --create-home --home-dir "$fixture_home" --shell /bin/bash --passwo
 created=true
 fixture_uid="$(id -u "$fixture_user")"
 sudo chmod 0700 "$fixture_home"
-sudo install -d -o root -g root -m 0755 /run/sshd
+if [[ ! -d /run/sshd ]]; then
+  sudo install -d -o root -g root -m 0755 /run/sshd
+fi
 as_fixture mkdir "$fixture_home/source" "$fixture_home/build"
 # Keep Git credentials, local environment files, and native build caches out of the fixture.
 tar -c --exclude='./.git' --exclude='.env*' --exclude='./build/output' -f - . \

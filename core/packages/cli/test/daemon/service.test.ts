@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +28,25 @@ it("keeps literal dollar paths and refuses relative executable metadata or secre
  const unit = renderService(plan); expect(unit).toContain('ExecStart="/tmp/$$node"'); expect(unit).toContain('Environment="HOME=/tmp/$home"');
  expect(() => servicePlan({ ...input, node: "node" })).toThrow();
  expect(() => servicePlan({ ...input, environment: { API_KEY: "canary-secret" } })).toThrow();
+});
+it("renders a literal systemd working directory with spaces, specifiers and a trailing backslash", () => {
+ const plan = servicePlan({ ...fixture(), platform: "linux" });
+ const workspace = "/tmp/percent %/trailing \\";
+ const directive = renderService({ ...plan, workspace }).split("\n").find(line => line.startsWith("WorkingDirectory="));
+ expect(directive).toBe("WorkingDirectory=/tmp/percent %%/trailing \\/.");
+});
+it("can uninstall the exact legacy Linux unit while refusing to activate or remove changed bytes", () => {
+ const input = { ...fixture(), platform: "linux" as const }, plan = installService(input);
+ const legacy = renderService(plan).replace(/^WorkingDirectory=.*$/m, 'WorkingDirectory="' + plan.workspace + '"');
+ writeFileSync(plan.file, legacy);
+ writeFileSync(plan.manifest, JSON.stringify({ ...plan, sha256: createHash("sha256").update(legacy).digest("hex") }));
+ expect(() => readInstallation(input)).toThrow();
+ expect(readInstallation(input, { allowMissingUnit: true })).toEqual(plan);
+ writeFileSync(plan.file, legacy + "\n");
+ expect(() => removeInstallation(plan)).toThrow();
+ writeFileSync(plan.file, legacy);
+ removeInstallation(plan);
+ expect(readInstallation(input)).toBeUndefined();
 });
 it("recovers an interrupted uninstall without deleting unrelated data", () => {
  const input = fixture(), plan = installService(input); rmSync(plan.file);
