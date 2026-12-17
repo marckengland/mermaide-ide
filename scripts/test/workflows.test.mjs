@@ -98,7 +98,9 @@ test("Build IDE can dispatch the full Linux x64 package gate on its own", () => 
   const linuxOnly = /\|\| !inputs\.linux_only && '\[.*?\]' \|\| '(\[.*?\])'/.exec(matrix)?.[1];
   assert.deepEqual(JSON.parse(linuxOnly), [{ name: "Linux x64", os: "ubuntu-24.04" }]);
   const steps = workflow.jobs.build.steps;
-  const verify = steps.find((step) => step.if === "runner.os == 'Linux'" && step.run?.includes("xvfb-run"));
-  assert.match(verify.run, /xvfb-run -a node build\/scripts\/verify-build\.mjs\s*$/);
+  const verify = steps.find((step) => step.if === "runner.os == 'Linux'" && step.run?.includes("verify-linux.sh"));
+  assert.match(verify.run, /bash build\/scripts\/verify-linux\.sh\s*$/);
+  const fixture = readFileSync(new URL("../../build/scripts/verify-linux.sh", import.meta.url), "utf8");
+  assert.match(fixture, /smoke xvfb-run -a node build\/scripts\/verify-build\.mjs\s*$/m);
   assert.ok(steps.indexOf(verify) < steps.findIndex((step) => step.name === "Package"));
 });

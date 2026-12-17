@@ -27,11 +27,11 @@ import { verifyAutoRouting } from "./auto-routing-smoke.mjs";
 // SPDX-License-Identifier: Apache-2.0
 //
 // Usage: node build/scripts/verify-build.mjs [--app <path>] [--seconds 30] [--startup-smoke]
-// On Linux CI, run it under xvfb-run.
+// On Linux, run the full smoke with build/scripts/verify-linux.sh.
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { homeEnv, log, readUpstream, repoRoot, target, workRoot } from "./lib.mjs";
@@ -61,6 +61,12 @@ const startupSmoke = values["startup-smoke"] === true;
 if (startupSmoke) log("Startup smoke: packaged launch, Core health and restart, gallery, and network checks");
 const { codeOss } = readUpstream();
 const { platform, arch } = target();
+if (platform === "linux" && !startupSmoke) {
+  const { username, homedir: accountHome } = userInfo();
+  if (!/^mermaide-smoke-\d+$/.test(username) || process.env.MERMAIDE_VERIFY_LINUX_USER !== username || homedir() !== accountHome) {
+    throw new Error("The full Linux smoke requires the disposable systemd user session from build/scripts/verify-linux.sh.");
+  }
+}
 const outDir = values.app ?? join(workRoot, `VSCode-${platform}-${arch}`);
 
 /** The GUI executable and the CLI launcher for each platform's build layout. */
@@ -1064,8 +1070,10 @@ try {
   if (!startupSmoke) {
     await verifySingleProviderSpec({ executable, fakeModel });
     await verifyDaemon({ statusExpression: CORE_STATUS, platform, appRoot: appRootOf(outDir, platform), executable, common, keychainSwitches, workspace: workspaceDir, dataDir: coreDataDir, environment: env, proxy: recorder.url, userDataDir, connectWorkbench, waitFor, check, modelCalls: fakeModel.calls, sample: async pid => { for (const endpoint of await directConnections(pid)) { sampledSockets++; if (!isLoopback(endpoint)) direct.add(endpoint); } } });
+    const durableJobs = () => verifyDurableJobs({modelPort:fakeModel.port,platform,appRoot:appRootOf(outDir,platform),workspace:workspaceDir,dataDir:coreDataDir,environment:env,waitFor,check,modelCalls:fakeModel.calls});
+    if (platform === "linux") await durableJobs();
     await verifyRemoteDaemon({ statusExpression: CORE_STATUS, platform, appRoot: appRootOf(outDir, platform), serverRoot: join(workRoot, `vscode-reh-${platform}-${arch}`), executable, environment: env, proxy: recorder.url, connectWorkbench, waitFor, check, runCommand, mouseClick, connectWebview, modelCalls: fakeModel.calls });
-    await verifyDurableJobs({modelPort:fakeModel.port,platform,appRoot:appRootOf(outDir,platform),workspace:workspaceDir,dataDir:coreDataDir,environment:env,waitFor,check,modelCalls:fakeModel.calls});
+    if (platform !== "linux") await durableJobs();
     await verifyDisplayLanguage({ input: displayLanguage, executable, appRoot: appRootOf(outDir, platform), userDataDir, workspace: workspaceDir, directory: join(sandbox, "display-language"), environment: env, proxy: recorder.url, platform, check, waitFor, runCommand, connectWorkbench, connectWebview, directConnections, modelCalls: fakeModel.calls, sample: endpoints => { if (endpoints.length) sampledSockets++; for (const endpoint of endpoints) if (!isLoopback(endpoint)) direct.add(endpoint); } });
   }
 } finally {

@@ -1,14 +1,17 @@
 // Real SSH + packaged remote extension host; disposable keys and workspace only.
 // SPDX-License-Identifier: Apache-2.0
 import { createServer } from "node:http";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, execFile, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { connectCore } from "../../core/packages/cli/src/connect.ts";
 import { sshFixture, stop } from "../../core/packages/cli/test/remote/ssh-fixture.ts";
 import { stopVerificationApp } from "./verify-process.mjs";
 import { verifyRemoteServer } from "./remote-server.mjs";
 import { readUpstream } from "./lib.mjs";
+const execute = promisify(execFile);
 
 async function fakeRemoteModel() {
   let calls = 0, held;
@@ -27,12 +30,13 @@ async function fakeRemoteModel() {
 }
 
 export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, executable, environment, proxy, connectWorkbench, waitFor, check, runCommand, mouseClick, statusExpression, modelCalls, connectWebview }) {
-  if (platform !== "darwin") { check(true, "packaged SSH remote workspace remains unverified on this platform (backlog)"); return; }
+  if (platform !== "darwin" && platform !== "linux") { check(true, "packaged SSH remote workspace remains unverified on this platform (backlog)"); return; }
+  const modifier = platform === "darwin" ? 4 : 2;
   verifyRemoteServer(serverRoot, readUpstream().codeOss.commit, JSON.parse(readFileSync(join(appRoot, "product.json"), "utf8")).mermaideRemoteBuild);
   const ssh = await sshFixture(), workspace = join(ssh.root, "remote-project"), dataDir = join(ssh.root, "core-data"), profile = join(ssh.root, "profile"), home = join(ssh.root, "home");
   for (const folder of [workspace, profile, home]) mkdirSync(folder, { recursive: true });
   mkdirSync(join(profile, "User"));
-  writeFileSync(join(profile, "User/settings.json"), JSON.stringify({ "workbench.startupEditor": "none", "workbench.tips.enabled": false, "files.autoSave": "off", "window.dialogStyle": "custom", "security.workspace.trust.enabled": false }));
+  writeFileSync(join(profile, "User/settings.json"), JSON.stringify({ "workbench.startupEditor": "none", "workbench.tips.enabled": false, "files.autoSave": "off", "window.dialogStyle": "custom", "security.workspace.trust.enabled": false, ...(platform === "linux" ? { "terminal.integrated.gpuAcceleration": "off" } : {}) }));
   const file = join(workspace, "remote-proof.txt"), marker = join(workspace, "terminal-proof.txt");
   writeFileSync(file, "remote original\n");
   const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -45,19 +49,29 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
   execFileSync("git", ["-C", workspace, "add", "remote-proof.txt", "review/remote-agent.txt", ".mermaide/permissions.yaml"], { env: gitEnv, stdio: "ignore" });
   execFileSync("git", ["-C", workspace, "-c", "user.name=Remote fixture", "-c", "user.email=remote-fixture@example.invalid", "commit", "-qm", "Initial isolated fixture"], { env: gitEnv, stdio: "ignore" });
   const before = modelCalls(), env = { ...environment, HOME: home, USERPROFILE: home, MERMAIDE_CORE_DATA_DIR: dataDir, MERMAIDE_CONFIG_DIR: join(home, ".mermaide"), MERMAIDE_DOGFOOD: "0", MERMAIDE_MODELS_FILE: modelsFile, MERMAIDE_DEFAULT_MODEL: "remote/model" };
-  // The fixture sshd sets a temporary HOME before starting remote shells or
-  // editor hosts. Core is an explicit service process, never a client fallback.
+  // SSH shells and editor hosts use the fixture HOME. The systemd unit is
+  // registered in the disposable Linux account's real home.
+  const node = join(serverRoot, "core/node"), entry = join(serverRoot, "core/mermaide.mjs");
+  const serviceEnv = { ...env, HOME: homedir(), XDG_CONFIG_HOME: join(homedir(), ".config") };
+  const service = async action => JSON.parse((await execute(node, [entry, "daemon", action, "--workspace", workspace, "--data-dir", dataDir, "--json"], { env: serviceEnv, timeout: 45000, maxBuffer: 65536 })).stdout);
   let daemon, app, workbench, core, chat;
   const key = async (key, code, windowsVirtualKeyCode, modifiers = 0) => { for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode, modifiers }); };
   const input = async (prompt, value) => {
     if (!await waitFor(() => workbench.evaluate(`document.querySelector('.quick-input-widget')?.offsetParent !== null && document.querySelector('.quick-input-widget')?.textContent.includes(${JSON.stringify(prompt)}) && document.activeElement?.matches('.quick-input-widget input')`), 15000)) throw Error("Remote connection input did not become ready: " + prompt);
-    await key("a", "KeyA", 65, 4); if (value) await workbench.call("Input.insertText", { text: value }); else await key("Backspace", "Backspace", 8);
+    await key("a", "KeyA", 65, modifier); if (value) await workbench.call("Input.insertText", { text: value }); else await key("Backspace", "Backspace", 8);
     await key("Enter", "Enter", 13);
   };
   try {
-    daemon = spawn(join(serverRoot, "core/node"), [join(serverRoot, "core/mermaide.mjs"), "serve", "--service", "--handshake", "--workspace", workspace, "--data-dir", dataDir], { env, stdio: ["pipe", "pipe", "pipe"] }); daemon.stderr.resume(); daemon.stdout.resume();
+    let started;
+    if (platform === "linux") {
+      await service("install");
+      started = await service("start");
+    } else {
+      daemon = spawn(node, [entry, "serve", "--service", "--handshake", "--workspace", workspace, "--data-dir", dataDir], { env, stdio: ["pipe", "pipe", "pipe"] }); daemon.stderr.resume(); daemon.stdout.resume();
+    }
     core = await waitFor(async () => { try { return await connectCore({ workspace, dataDir, startIfMissing: false }); } catch { return undefined; } }, 30000);
     if (!core) throw Error("Remote fixture daemon did not start.");
+    if (started) check(started.running && started.pid === core.run.pid && core.run.owner === "daemon" && !core.owned, "packaged SSH fixture attaches to the server bundle's systemd daemon");
     const call = async (route, request = {}) => { const result = await core.client.call(route, request); if (!result.ok) throw Error(route + ": " + result.error.message); return result.value; };
     const config = await call("prepareSkillUpdate", { body: { operation: "review", reviewId: "workspace-trust" } });
     if (!config.canApply || config.conflicts.length || config.findings.some(finding => finding.severity === "block")) throw Error("Remote fixture trust requires manual findings resolution.");
@@ -93,7 +107,7 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
     let selected = false;
     for (let attempt = 0; attempt < 3 && !selected; attempt++) {
       await workbench.evaluate("document.getElementById('status.host')?.focus()");
-      await key("p", "KeyP", 80, 4);
+      await key("p", "KeyP", 80, modifier);
       if (!await waitFor(() => workbench.evaluate("document.activeElement?.matches('.quick-input-widget input')"), 10000)) continue;
       await workbench.evaluate(`(() => { const input=document.querySelector('.quick-input-widget input'); input.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,${JSON.stringify(query)});input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
       const ready = await waitFor(() => workbench.evaluate(`({ closed:document.querySelector('.quick-input-widget')?.offsetParent === null, ready:document.querySelector('.quick-input-widget input')?.value===${JSON.stringify(query)} && Boolean(${row}) })`).then(value => value?.closed || value?.ready ? value : undefined), 15000);
@@ -101,7 +115,7 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
     }
     if (!selected) throw Error("Remote file was not found.");
     if (!await waitFor(() => workbench.evaluate("Boolean(document.querySelector('.monaco-editor.focused'))"), 10000)) throw Error("Remote editor did not receive focus.");
-    await key("a", "KeyA", 65, 4); await workbench.call("Input.insertText", { text: "remote edited through native editor\n" }); await key("s", "KeyS", 83, 4);
+    await key("a", "KeyA", 65, modifier); await workbench.call("Input.insertText", { text: "remote edited through native editor\n" }); await key("s", "KeyS", 83, modifier);
     check(Boolean(await waitFor(async () => readFileSync(file, "utf8") === "remote edited through native editor\n", 15000)), "native editor saves through the SSH remote filesystem");
     await runCommand(workbench, "Terminal: Create New Terminal");
     if (!await waitFor(() => workbench.evaluate("Boolean(document.querySelector('.terminal.xterm.focus, .xterm.focus'))"), 15000)) throw Error("Remote terminal unavailable.");
@@ -166,6 +180,12 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
     if (workbench) console.log("[remote-smoke]", JSON.stringify(await workbench.evaluate("({title:document.title,picker:document.querySelector('.quick-input-message')?.textContent,dialogs:[...document.querySelectorAll('.monaco-dialog-box')].map(node=>node.textContent),notifications:[...document.querySelectorAll('.notification-list-item')].map(node=>node.textContent)})")));
     throw error;
   } finally {
-    chat?.close(); workbench?.close(); await stopVerificationApp(app); await core?.close(); if (daemon) await stop(daemon); await ssh.close(); await fake.close();
+    try {
+      chat?.close(); workbench?.close(); await stopVerificationApp(app); await core?.close();
+      if (platform === "linux") await service("uninstall");
+      else if (daemon) await stop(daemon);
+    } finally {
+      try { await ssh.close(); } finally { await fake.close(); }
+    }
   }
 }

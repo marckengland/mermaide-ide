@@ -138,7 +138,7 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --version
-          xvfb-run -a node build/scripts/verify-build.mjs
+          bash build/scripts/verify-linux.sh
       - name: Package
         run: node build/scripts/package.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

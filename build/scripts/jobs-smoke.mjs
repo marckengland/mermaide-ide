@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { homedir } from "node:os";
 import { connectCore } from "../../core/packages/cli/src/connect.ts";
 const execute=promisify(execFile);
 let childCalls=0;
@@ -21,11 +22,11 @@ export function jobsReply(body) {
  return undefined;
 }
 export async function verifyDurableJobs({platform,appRoot,workspace,dataDir,environment,waitFor,check,modelCalls,modelPort}){
- if(platform!=="darwin"){check(true,"packaged durable daemon recovery remains unverified on this platform (backlog)");return;}
+ if(platform!=="darwin"&&platform!=="linux"){check(true,"packaged durable daemon recovery remains unverified on this platform (backlog)");return;}
  const node=join(appRoot,"core","node"),entry=join(appRoot,"core","mermaide.mjs");
  const modelsFile=join(dataDir,"durable-smoke-models.yaml");
  writeFileSync(modelsFile,`version: 1\nproviders:\n  durable: { name: Durable local fixture, sdk: lmstudio, api: "http://127.0.0.1:${modelPort}/v1", env: [] }\nmodels:\n  durable/model: { contextWindow: 100000, price: { input: 0, output: 0 } }\n`,{mode:0o600});
- const runtimeEnv={...environment,MERMAIDE_MODELS_FILE:modelsFile,MERMAIDE_DEFAULT_MODEL:"durable/model"};
+ const runtimeEnv={...environment,...(platform==="linux"?{HOME:homedir(),XDG_CONFIG_HOME:join(homedir(),".config")}:{}),MERMAIDE_MODELS_FILE:modelsFile,MERMAIDE_DEFAULT_MODEL:"durable/model"};
  const daemon=async action=>JSON.parse((await execute(node,[entry,"daemon",action,"--workspace",workspace,"--data-dir",dataDir,"--json"],{env:runtimeEnv,timeout:45000})).stdout);
  let core;
  try{
