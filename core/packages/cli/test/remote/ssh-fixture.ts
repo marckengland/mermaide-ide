@@ -4,7 +4,13 @@ import {homedir} from 'node:os';import {join} from 'node:path';import {createSer
 export async function sshFixture(){
  const cache=join(homedir(),'.cache');mkdirSync(cache,{recursive:true});const root=realpathSync(mkdtempSync(join(cache,'mermaide-test-ssh-')));chmodSync(root,0o700);mkdirSync(join(root,'home'),{mode:0o700});
  const port=await new Promise<number>((resolve,reject)=>{const server=createServer();server.once('error',reject);server.listen(0,'127.0.0.1',()=>{const port=(server.address() as import('node:net').AddressInfo).port;server.close(()=>resolve(port));});});
- for(const key of ['host','client'])execFileSync('/usr/bin/ssh-keygen',['-q','-t','ed25519','-N','','-f',join(root,key)],{stdio:'ignore'});
+ for(const key of ['host','client']){
+  const privateKey=join(root,key);
+  execFileSync('/usr/bin/ssh-keygen',['-q','-t','ed25519','-N','','-f',privateKey],{stdio:'ignore'});
+  // The fixture directory is private during generation. Enforce the key mode
+  // explicitly before either OpenSSH process reads the generated private key.
+  chmodSync(privateKey,0o600);
+ }
  writeFileSync(join(root,'authorized'),readFileSync(join(root,'client.pub')),{mode:0o600});writeFileSync(join(root,'known'),`[127.0.0.1]:${port} ${readFileSync(join(root,'host.pub'),'utf8')}`,{mode:0o600});
  writeFileSync(join(root,'sshd.conf'),`Port ${port}\nListenAddress 127.0.0.1\nHostKey ${root}/host\nPidFile ${root}/pid\nAuthorizedKeysFile ${root}/authorized\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM no\nSetEnv HOME=${root}/home MERMAIDE_TEST=1 MERMAIDE_KEYCHAIN=memory\nStrictModes yes\nAllowUsers ${process.env.USER}\nLogLevel ERROR\n`,{mode:0o600});
  const config=join(root,'client.conf');writeFileSync(config,`Host fixture\n HostName 127.0.0.1\n Port ${port}\n User ${process.env.USER}\n IdentityFile ${root}/client\n IdentitiesOnly yes\n UserKnownHostsFile ${root}/known\n GlobalKnownHostsFile /dev/null\n`,{mode:0o600});
