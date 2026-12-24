@@ -72,5 +72,5 @@ run_in_session systemctl --user show-environment >/dev/null
 )
 # Package the original output only after confirming the tested copy has identical bytes and links.
 for bundle in "$app" "$server"; do
-  sudo diff --recursive --quiet --no-dereference "$build_root/$bundle" "$fixture_home/build/$bundle"
+  sudo diff --recursive --brief --no-dereference "$build_root/$bundle" "$fixture_home/build/$bundle"
 done

@@ -36,7 +36,7 @@ The configured executable and CLI paths must remain available. After moving or r
 
 ## Platform and scope limits
 
-macOS uses a launchd user agent. Linux uses a systemd user unit and requires a working user service manager; Linux execution still needs platform verification. Services follow the user's login session. Logout/reboot persistence depends on that platform's user-session policy; this task does not enable systemd lingering or register a system-wide service.
+macOS uses a launchd user agent. Linux uses a systemd user unit and requires a working user service manager. Native Linux x64 packaged verification covers concurrent activation, authenticated ownership, IDE attachment, explicit Stop, uninstall, and durable recovery after a process kill. Services follow the user's login session. Logout/reboot persistence depends on that platform's user-session policy; this task does not enable systemd lingering or register a system-wide service.
 
 If you installed a Linux daemon with v0.1.0-alpha.1, use `mermaide daemon uninstall` and then `mermaide daemon install` for the same workspace and data directory to refresh the service registration.
 
@@ -44,4 +44,4 @@ Windows service hosting and private pipe/ACL attachment remain unavailable pendi
 
 The service uses the [durable jobs queue](jobs.md) for normal turns, subagents and accepted spec runs. [Monitors](monitors.md) provide recurring checks and conditional actions. Use [remote daemons](remote-daemons.md) to connect through SSH or [messaging surfaces](messaging-surfaces.md) for optional private Slack, Discord and Telegram bots. Calendar schedules remain separate work; the [action audit log](audit-log.md) records admitted effects and integrity evidence. The daemon does not promise exactly-once external tool effects after a crash.
 
-Verification uses isolated temporary services, fake providers, and memory credentials. Live provider/keychain operations, Linux, Windows, logout/reboot, manual accessibility, and long-running production workloads need separate evidence.
+Verification uses isolated temporary services, fake providers, and memory credentials. Live provider/keychain operations, Linux arm64, Windows, logout/reboot, manual accessibility, and long-running production workloads need separate evidence.
