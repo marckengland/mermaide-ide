@@ -1,4 +1,4 @@
-import {assertServiceSettings} from "../../../../core/packages/cli/src/daemon/compatibility.ts";
+import {assertServiceSettings, DaemonSettingsError} from "../../../../core/packages/cli/src/daemon/compatibility.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { connectCore, type ConnectedCore } from "../../../../core/packages/cli/src/connect.ts";
@@ -103,7 +103,12 @@ export class CoreSupervisor {
         const run = existsSync(join(input.dataDir, "run")) && existsSync(runFilePath(input.dataDir, workspaceHash(input.workspace))) ? readAttachRunFile(input) : undefined;
         if (installed || run?.owner === "daemon") { void this.#attach(input, installed !== undefined, ++this.#generation); return; }
       }
-    } catch { this.#setState({ kind: "failed", reason: "Daemon discovery is unavailable or its private installation changed." }); return; }
+    } catch (error) {
+      const reason = error instanceof DaemonSettingsError ? error.message : "Daemon discovery is unavailable or its private installation changed.";
+      this.#options.onLog("[supervisor] " + reason);
+      this.#setState({ kind: "failed", reason });
+      return;
+    }
     this.#spawn();
   }
 
@@ -247,7 +252,8 @@ export class CoreSupervisor {
       };
       this.#attachmentTimer = setTimeout(() => { void watch(); }, 1000);
     } catch (error) {
-      const reason = error instanceof Error && /^Daemon (?:network|local-only|startup)/.test(error.message) ? error.message : "The workspace daemon is stopped, unavailable or incompatible. Inspect mermaide daemon status.";
+      const reason = error instanceof DaemonSettingsError ? error.message : "The workspace daemon is stopped, unavailable or incompatible. Inspect mermaide daemon status.";
+      this.#options.onLog("[supervisor] " + reason);
       if (!this.#stopping && generation === this.#generation) this.#setState({ kind: "failed", reason });
     }
   }

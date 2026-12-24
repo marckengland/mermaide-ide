@@ -36,7 +36,13 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
   const ssh = await sshFixture(), workspace = join(ssh.root, "remote-project"), dataDir = join(ssh.root, "core-data"), profile = join(ssh.root, "profile"), home = join(ssh.root, "home");
   for (const folder of [workspace, profile, home]) mkdirSync(folder, { recursive: true });
   mkdirSync(join(profile, "User"));
-  writeFileSync(join(profile, "User/settings.json"), JSON.stringify({ "workbench.startupEditor": "none", "workbench.tips.enabled": false, "files.autoSave": "off", "window.dialogStyle": "custom", "security.workspace.trust.enabled": false, ...(platform === "linux" ? { "terminal.integrated.gpuAcceleration": "off" } : {}) }));
+  const linuxSettings = platform === "linux" ? {
+    "terminal.integrated.gpuAcceleration": "off",
+    "terminal.integrated.defaultProfile.linux": "Fixture Bash",
+    "terminal.integrated.profiles.linux": { "Fixture Bash": { path: "/bin/bash", args: [] } },
+    ...(proxy ? { "http.proxy": proxy } : {}),
+  } : {};
+  writeFileSync(join(profile, "User/settings.json"), JSON.stringify({ "workbench.startupEditor": "none", "workbench.tips.enabled": false, "files.autoSave": "off", "window.dialogStyle": "custom", "security.workspace.trust.enabled": false, ...linuxSettings }));
   const file = join(workspace, "remote-proof.txt"), marker = join(workspace, "terminal-proof.txt");
   writeFileSync(file, "remote original\n");
   const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -52,7 +58,7 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
   // SSH shells and editor hosts use the fixture HOME. The systemd unit is
   // registered in the disposable Linux account's real home.
   const node = join(serverRoot, "core/node"), entry = join(serverRoot, "core/mermaide.mjs");
-  const serviceEnv = { ...env, HOME: homedir(), XDG_CONFIG_HOME: join(homedir(), ".config") };
+  const serviceEnv = { ...env, HOME: homedir(), XDG_CONFIG_HOME: join(homedir(), ".config"), MERMAIDE_SHELL: "/bin/bash", MERMAIDE_SHELL_ARGS: "[]" };
   const service = async action => JSON.parse((await execute(node, [entry, "daemon", action, "--workspace", workspace, "--data-dir", dataDir, "--json"], { env: serviceEnv, timeout: 45000, maxBuffer: 65536 })).stdout);
   let daemon, app, workbench, core, chat;
   const key = async (key, code, windowsVirtualKeyCode, modifiers = 0) => { for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode, modifiers }); };
@@ -66,6 +72,11 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
     if (platform === "linux") {
       await service("install");
       started = await service("start");
+      // Remote machine settings are read on the editor host. Match the fixture
+      // service's explicitly configured terminal profile and loopback proxy.
+      const machine = join(dataDir, "remote", "server", "data", "Machine");
+      mkdirSync(machine, { recursive: true, mode: 0o700 });
+      writeFileSync(join(machine, "settings.json"), JSON.stringify(linuxSettings), { mode: 0o600 });
     } else {
       daemon = spawn(node, [entry, "serve", "--service", "--handshake", "--workspace", workspace, "--data-dir", dataDir], { env, stdio: ["pipe", "pipe", "pipe"] }); daemon.stderr.resume(); daemon.stdout.resume();
     }
@@ -100,7 +111,18 @@ export async function verifyRemoteDaemon({ platform, appRoot, serverRoot, execut
     workbench.close(); workbench = undefined;
     workbench = await waitFor(async () => { const candidate = await connectWorkbench(profile, { titleIncludes: "remote-project" }); if (!candidate) return undefined; if (!await candidate.evaluate(`Boolean(document.getElementById('status.host')) && document.title.includes('remote-project')`)) { candidate.close(); return undefined; } return candidate; }, 60000);
     if (!workbench) throw Error("Native remote workspace did not open.");
-    check(Boolean(await waitFor(() => workbench.evaluate(statusExpression).then(value => value === "Mermaide Core: healthy"), 45000)), "packaged remote workspace extension attaches to the running daemon");
+    const attached = await waitFor(() => workbench.evaluate(statusExpression).then(value => value === "Mermaide Core: healthy"), 45000);
+    check(Boolean(attached), "packaged remote workspace extension attaches to the running daemon");
+    if (!attached) {
+      console.log("[remote-smoke] Core status:", await workbench.evaluate(statusExpression));
+      const logs = join(dataDir, "remote", "server", "data", "logs");
+      if (existsSync(logs)) {
+        for (const path of readdirSync(logs, { recursive: true }).filter(name => name.endsWith("Mermaide Core.log"))) {
+          const reasons = readFileSync(join(logs, path), "utf8").split("\n").filter(line => /\[supervisor\] (?:Daemon |The workspace daemon)/.test(line));
+          for (const reason of reasons) console.log("[remote-smoke]", reason);
+        }
+      }
+    }
     // Open/save through Monaco's remote filesystem, not a local test write.
     const query = file;
     const row = `[...document.querySelectorAll('.quick-input-widget .monaco-list-row')].find(node=>(node.getAttribute('aria-label')??'').includes('remote-proof.txt') && node.getBoundingClientRect().height > 0)`;
