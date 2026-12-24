@@ -18,6 +18,7 @@ import { researchReply, verifyResearch } from "./research-smoke.mjs";
 import { codeReviewReply, verifyCodeReview } from "./code-review-smoke.mjs";
 import { verifyBilling } from "./billing-smoke.mjs";
 import { verifyAutoRouting } from "./auto-routing-smoke.mjs";
+import { activeQuickPickItem } from "./smoke-quick-pick.mjs";
 // Verify a built Mermaide (task 1.2 "done when"):
 //   1. the CLI reports the pinned Code-OSS version,
 //   2. an extension installs from Open VSX,
@@ -270,7 +271,7 @@ async function connectWebview(port, title, { extensionId = "mermaide.mermaide", 
 }
 
 /** Run a command from the command palette by its title, the way a user would. */
-async function runCommand(workbench, title) {
+async function runCommand(workbench, title, { keyboard = false } = {}) {
   const key = async (key, code, keyCode) => {
     await workbench.call("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: keyCode });
     await workbench.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode });
@@ -287,10 +288,21 @@ async function runCommand(workbench, title) {
     // left a webview that was just opened) goes nowhere: focus a control inside it first.
     await workbench.evaluate(`(() => { if (${attempt > 0} || document.activeElement === document.body) document.querySelector(".monaco-workbench .part.editor .tab.active, .monaco-workbench .part.statusbar [tabindex]")?.focus(); })()`);
     await key("F1", "F1", 112);
-    const focused = await waitFor(() => workbench.evaluate('(() => { const input = document.activeElement; const rect = input?.getBoundingClientRect(); return input?.matches(".quick-input-widget input") && rect.width > 0 && rect.height > 0; })()'), 3000);
+    const focused = await waitFor(() => workbench.evaluate(`(() => {
+      const input = document.activeElement;
+      const rect = input?.getBoundingClientRect();
+      return input?.matches(".quick-input-widget input") && rect.width > 0 && rect.height > 0 &&
+        (!${keyboard} || input.value.startsWith(">"));
+    })()`), 3000);
     if (focused) {
       await workbench.call("Input.insertText", { text: title });
-      const ready = await waitFor(() => workbench.evaluate(`Boolean(${rowExpression})`), 5000);
+      const ready = await waitFor(() => workbench.evaluate(keyboard
+        ? `document.activeElement?.value?.startsWith(">") && ${activeQuickPickItem(title)}`
+        : `Boolean(${rowExpression})`), 5000);
+      if (ready && keyboard) {
+        await key("Enter", "Enter", 13);
+        return;
+      }
       if (ready && await mouseClick(workbench, rowExpression)) return;
     }
     seen = await workbench.evaluate(`JSON.stringify({ focus: document.activeElement?.className ?? null, rows: [...document.querySelectorAll(".quick-input-widget .monaco-list-row")].slice(0, 3).map((row) => row.getAttribute("aria-label")) })`);
@@ -1043,14 +1055,14 @@ try {
     await verifyCustomAgents({ workbench, workspace: workspaceDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
     await verifyCustomCommands({ workbench, workspace: workspaceDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
     await verifyPearls({ workbench, workspace: workspaceDir, node: join(appRootOf(outDir, platform), "core", platform === "win32" ? "node.exe" : "node"), check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
-    await verifyWorktrees({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, mouseClick, modelCalls: fakeModel.calls });
+    await verifyWorktrees({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, modelCalls: fakeModel.calls });
     await verifyFocus({ workbench, workspace: workspaceDir, platform, check, waitFor, runCommand, connectWebview, mouseClick, modelCalls: fakeModel.calls });
     await verifyBoard({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
     await verifyExternalAgents({ workbench, workspace: workspaceDir, dataDir: coreDataDir, node: join(appRootOf(outDir, platform), "core", platform === "win32" ? "node.exe" : "node"), artifacts: workRoot, platform, check, waitFor, runCommand, connectWebview, mouseClick, modelCalls: fakeModel.calls });
-    await verifyAutoRouting({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, mouseClick, modelCalls: fakeModel.calls });
+    await verifyAutoRouting({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, modelCalls: fakeModel.calls });
     await verifyCodeReview({workbench,workspace:workspaceDir,dataDir:coreDataDir,check,waitFor,runCommand,connectWebview,modelCalls:fakeModel.calls});
     await verifyResearch({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls });
-    await verifyLocalModels({ workbench, workspace: workspaceDir, dataDir: coreDataDir, modelsFile, platform, check, waitFor, runCommand, mouseClick, modelCalls: fakeModel.calls });
+    await verifyLocalModels({ workbench, workspace: workspaceDir, dataDir: coreDataDir, modelsFile, check, waitFor, runCommand, modelCalls: fakeModel.calls });
     await verifyGitWorkflow({workbench,workspace:workspaceDir,dataDir:coreDataDir,check,waitFor,runCommand,mouseClick,modelCalls:fakeModel.calls});
     await verifyDoctor({ workbench, workspace: workspaceDir, dataDir: coreDataDir, artifacts: workRoot, check, waitFor, runCommand, mouseClick, modelCalls: fakeModel.calls });
     await verifyAudit({workbench,dataDir:coreDataDir,check,waitFor,runCommand,modelCalls:fakeModel.calls});

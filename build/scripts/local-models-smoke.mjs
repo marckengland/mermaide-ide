@@ -4,9 +4,10 @@ import { parse, stringify } from "yaml";
 import { createClient, LocalRecommendations, LocalBenchmarkResult } from "@mermaide/protocol";
 import { requestAttachCredentials } from "../../core/packages/cli/src/attach-broker.ts";
 import { readRunFile, runFilePath, workspaceHash } from "../../core/packages/cli/src/runfile.ts";
+import { chooseQuickPickItem, focusedPickerInput, pressWorkbenchEnter } from "./smoke-quick-pick.mjs";
 
 /** Real packaged Core and native UI. The tiny local runtime is a fake, never a downloaded model. */
-export async function verifyLocalModels({ workbench, workspace, dataDir, modelsFile, platform, check, waitFor, runCommand, mouseClick, modelCalls }) {
+export async function verifyLocalModels({ workbench, workspace, dataDir, modelsFile, check, waitFor, runCommand, modelCalls }) {
   const before = modelCalls(), original = readFileSync(modelsFile, "utf8"), seen = []; let generations = 0;
   const lease = new Date(Date.now() + 60000).toISOString();
   const server = createServer(async (req, res) => {
@@ -24,12 +25,13 @@ export async function verifyLocalModels({ workbench, workspace, dataDir, modelsF
   const attached = await requestAttachCredentials({ dataDir, run }), client = createClient({ baseUrl: `http://127.0.0.1:${attached.run.port}`, token: attached.token });
   const request = { provider: "fixture-local", contextLength: 4096, backend: "cpu" };
   const call = async (route, request) => { const response = await client.call(route, request); if (!response.ok) throw new Error(response.error.message); return response.value; };
-  const pick = async text => {
-    const ready = await waitFor(() => workbench.evaluate("Boolean(document.activeElement?.matches('.quick-input-widget input')&&!document.querySelector('.quick-input-widget')?.inert)"), 15000); if (!ready) throw new Error("Local model picker did not receive focus: " + text);
-    for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: platform === "darwin" ? 4 : 2 });
-    await workbench.call("Input.insertText", { text });
-    const row = `(() => {const root=document.querySelector('.quick-input-widget');if(!root||root.offsetParent===null||root.inert)return null;const rows=[...root.querySelectorAll('.monaco-list-row')].filter(node=>node.textContent.includes(${JSON.stringify(text)}));return rows.length===1?rows[0]:null;})()`;
-    if (!await waitFor(() => workbench.evaluate(`Boolean(${row})`), 15000) || !await mouseClick(workbench, row)) throw new Error("Local model choice unavailable: " + text);
+  const pick = async (title, label) => {
+    if (!await waitFor(() => workbench.evaluate(`Boolean(${focusedPickerInput(title)})`), 15000)) {
+      throw new Error(`Local model picker did not receive focus: ${title}`);
+    }
+    if (!await chooseQuickPickItem(workbench, waitFor, { title, label, timeout: 15000 })) {
+      throw new Error(`Local model choice unavailable: ${label} in ${title}`);
+    }
   };
   try {
     const config = parse(original); config.providers ??= {}; config.models ??= {};
@@ -38,18 +40,21 @@ export async function verifyLocalModels({ workbench, workspace, dataDir, modelsF
     writeFileSync(modelsFile, stringify(config));
     const inspected = LocalRecommendations.parse(await call("recommendLocalModels", { body: request }));
     check(inspected.recommendations.length === 1 && inspected.recommendations[0].installed && generations === 0 && modelCalls() === before, "packaged hardware/catalog inspection generates nothing and identifies the exact installed quantization");
-    await runCommand(workbench, "Mermaide: Recommend Local Models"); await pick("Packaged Local Fixture");
-    if (!await waitFor(() => workbench.evaluate("document.querySelector('.quick-input-title')?.textContent==='Local model context length'&&document.activeElement?.matches('.quick-input-widget input')"), 15000)) throw new Error("Local context input unavailable.");
-    for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    await pick("CPU"); await pick("Packaged Local Fixture · Q4_K_M");
+    await runCommand(workbench, "Mermaide: Recommend Local Models", { keyboard: true });
+    await pick("Local model runtime", "Packaged Local Fixture");
+    if (!await waitFor(() => workbench.evaluate(`Boolean(${focusedPickerInput("Local model context length")})`), 15000)) throw new Error("Local context input unavailable.");
+    await pressWorkbenchEnter(workbench);
+    await pick("Backend assumption", "CPU");
+    await pick("Local model recommendations", "Packaged Local Fixture · Q4_K_M");
     const preview = await waitFor(() => workbench.evaluate("[...document.querySelectorAll('.monaco-editor .view-lines')].some(node=>node.textContent.replace(/\\u00a0/g,' ').includes('Local model recommendations'))"), 15000);
     check(Boolean(preview) && generations === 0, "packaged recommendations open read-only details before any explicit calibration");
     if (inspected.recommendations[0].canBenchmark) {
-      await pick("Run local calibration"); await pick("Use local compute for this calibration");
+      await pick("Local model details are open in a read-only preview", "Run local calibration");
+      await pick("Calibrate fixture-local/fixture:tiny (Q4_K_M), context 4096, backend cpu?", "Use local compute for this calibration");
       const saved = await waitFor(async () => { const report = LocalRecommendations.parse(await call("recommendLocalModels", { body: request })); return generations === 1 && report.recommendations[0]?.speed.provenance === "measured_here"; }, 30000);
       check(Boolean(saved), "packaged explicit local calibration stores source-bound measured-here throughput");
     } else {
-      await pick("Done");
+      await pick("Local model details are open in a read-only preview", "Done");
       // Available host RAM can recover between inspection and this action. Make this
       // refusal fixture deterministically too large, then bind the request to that source.
       config.models['fixture-local/fixture:tiny'].localModel.quantizations[0].weightBytes = inspected.hardware.totalMemoryBytes * 2;

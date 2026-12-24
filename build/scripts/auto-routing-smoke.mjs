@@ -1,9 +1,10 @@
 import { createClient, RoutingReport, Session, Turn } from '@mermaide/protocol';
 import { requestAttachCredentials } from '../../core/packages/cli/src/attach-broker.ts';
 import { readRunFile, runFilePath, workspaceHash } from '../../core/packages/cli/src/runfile.ts';
+import { chooseQuickPickItem, pressWorkbenchEnter } from './smoke-quick-pick.mjs';
 
 /** Isolated packaged native controls plus a real bundled-Core fake-provider turn. */
-export async function verifyAutoRouting({ workbench, workspace, dataDir, check, waitFor, runCommand, mouseClick, modelCalls }) {
+export async function verifyAutoRouting({ workbench, workspace, dataDir, check, waitFor, runCommand, modelCalls }) {
   const run = readRunFile(runFilePath(dataDir, workspaceHash(workspace)));
   if (!run) throw new Error('Packaged routing has no owning Core.');
   const attached = await requestAttachCredentials({ dataDir, run });
@@ -12,13 +13,27 @@ export async function verifyAutoRouting({ workbench, workspace, dataDir, check, 
   const original = RoutingReport.parse(await call('getRouting')), before = modelCalls();
   try {
     check(!original.effective.auto, 'packaged auto routing starts off');
-    await runCommand(workbench, 'Mermaide: Configure Auto Routing…');
-    const choice = `([...document.querySelectorAll('.quick-input-widget .monaco-list-row')].find(row=>row.getAttribute('aria-label')?.startsWith('Auto Routing,')))`;
-    if (!await waitFor(() => workbench.evaluate(`Boolean(${choice})`), 10000) || !await mouseClick(workbench, choice)) throw new Error('Packaged Auto Routing choice is absent.');
-    const notice = await waitFor(() => workbench.evaluate("Boolean([...document.querySelectorAll('.dialog-message-text')].find(node=>node.textContent.includes('Sampling can add paid review-role calls')))"), 10000);
-    check(Boolean(notice), 'packaged auto opt-in discloses paid review sampling');
-    const enable = `([...document.querySelectorAll('.monaco-dialog-box .monaco-button')].find(node=>node.textContent.trim()==='Enable'))`;
-    if (!notice || !await mouseClick(workbench, enable)) throw new Error('Packaged routing enable confirmation is absent.');
+    await runCommand(workbench, 'Mermaide: Configure Auto Routing…', { keyboard: true });
+    if (!await chooseQuickPickItem(workbench, waitFor, { title: 'Configure Auto Routing · User Settings', label: 'Auto Routing', timeout: 10000 })) {
+      throw new Error('Packaged Auto Routing choice is absent.');
+    }
+    let notice = false;
+    const confirm = await waitFor(async () => {
+      const state = await workbench.evaluate(`(() => {
+        const dialog = [...document.querySelectorAll('.monaco-dialog-box[aria-modal="true"]')].find(node =>
+          node.getClientRects().length && node.querySelector('.dialog-message-text')?.textContent.includes('Sampling can add paid review-role calls'));
+        if (!dialog) return null;
+        const enable = [...dialog.querySelectorAll('.monaco-button')].find(node =>
+          node.textContent.trim() === 'Enable' && node.getClientRects().length && !node.matches(':disabled, [aria-disabled="true"], .disabled'));
+        enable?.focus();
+        return { ready: Boolean(enable && document.activeElement === enable) };
+      })()`);
+      notice ||= Boolean(state);
+      return state?.ready;
+    }, 10000);
+    check(notice, 'packaged auto opt-in discloses paid review sampling');
+    if (!confirm) throw new Error('Packaged routing enable confirmation is absent.');
+    await pressWorkbenchEnter(workbench);
     check(Boolean(await waitFor(async () => RoutingReport.parse(await call('getRouting')).user.auto, 10000)), 'packaged native settings save the explicit user opt-in');
     check(modelCalls() === before, 'packaged routing settings make zero provider calls');
     const session = Session.parse(await call('createSession', { body: { title: 'Packaged auto routing', mode: 'autopilot' } }));
