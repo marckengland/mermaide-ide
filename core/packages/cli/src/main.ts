@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { claimWorkspace, defaultConfigDir, defaultDataDir } from "./runfile.ts";
+import { windowsStartupAclTiming } from "../../storage/src/windows-privacy.ts";
 // The rest of the Core (serve.ts, telemetry) is imported where it's used, not here: `serve`
 // claims the workspace before loading it (task 1.6).
 
@@ -135,6 +136,7 @@ async function main(argv: readonly string[]): Promise<number> {
       // workspace would otherwise take that long to refuse, and would run the Core's module code
       // for nothing. With the lock first, it exits 3 after loading only runfile.ts.
       const dataDir = command.args.dataDir ?? defaultDataDir();
+      const startupTrace = windowsStartupAclTiming(), claimStarted = startupTrace ? performance.now() : 0;
       let claimed = claimWorkspace({ workspace: command.args.workspace ?? process.cwd(), dataDir });
       if (!claimed.ok && claimed.error.kind === "recovery_required" && !command.args.diagnosticsOnly) {
         const { recoverDataRestore, DataMaintenanceBusyError } = await import("@mermaide/storage");
@@ -146,9 +148,11 @@ async function main(argv: readonly string[]): Promise<number> {
         process.stderr.write(`${claimed.error.message}\n`);
         return claimed.error.kind === "already_running" ? 3 : 2;
       }
+      const claimFinished = startupTrace ? performance.now() : 0;
       const runConfig = command.args.runConfig ? (await import("./run/config.ts")).readRunConfig(command.args.runConfig) : undefined;
       const { createLogger, serve } = await import("./serve.ts");
       const logger = createLogger(command.args.logLevel);
+      const serveStarted = startupTrace ? performance.now() : 0;
       const started = await serve({
         ...(command.args.service ? { daemon: true } : {}),
         ...(command.args.diagnosticsOnly ? { diagnosticsOnly: true } : {}),
@@ -169,6 +173,7 @@ async function main(argv: readonly string[]): Promise<number> {
       }
       const { core } = started;
       logger.info({ port: core.handshake.port, runFile: core.runFile }, "listening");
+      if (startupTrace) logger.info({ claimMs: claimFinished - claimStarted, moduleMs: serveStarted - claimFinished, serveMs: performance.now() - serveStarted, ...startupTrace }, "Windows startup ACL timings");
       // The handshake is the only thing ever written to stdout.
       if (command.args.handshake) process.stdout.write(`${JSON.stringify(core.handshake)}\n`);
       let stopping = false;

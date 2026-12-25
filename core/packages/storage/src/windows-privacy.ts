@@ -15,6 +15,10 @@ type NativePrivacy = {
 };
 const bindingName = "@mermaide/windows-private/windows-private.node";
 let loaded: NativePrivacy | undefined;
+// Optional test-only startup diagnostics. Each operation still reads the actual ACL.
+const startupTiming = process.platform === "win32" && process.env.MERMAIDE_TEST === "1" && process.env.MERMAIDE_STARTUP_ACL_TRACE === "1"
+  ? { verifiedPaths: 0, verificationMs: 0, createdDirectories: 0, creationMs: 0 } : undefined;
+export function windowsStartupAclTiming() { return startupTiming; }
 
 /** Native output is built from reviewed source, or loaded from the bundled Core layout.
  * Missing or incompatible binaries fail closed. Only Windows calls this function. */
@@ -37,11 +41,16 @@ export function windowsPrivacy(): NativePrivacy {
 /** The native verifier uses the opened object's owner, DACL and file identity.
  * Retain the ordinary file/type check, including its ENOENT behavior, at the caller boundary. */
 export function verifyWindowsPrivatePath(path: string, directory: boolean, privateOnly = true): void {
-  const before = lstatSync(path, { bigint: true });
-  if (before.isSymbolicLink() || (directory ? !before.isDirectory() : !before.isFile() || before.nlink !== 1n)) throw new Error("Windows private storage requires an unlinked ordinary file or directory.");
-  windowsPrivacy().verifyPath(resolve(path), directory, privateOnly);
-  const after = lstatSync(path, { bigint: true });
-  if (after.dev !== before.dev || after.ino !== before.ino || after.isSymbolicLink()) throw new Error("Windows private storage identity changed during ACL verification.");
+  const began = startupTiming ? performance.now() : 0;
+  try {
+    const before = lstatSync(path, { bigint: true });
+    if (before.isSymbolicLink() || (directory ? !before.isDirectory() : !before.isFile() || before.nlink !== 1n)) throw new Error("Windows private storage requires an unlinked ordinary file or directory.");
+    windowsPrivacy().verifyPath(resolve(path), directory, privateOnly);
+    const after = lstatSync(path, { bigint: true });
+    if (after.dev !== before.dev || after.ino !== before.ino || after.isSymbolicLink()) throw new Error("Windows private storage identity changed during ACL verification.");
+  } finally {
+    if (startupTiming) { startupTiming.verifiedPaths++; startupTiming.verificationMs += performance.now() - began; }
+  }
 }
 
 /** New directories use an explicit inheritable private ACL. Existing user ACLs
@@ -57,8 +66,13 @@ export function ensureWindowsPrivateDirectory(path: string): void {
     if (parent === current) throw new Error("Windows private storage parent is missing.");
     current = parent;
   }
-  verifyWindowsPrivatePath(current, true, missing.length === 0);
-  for (const directory of missing) windowsPrivacy().createDirectory(directory);
+  if (missing.length === 0) { verifyWindowsPrivatePath(current, true); return; }
+  verifyWindowsPrivatePath(current, true, false);
+  for (const directory of missing) {
+    const began = startupTiming ? performance.now() : 0;
+    windowsPrivacy().createDirectory(directory);
+    if (startupTiming) { startupTiming.createdDirectories++; startupTiming.creationMs += performance.now() - began; }
+  }
   verifyWindowsPrivatePath(path, true);
 }
 

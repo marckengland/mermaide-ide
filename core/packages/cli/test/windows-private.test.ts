@@ -113,7 +113,6 @@ it.skipIf(!windows || process.env.GITHUB_ACTIONS !== "true" || process.env.RUNNE
   const script = `
 $ErrorActionPreference = 'Stop'
 $fixture = [Console]::In.ReadToEnd() | ConvertFrom-Json
-$created = $false
 $stage = 'compile'
 $result = 'not-run'
 try {
@@ -122,6 +121,22 @@ using System;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 public static class MermaidePipeAccountProbe {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct UserInfo {
+    public string name, password;
+    public uint passwordAge, privilege;
+    public string home, comment;
+    public uint flags;
+    public string script;
+  }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  struct LocalMember { public string domainAndName; }
+  [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  static extern uint NetUserAdd(string server, uint level, ref UserInfo user, out uint parameterError);
+  [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  static extern uint NetUserDel(string server, string account);
+  [DllImport("netapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+  static extern uint NetLocalGroupAddMembers(string server, string group, uint level, ref LocalMember member, uint count);
   [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
   static extern bool LogonUserW(string account, string domain, string password, int logonType, int provider, out IntPtr token);
   [DllImport("advapi32.dll", SetLastError = true)]
@@ -133,7 +148,32 @@ public static class MermaidePipeAccountProbe {
   [DllImport("kernel32.dll", SetLastError = true)]
   static extern bool CloseHandle(IntPtr handle);
 
-  public static string Check(string account, string password, string expectedSid, string pipe) {
+  public static string Run(string account, string password, string pipe) {
+    // USER_PRIV_USER, UF_SCRIPT | UF_NORMAL_ACCOUNT | UF_DONT_EXPIRE_PASSWD.
+    var user = new UserInfo { name = account, password = password, privilege = 1, flags = 0x10201 };
+    uint parameterError;
+    uint error = NetUserAdd(null, 1, ref user, out parameterError);
+    if (error != 0) return "create-account-error:" + error + ":" + parameterError;
+    string result;
+    try {
+      var principal = new NTAccount(Environment.MachineName, account);
+      var sid = (SecurityIdentifier)principal.Translate(typeof(SecurityIdentifier));
+      var members = new LocalMember { domainAndName = principal.Value };
+      var users = (NTAccount)new SecurityIdentifier("S-1-5-32-545").Translate(typeof(NTAccount));
+      string group = users.Value.Substring(users.Value.LastIndexOf('\\\\') + 1);
+      error = NetLocalGroupAddMembers(null, group, 3, ref members, 1);
+      if (error != 0 && error != 1378) result = "account-membership-error:" + error;
+      else if (sid.Value == WindowsIdentity.GetCurrent().User.Value) result = "wrong-token-identity";
+      else result = Check(account, password, sid.Value, pipe);
+    } catch (Exception exception) {
+      result = "fixture-error:account-probe:" + exception.GetType().Name;
+    } finally {
+      error = NetUserDel(null, account);
+    }
+    return error == 0 ? result : "cleanup-error:" + error;
+  }
+
+  static string Check(string account, string password, string expectedSid, string pipe) {
     IntPtr token;
     if (!LogonUserW(account, ".", password, 2, 0, out token)) {
       int error = Marshal.GetLastWin32Error();
@@ -162,27 +202,10 @@ public static class MermaidePipeAccountProbe {
   }
 }
 '@
-  $stage = 'create-account'
-  $password = ConvertTo-SecureString $fixture.password -AsPlainText -Force
-  $account = New-LocalUser -Name $fixture.account -Password $password -AccountNeverExpires -PasswordNeverExpires
-  $created = $true
-  $stage = 'account-membership'
-  $users = Get-LocalGroup -SID ([System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-545'))
-  if (-not (Get-LocalGroupMember -Group $users | Where-Object { $_.SID.Value -eq $account.SID.Value })) {
-    Add-LocalGroupMember -Group $users -Member $account
-  }
-  $stage = 'verify-account'
-  $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  if ($account.SID.Value -eq $currentSid) { throw 'The fixture account must be independent.' }
   $stage = 'probe'
-  $result = [MermaidePipeAccountProbe]::Check($fixture.account, $fixture.password, $account.SID.Value, $fixture.pipe)
+  $result = [MermaidePipeAccountProbe]::Run($fixture.account, $fixture.password, $fixture.pipe)
 } catch {
   $result = 'fixture-error:' + $stage + ':' + $_.Exception.GetType().Name
-} finally {
-  if ($created) {
-    try { Remove-LocalUser -Name $fixture.account }
-    catch { $result = 'fixture-error:cleanup:' + $_.Exception.GetType().Name }
-  }
 }
 [Console]::WriteLine($result)
 if ($result -eq 'access-denied') { exit 0 }

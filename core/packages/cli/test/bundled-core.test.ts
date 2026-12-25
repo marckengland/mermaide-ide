@@ -98,7 +98,7 @@ describe("the bundled Core's startup", () => {
     const core = await stageBundledCore(dir);
     const home = join(dir, "home");
     mkdirSync(home);
-    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, MERMAIDE_CONFIG_DIR: join(home, ".mermaide"), MERMAIDE_CORE_TOKEN: randomBytes(32).toString("base64url"), MERMAIDE_TEST: "1", MERMAIDE_KEYCHAIN: "memory" };
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home, MERMAIDE_CONFIG_DIR: join(home, ".mermaide"), MERMAIDE_CORE_TOKEN: randomBytes(32).toString("base64url"), MERMAIDE_TEST: "1", MERMAIDE_KEYCHAIN: "memory", ...(process.platform === "win32" ? { MERMAIDE_STARTUP_ACL_TRACE: "1" } : {}) };
     const workspace = join(dir, "ws");
     mkdirSync(workspace);
     const began = performance.now();
