@@ -13,7 +13,7 @@ export async function verifyAutoRouting({ workbench, workspace, dataDir, check, 
   const original = RoutingReport.parse(await call('getRouting')), before = modelCalls();
   try {
     check(!original.effective.auto, 'packaged auto routing starts off');
-    await runCommand(workbench, 'Mermaide: Configure Auto Routing…', { keyboard: true });
+    await runCommand(workbench, 'Mermaide: Configure Auto Routing…');
     if (!await chooseQuickPickItem(workbench, waitFor, { title: 'Configure Auto Routing · User Settings', label: 'Auto Routing', timeout: 10000 })) {
       throw new Error('Packaged Auto Routing choice is absent.');
     }

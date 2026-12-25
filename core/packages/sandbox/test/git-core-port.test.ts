@@ -28,11 +28,12 @@ it.skipIf(process.platform!=='darwin')('admits only the owning private attachmen
 });
 
 it.skipIf(process.platform!=='darwin')('keeps other private broker entries unreadable while admitting only the owning socket metadata',async()=>{
- const {createServer:createSocketServer}=await import('node:net');const root=realpathSync.native(mkdtempSync(join(tmpdir(),'mermaide-git-private-socket-')));cleanup.push(()=>rmSync(root,{recursive:true,force:true}));
+ const {createServer:createSocketServer}=await import('node:net');const {mkdirSync}=await import('node:fs');const parent=realpathSync.native(mkdtempSync(join(tmpdir(),'git-private-'))),workspace=join(parent,'workspace'),root=join(parent,'broker');mkdirSync(workspace);mkdirSync(root);cleanup.push(()=>rmSync(parent,{recursive:true,force:true}));
+ // Git children run in a workspace beside the private broker; broker contents remain denied.
  const own=join(root,'own.sock'),server=createSocketServer(socket=>socket.end('fixture'));await new Promise<void>(resolve=>server.listen(own,resolve));cleanup.push(()=>new Promise<void>(resolve=>server.close(()=>resolve())));
  const {writeFileSync}=await import('node:fs');writeFileSync(join(root,'other-private'),'private-canary');
- const base=profileFromFloors(floorContext({workspace:root,home:homedir(),tempDirs:[root],git:{defaultBranches:()=>['main'],currentBranch:()=> 'main'}})),profile={...base,denyRead:{...base.denyRead,paths:[root]},gitHookSocket:own};
+ const base=profileFromFloors(floorContext({workspace,home:homedir(),tempDirs:[workspace],git:{defaultBranches:()=>['main'],currentBranch:()=> 'main'}})),profile={...base,denyRead:{...base.denyRead,paths:[root]},gitHookSocket:own};
  const program=`import fs from 'node:fs';import {createConnection} from 'node:net';fs.lstatSync(${JSON.stringify(root)});fs.lstatSync(${JSON.stringify(own)});for(const action of [()=>fs.readdirSync(${JSON.stringify(root)}),()=>fs.readFileSync(${JSON.stringify(join(root,'other-private'))})]){try{action();process.exitCode=9;}catch{console.log('private blocked');}}await new Promise((resolve,reject)=>{const s=createConnection(${JSON.stringify(own)});s.on('data',b=>console.log(b.toString()));s.on('end',resolve);s.on('error',reject);});`;
- const sandbox=await Sandbox.detect(),wrapped=await sandbox.wrap({file:process.execPath,args:['--input-type=module','-e',program],cwd:root,env:{PATH:process.env.PATH??''}},profile,{label:'git-private-socket-test'});cleanup.push(wrapped.release);
+ const sandbox=await Sandbox.detect(),wrapped=await sandbox.wrap({file:process.execPath,args:['--input-type=module','-e',program],cwd:workspace,env:{PATH:process.env.PATH??''}},profile,{label:'git-private-socket-test'});cleanup.push(wrapped.release);
  const result=await exec(wrapped.command,[...wrapped.args],{cwd:wrapped.cwd,env:{...wrapped.env},timeout:10000});expect(result.stdout).toBe('private blocked\nprivate blocked\nfixture\n');expect(wrapped.sandboxed).toBe(true);
 });

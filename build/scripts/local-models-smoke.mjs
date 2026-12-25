@@ -40,7 +40,7 @@ export async function verifyLocalModels({ workbench, workspace, dataDir, modelsF
     writeFileSync(modelsFile, stringify(config));
     const inspected = LocalRecommendations.parse(await call("recommendLocalModels", { body: request }));
     check(inspected.recommendations.length === 1 && inspected.recommendations[0].installed && generations === 0 && modelCalls() === before, "packaged hardware/catalog inspection generates nothing and identifies the exact installed quantization");
-    await runCommand(workbench, "Mermaide: Recommend Local Models", { keyboard: true });
+    await runCommand(workbench, "Mermaide: Recommend Local Models");
     await pick("Local model runtime", "Packaged Local Fixture");
     if (!await waitFor(() => workbench.evaluate(`Boolean(${focusedPickerInput("Local model context length")})`), 15000)) throw new Error("Local context input unavailable.");
     await pressWorkbenchEnter(workbench);

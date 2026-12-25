@@ -17,7 +17,7 @@ export async function verifyWorktrees({ workbench, workspace, dataDir, check, wa
   const stateFile = join(dataDir, "worktrees", hash, "state.json");
   const state = () => { try { return JSON.parse(readFileSync(stateFile, "utf8")); } catch { return undefined; } };
   const task = () => state()?.records.find(record => record.spec === "packaged" && record.task === "11.1");
-  const command = title => runCommand(workbench, "Mermaide: " + title, { keyboard: true });
+  const command = title => runCommand(workbench, "Mermaide: " + title);
   const input = async (prompt, value) => {
     const ready = await waitFor(() => workbench.evaluate(`(() => {const input=document.activeElement;return Boolean(input?.matches('.quick-input-widget input')&&document.querySelector('.quick-input-widget')?.textContent.includes(${JSON.stringify(prompt)}));})()`), 10000);
     if (!ready) throw new Error("Task worktree input is unavailable: " + prompt);

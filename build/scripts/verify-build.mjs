@@ -18,7 +18,7 @@ import { researchReply, verifyResearch } from "./research-smoke.mjs";
 import { codeReviewReply, verifyCodeReview } from "./code-review-smoke.mjs";
 import { verifyBilling } from "./billing-smoke.mjs";
 import { verifyAutoRouting } from "./auto-routing-smoke.mjs";
-import { activeQuickPickItem } from "./smoke-quick-pick.mjs";
+import { focusQuickPickChoice, nativeCommandFocusExpression, quickPickChoice } from "./smoke-quick-pick.mjs";
 // Verify a built Mermaide (task 1.2 "done when"):
 //   1. the CLI reports the pinned Code-OSS version,
 //   2. an extension installs from Open VSX,
@@ -271,39 +271,37 @@ async function connectWebview(port, title, { extensionId = "mermaide.mermaide", 
 }
 
 /** Run a command from the command palette by its title, the way a user would. */
-async function runCommand(workbench, title, { keyboard = false } = {}) {
+async function runCommand(workbench, title) {
   const key = async (key, code, keyCode) => {
     await workbench.call("Input.dispatchKeyEvent", { type: "keyDown", key, code, windowsVirtualKeyCode: keyCode });
     await workbench.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: keyCode });
   };
   // F1 can land on a title-bar control (the agents bar) that keeps focus; then the palette
   // doesn't open. Close whatever is open, take focus off it, and try again.
-  // Wait for the palette before typing, then activate the unique exact command row.
-  const rowExpression = `(() => { const title = ${JSON.stringify(title)}; const rows = [...document.querySelectorAll(".quick-input-widget .monaco-list-row")].filter((row) => { const label = row.getAttribute("aria-label") ?? ""; const rect = row.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && (label === title || label.startsWith(title + ",")); }); return rows.length === 1 ? rows[0] : null; })()`;
+  // Wait for the palette, then require its exact active option before pressing Enter.
+  // Unlike a coordinate click, keyboard navigation cannot hit an intervening overlay.
+  const choice = `document.activeElement?.value?.startsWith(">") && ${quickPickChoice(title)}`;
   let seen;
   for (let attempt = 0; attempt < 4; attempt++) {
     // A retry first closes what the last attempt left open, and moves focus back into the workbench.
     if (attempt > 0) await key("Escape", "Escape", 27);
     // Keybindings are dispatched from the workbench element, so a key sent to <body> (focus
     // left a webview that was just opened) goes nowhere: focus a control inside it first.
-    await workbench.evaluate(`(() => { if (${attempt > 0} || document.activeElement === document.body) document.querySelector(".monaco-workbench .part.editor .tab.active, .monaco-workbench .part.statusbar [tabindex]")?.focus(); })()`);
+    await workbench.evaluate(`(() => { if (${attempt > 0} || document.activeElement === document.body) ${nativeCommandFocusExpression}?.focus(); })()`);
     await key("F1", "F1", 112);
     const focused = await waitFor(() => workbench.evaluate(`(() => {
       const input = document.activeElement;
       const rect = input?.getBoundingClientRect();
       return input?.matches(".quick-input-widget input") && rect.width > 0 && rect.height > 0 &&
-        (!${keyboard} || input.value.startsWith(">"));
+        input.value.startsWith(">");
     })()`), 3000);
     if (focused) {
       await workbench.call("Input.insertText", { text: title });
-      const ready = await waitFor(() => workbench.evaluate(keyboard
-        ? `document.activeElement?.value?.startsWith(">") && ${activeQuickPickItem(title)}`
-        : `Boolean(${rowExpression})`), 5000);
-      if (ready && keyboard) {
+      const ready = await waitFor(() => focusQuickPickChoice(workbench, choice), 5000);
+      if (ready) {
         await key("Enter", "Enter", 13);
         return;
       }
-      if (ready && await mouseClick(workbench, rowExpression)) return;
     }
     seen = await workbench.evaluate(`JSON.stringify({ focus: document.activeElement?.className ?? null, rows: [...document.querySelectorAll(".quick-input-widget .monaco-list-row")].slice(0, 3).map((row) => row.getAttribute("aria-label")) })`);
     log(`runCommand "${title}", attempt ${attempt + 1}: the palette isn't ready (${seen})`);
@@ -340,10 +338,16 @@ async function seedTelemetry(dataDir) {
     { session: VERIFY_SESSION, model: "openai/gpt-5-mini", ago: 60_000, priced: true },
     { session: "ses_verify00000000000000000002", model: "acme/unpriced", ago: 240_000, priced: false },
   ];
+  // Compress the fixture's history after local midnight so every seeded call
+  // belongs to today's usage, retaining relative ordering and no future dates.
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const oldestAge = Math.max(...rows.map(row => row.ago));
+  const span = Math.min(oldestAge, now - today.getTime());
   for (const row of rows) {
     const tokens = { input: 42_000, cacheRead: 0, cacheWrite: 8_000, cacheWrite5m: 8_000, cacheWrite1h: null, output: 1_500, reasoning: null };
     store.record({
-      at: new Date(now - row.ago),
+      at: new Date(now - Math.floor(row.ago * span / oldestAge)),
       workspaceHash: null,
       sessionId: row.session,
       turnId: null,
