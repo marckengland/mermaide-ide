@@ -13,7 +13,7 @@ it("reports unsupported SSE rather than silently connecting with a different tra
 });
 
 it("keeps direct steering and hooks above Pearl components in the same scope", async () => {
-  const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-precedence-")));
+  const workspace = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-precedence-")));
   try {
     const userConfigDir = path.join(workspace, "user"); mkdirSync(userConfigDir);
     const configRoot = path.join(workspace, ".mermaide"), steering = "---\ninclusion: always\n---\nGuidance", hooks = { version: "v1", hooks: [{ name: "check", trigger: "Stop", action: { type: "command", command: "echo check" } }] };

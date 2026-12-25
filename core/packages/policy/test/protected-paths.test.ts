@@ -5,8 +5,8 @@ import { expect, it } from "vitest";
 import { Exclusion } from "../src/index.ts";
 
 it("hard-excludes private runtime paths and their aliases despite user ignore negation", () => {
-  const workspace = realpathSync(mkdtempSync(join(tmpdir(), "runtime-deny-workspace-")));
-  const privateRoot = realpathSync(mkdtempSync(join(tmpdir(), "runtime-deny-private-")));
+  const workspace = realpathSync.native(mkdtempSync(join(tmpdir(), "runtime-deny-workspace-")));
+  const privateRoot = realpathSync.native(mkdtempSync(join(tmpdir(), "runtime-deny-private-")));
   try {
     writeFileSync(join(privateRoot, "credential.sock"), "synthetic private endpoint");
     writeFileSync(join(workspace, ".mermaideignore"), "!**\n");

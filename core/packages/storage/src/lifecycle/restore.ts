@@ -78,7 +78,7 @@ export async function importData(roots: DataRoots, archive: string, options: Res
         const number = journal.items.length;
         if (before) {
           const backup = join(journal.directory, "before", String(number)); copyFileSync(target.path, backup); chmodSync(backup, 0o600);
-          const fd = openSync(backup, "r"); try { fsyncSync(fd); } finally { closeSync(fd); }
+          const fd = openSync(backup, "r+"); try { fsyncSync(fd); } finally { closeSync(fd); }
           const saved = fileImage(backup);
           if (saved?.sha256 !== before.sha256 || saved.size !== before.size || !imagesEqual(fileImage(target.path), before)) throw new Error("Destination changed before its backup completed");
           syncDirectory(join(journal.directory, "before"));

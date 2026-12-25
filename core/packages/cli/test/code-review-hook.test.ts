@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync } from "node:fs";
+import { existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect,it } from "vitest";
@@ -11,8 +11,13 @@ it("validates review scope and requires explicit source choices",()=>{
  expect(parseReviewArgs(["--base","main","--head","HEAD"]).target).toEqual({kind:"git",base:"main",head:"HEAD",authorModels:[]});
 });
 it("shows the exact quoted hook, binds installation to its hash and preserves an existing hook",async()=>{
- const workspace=realpathSync(mkdtempSync(join(tmpdir(),"review hook's-")));execFileSync("git",["init","-q",workspace]);
+ const workspace=realpathSync.native(mkdtempSync(join(tmpdir(),"review hook's-")));execFileSync("git",["init","-q",workspace]);
  try{const proposal=hookProposal({workspace,dataDir:"/tmp/private data",executable:"/tmp/Node's bin",entry:"/tmp/cli's entry.js"});expect(proposal.script).toContain("review --staged");expect(proposal.script).toContain("'\\''");await expect(installReviewHook(workspace,proposal,"0".repeat(64))).rejects.toThrow();
+ if(process.platform==="win32"){
+  const hook=join(workspace,".git/hooks/pre-commit");
+  await expect(installReviewHook(workspace,proposal,proposal.hash)).rejects.toThrow("Git hooks are disabled on Windows");expect(existsSync(hook)).toBe(false);
+  writeFileSync(hook,"existing hook");await expect(installReviewHook(workspace,proposal,proposal.hash)).rejects.toThrow("Git hooks are disabled on Windows");expect(readFileSync(hook,"utf8")).toBe("existing hook");return;
+ }
  await installReviewHook(workspace,proposal,proposal.hash);expect(readFileSync(join(workspace,".git/hooks/pre-commit"),"utf8")).toBe(proposal.script);
  await expect(installReviewHook(workspace,proposal,proposal.hash)).rejects.toThrow();expect(readFileSync(join(workspace,".git/hooks/pre-commit"),"utf8")).toBe(proposal.script);
  }finally{rmSync(workspace,{recursive:true,force:true});}

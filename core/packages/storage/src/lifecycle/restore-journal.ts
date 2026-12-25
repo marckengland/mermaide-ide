@@ -1,4 +1,4 @@
-import { chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fstatSync, fsyncSync, ftruncateSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -88,10 +88,22 @@ export function appendRestoreEvent(journal: RestoreJournal, raw: z.input<typeof 
   const value = event.parse(raw), path = join(journal.directory, "journal.ndjson");
   if (value.type === "begin-undo" && existsSync(join(journal.directory, "terminal.json"))) { unlinkSync(join(journal.directory, "terminal.json")); syncDirectory(journal.directory); }
   const existing = stat(path); if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new Error("Invalid restore journal file");
-  const fd = openSync(path, "a", 0o600);
+  // Windows append-only handles cannot truncate an incomplete tail. Open without
+  // append or truncation, verify the opened identity, then write at the durable offset.
+  const flags = constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK | (existing ? 0 : constants.O_CREAT | constants.O_EXCL);
+  const fd = openSync(path, flags, 0o600);
   try {
+    const opened = fstatSync(fd);
+    if (!opened.isFile() || opened.size < journal.validBytes || (existing && (opened.dev !== existing.dev || opened.ino !== existing.ino))) throw new Error("Restore journal changed before append");
     ftruncateSync(fd, journal.validBytes);
-    const line = JSON.stringify(value) + "\n"; writeFileSync(fd, line); fsyncSync(fd); journal.validBytes += Buffer.byteLength(line);
+    const line = Buffer.from(JSON.stringify(value) + "\n");
+    let written = 0;
+    while (written < line.length) {
+      const count = writeSync(fd, line, written, line.length - written, journal.validBytes + written);
+      if (!count) throw new Error("Restore journal write did not complete");
+      written += count;
+    }
+    fsyncSync(fd); journal.validBytes += written;
   } finally { closeSync(fd); }
   syncDirectory(journal.directory);
   if (value.type === "complete" || value.type === "rollback" || value.type === "undone") markTerminal(journal, value.type);
@@ -149,8 +161,11 @@ export const hasPendingDataRestore = (dataDir: string) => restoreJournals(dataDi
 export function atomicRestoreCopy(source: string, target: string, mode: number): void {
   const temporary = join(dirname(target), `.mermaide-restore-${randomBytes(16).toString("hex")}.tmp`);
   try {
-    copyFileSync(source, temporary); chmodSync(temporary, mode);
-    const fd = openSync(temporary, "r"); try { fsyncSync(fd); } finally { closeSync(fd); }
+    copyFileSync(source, temporary);
+    // Obtain a writable Windows handle before restoring a potentially read-only mode.
+    if (process.platform === "win32") chmodSync(temporary, mode | 0o200);
+    const fd = openSync(temporary, process.platform === "win32" ? "r+" : "r");
+    try { chmodSync(temporary, mode); fsyncSync(fd); } finally { closeSync(fd); }
     renameSync(temporary, target); syncDirectory(dirname(target));
   } finally { if (existsSync(temporary)) unlinkSync(temporary); }
 }

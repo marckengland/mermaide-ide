@@ -1,4 +1,4 @@
-import { publishReviewHook } from "./hook-publish.ts";
+import { assertReviewHookSupported, publishReviewHook } from "./hook-publish.ts";
 import { parseReviewArgs } from "./args.ts";
 export { parseReviewArgs } from "./args.ts";
 import { runOwnedReview, type ReviewClient } from "./client.ts";
@@ -18,6 +18,7 @@ export function hookProposal(input:{workspace:string;dataDir:string;executable:s
 }
 export async function installReviewHook(workspace:string,proposal:ReturnType<typeof hookProposal>,approval:string) {
  if(approval!==proposal.hash||createHash("sha256").update(proposal.script).digest("hex")!==approval)throw new Error("Approve the exact displayed hook hash before installation.");
+ assertReviewHookSupported();
  const root=await realpath(workspace),git=new ReviewGitReader(root,()=>true);await git.admit();
  const configured=await git.run(["config","--local","--get","core.hooksPath"],undefined,{expectedCodes:[1]});if(configured.code===0)throw new Error("A custom hooksPath is configured; install the reviewed entry manually without replacing existing hooks.");
  const directory=join(root,".git","hooks");await mkdir(directory,{recursive:true});if(await realpath(directory)!==directory||!(await lstat(directory)).isDirectory())throw new Error("Hook directory must be contained and unlinked.");

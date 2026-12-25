@@ -78,7 +78,7 @@ export async function exportData(roots: DataRoots, destination: string, options:
       const manifestSha256 = manifestDigest(manifest);
       await write({ type: "complete", manifestSha256, files: manifest.files.length, bytes: total, omissions: manifest.omissions.length });
       gzip.end(); await finished;
-      const fd = openSync(temporary, "r"); try { fsyncSync(fd); } finally { closeSync(fd); }
+      const fd = openSync(temporary, "r+"); try { fsyncSync(fd); } finally { closeSync(fd); }
       try { linkSync(temporary, target); }
       catch (error) { if (["EPERM", "ENOTSUP", "EOPNOTSUPP"].includes((error as NodeJS.ErrnoException).code ?? "")) copyFileSync(temporary, target, constants.COPYFILE_EXCL); else throw error; }
       unlinkSync(temporary);

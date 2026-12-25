@@ -6,7 +6,7 @@ import { ConfigService } from "../src/index.ts";
 import { writeTree } from "./support.ts";
 
 it("supplies the active workspace to user-scope Claude hooks", async () => {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-context-"))), workspace = path.join(root, "workspace"), home = path.join(root, "home"), userConfigDir = path.join(home, ".mermaide"); mkdirSync(workspace); mkdirSync(userConfigDir, { recursive: true });
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-context-"))), workspace = path.join(root, "workspace"), home = path.join(root, "home"), userConfigDir = path.join(home, ".mermaide"); mkdirSync(workspace); mkdirSync(userConfigDir, { recursive: true });
   try {
     writeTree(path.join(userConfigDir, "pearls/kit"), { ".claude-plugin/plugin.json": { name: "kit" }, "hooks/hooks.json": { hooks: { PreToolUse: [{ hooks: [{ type: "command", command: 'echo "$CLAUDE_PROJECT_DIR"' }] }] } } });
     const config = new ConfigService({ workspace, home, userConfigDir }), snapshot = await config.compile();

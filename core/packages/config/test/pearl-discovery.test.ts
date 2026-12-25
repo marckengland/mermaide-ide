@@ -8,7 +8,7 @@ import { writeTree } from "./support.ts";
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 function fixture() {
-  const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-discovery-"))); dirs.push(workspace);
+  const workspace = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-discovery-"))); dirs.push(workspace);
   const userConfigDir = path.join(workspace, "user"), dataDir = path.join(workspace, "private");
   mkdirSync(userConfigDir);
   const gate = new SafetyGate({ workspace, home: workspace, userConfigDir, dataDir, workspaceTrusted: true });

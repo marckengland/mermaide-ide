@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach,expect,it } from "vitest";
 import { captureGitReview } from "../src/code-review/source-git.ts";
 const dirs:string[]=[];afterEach(()=>{for(const dir of dirs.splice(0))rmSync(dir,{recursive:true,force:true});});
-function fixture(){const root=realpathSync(mkdtempSync(join(tmpdir(),"review-git-")));dirs.push(root);const git=(...args:string[])=>execFileSync("git",["-C",root,...args],{encoding:"utf8",env:{...process.env,GIT_CONFIG_GLOBAL:process.platform==="win32"?"NUL":"/dev/null",GIT_CONFIG_NOSYSTEM:"1",GIT_AUTHOR_NAME:"Fixture",GIT_AUTHOR_EMAIL:"fixture@example.invalid",GIT_COMMITTER_NAME:"Fixture",GIT_COMMITTER_EMAIL:"fixture@example.invalid"}});git("init","--initial-branch=main");return{root,git};}
+function fixture(){const root=realpathSync.native(mkdtempSync(join(tmpdir(),"review-git-")));dirs.push(root);const git=(...args:string[])=>execFileSync("git",["-C",root,...args],{encoding:"utf8",env:{...process.env,GIT_CONFIG_GLOBAL:process.platform==="win32"?"NUL":"/dev/null",GIT_CONFIG_NOSYSTEM:"1",GIT_AUTHOR_NAME:"Fixture",GIT_AUTHOR_EMAIL:"fixture@example.invalid",GIT_COMMITTER_NAME:"Fixture",GIT_COMMITTER_EMAIL:"fixture@example.invalid"}});git("init","--initial-branch=main");return{root,git};}
 it("captures the exact staged bytes, including an unborn repository, without changing the worktree or index",async()=>{
  const h=fixture();writeFileSync(join(h.root,"a.ts"),"staged\n");h.git("add","a.ts");writeFileSync(join(h.root,"a.ts"),"unstaged\n");const before=h.git("ls-files","--stage");
  const captured=await captureGitReview({workspace:h.root,target:{kind:"staged",authorModels:[]},allowed:()=>true,redact:text=>text,signal:new AbortController().signal});

@@ -34,7 +34,7 @@ const json = (file: string): unknown => { if (!lstatSync(file).isFile() || lstat
 const same = isDeepStrictEqual;
 function durableWrite(file: string, value: unknown): void {
   privateWrite(file, JSON.stringify(value) + "\n");
-  const descriptor = openSync(file, constants.O_RDONLY); try { fsyncSync(descriptor); } finally { closeSync(descriptor); }
+  const descriptor = openSync(file, constants.O_WRONLY | constants.O_NOFOLLOW); try { fsyncSync(descriptor); } finally { closeSync(descriptor); }
   if (process.platform !== "win32") { const directory = openSync(path.dirname(file), constants.O_RDONLY); try { fsyncSync(directory); } finally { closeSync(directory); } }
 }
 function lockHash(file: string): string | null { if (!existsSync(file)) return null; if (!lstatSync(file).isFile() || lstatSync(file).isSymbolicLink()) throw new Error("The lockfile is not a regular file."); return sha256(readFileSync(file)); }

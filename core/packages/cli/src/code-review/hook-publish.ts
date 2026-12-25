@@ -19,7 +19,11 @@ try{
 }catch(error){if(published&&owned('pre-commit'))fs.unlinkSync('pre-commit');process.stderr.write('Hook publication failed.\n');process.exitCode=1;}
 finally{if(owned(temporary))fs.unlinkSync(temporary);fs.closeSync(directory);process.disconnect();}
 `;
+export function assertReviewHookSupported(): void {
+ if(process.platform==="win32")throw new Error("Git hooks are disabled on Windows until the private broker is supported.");
+}
 export async function publishReviewHook(input:{directory:string;script:string;beforePublish?:()=>Promise<void>}):Promise<void> {
+ assertReviewHookSupported();
  if(Buffer.byteLength(input.script)>65536)throw new Error("Hook script exceeds 64 KiB.");
  const before=await lstat(input.directory,{bigint:true});if(!before.isDirectory()||before.isSymbolicLink()||await realpath(input.directory)!==input.directory)throw new Error("Hook directory is not admitted.");
  const pinned=await open(input.directory,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);

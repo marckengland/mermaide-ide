@@ -7,7 +7,7 @@ import { ConfigService } from "../src/index.ts";
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 it("discovers pearl skills below direct workspace skills and retains their provenance", async () => {
-  const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-skills-"))); dirs.push(workspace);
+  const workspace = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-skills-"))); dirs.push(workspace);
   const pearl = path.join(workspace, ".mermaide/pearls/team"), nested = path.join(pearl, "skills/review"), direct = path.join(workspace, ".mermaide/skills/review");
   mkdirSync(nested, { recursive: true }); mkdirSync(direct, { recursive: true });
   writeFileSync(path.join(pearl, "PEARL.md"), "---\nname: team\ndescription: Team guidance\nkeywords: [review]\n---\nTeam rules\n");

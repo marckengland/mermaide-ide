@@ -14,7 +14,7 @@ import { writeFileTool } from "../../engine/test/support/write-tool.ts";
 import { createCodeReviewRuntime } from "../src/code-review/runtime.ts";
 import { createDecisionAdvisor, createDecisionRuntime } from "../src/decision-runtime.ts";
 it("uses separate pinned Engine sessions, retains source provenance and refuses reviewer writes through the real tool pipeline",async()=>{
- const dir=realpathSync(mkdtempSync(join(tmpdir(),"code-review-runtime-"))),workspace=join(dir,"ws");mkdirSync(workspace);writeFileSync(join(workspace,"a.ts"),"before\n");
+ const dir=realpathSync.native(mkdtempSync(join(tmpdir(),"code-review-runtime-"))),workspace=join(dir,"ws");mkdirSync(workspace);writeFileSync(join(workspace,"a.ts"),"before\n");
  const model=new ScriptedModel([[call("author-write","write",{path:"a.ts",content:"after\n"}),toolCalls],[text("Author done"),stop],[call("reviewer-write","write",{path:"a.ts",content:"forbidden\n"}),toolCalls],[text(JSON.stringify({summary:"Checked",findings:[]})),stop]]),snapshot=new Snapshot({worktree:workspace,gitdir:join(dir,"snapshot")});
  const h=harness({model,tools:[writeFileTool(workspace)],checkpoints:{snapshot}});let runtime:ReturnType<typeof createCodeReviewRuntime>|undefined;
  try{h.engine.updateSession(h.sessionId,{model:"p/author",mode:"autopilot"});const turn=h.engine.turns.submit(h.sessionId,{prompt:"Change the fixture."});if(!turn.ok)throw Error(turn.error.message);await h.engine.turns.whenIdle();runtime=createCodeReviewRuntime({workspace,workspaceHash:"a".repeat(32),engine:h.engine,turns:h.store,store:createCodeReviewStore(h.db),snapshot,allowed:()=>true,redact:text=>text,profile:async()=>({identity:"b".repeat(64),models:["p/author","p/reviewer"]})});
@@ -22,11 +22,11 @@ it("uses separate pinned Engine sessions, retains source provenance and refuses 
  }finally{await runtime?.close();await h.engine.close();h.db.close();rmSync(dir,{recursive:true,force:true});}
 });
 it("invalidates completed results when reviewed settings change without replaying model work",async()=>{
- const workspace=realpathSync(mkdtempSync(join(tmpdir(),"review-settings-"))),model=new ScriptedModel([]),h=harness({model}),runtime=createCodeReviewRuntime({workspace,workspaceHash:"a".repeat(32),engine:h.engine,turns:h.store,store:createCodeReviewStore(h.db),allowed:()=>true,redact:text=>text,profile:async()=>({identity:"b".repeat(64),models:[]})});
+ const workspace=realpathSync.native(mkdtempSync(join(tmpdir(),"review-settings-"))),model=new ScriptedModel([]),h=harness({model}),runtime=createCodeReviewRuntime({workspace,workspaceHash:"a".repeat(32),engine:h.engine,turns:h.store,store:createCodeReviewStore(h.db),allowed:()=>true,redact:text=>text,profile:async()=>({identity:"b".repeat(64),models:[]})});
  try{const run=await runtime.start({target:{kind:"session",sessionId:h.sessionId},mode:"code",instructions:""});runtime.configure({expectedRevision:0,onStop:true,specTask:false,mode:"code"});expect(await runtime.get(run.id)).toMatchObject({state:"stale",verdict:"incomplete"});expect(model.requests).toHaveLength(0);}finally{await runtime.close();await h.engine.close();h.db.close();rmSync(workspace,{recursive:true,force:true});}
 });
 it("does not reproduce Git findings using unstaged helper bytes from another source identity",async()=>{
- const workspace=realpathSync(mkdtempSync(join(tmpdir(),"review-git-evidence-")));execFileSync("git",["init","-q",workspace]);writeFileSync(join(workspace,"a.ts"),"const input = req.id;\nreturn query(input);\n");writeFileSync(join(workspace,"helper.ts"),"const source = request.id;\n");execFileSync("git",["-C",workspace,"add","--","a.ts"]);
+ const workspace=realpathSync.native(mkdtempSync(join(tmpdir(),"review-git-evidence-")));execFileSync("git",["init","-q",workspace]);writeFileSync(join(workspace,"a.ts"),"const input = req.id;\nreturn query(input);\n");writeFileSync(join(workspace,"helper.ts"),"const source = request.id;\n");execFileSync("git",["-C",workspace,"add","--","a.ts"]);
  const finding={path:"a.ts",side:"after",line:2,severity:"P1",category:"security",message:"Mixed identity flow"},candidate=[text(JSON.stringify({summary:"Candidate",findings:[finding]})),stop],verification=[text(JSON.stringify({reproduced:true,summary:"Working helper reaches staged sink",trace:[{path:"helper.ts",side:"after",line:1,quote:"const source = request.id;",explanation:"Source"},{path:"a.ts",side:"after",line:2,quote:"return query(input);",explanation:"Sink"}]})),stop],h=harness({model:new ScriptedModel([candidate,candidate,verification])}),runtime=createCodeReviewRuntime({workspace,workspaceHash:"a".repeat(32),engine:h.engine,turns:h.store,store:createCodeReviewStore(h.db),allowed:()=>true,redact:text=>text,profile:async()=>({identity:"b".repeat(64),models:["p/one","p/two"]})});
  try{const run=await runtime.start({target:{kind:"staged",authorModels:[]},mode:"security",instructions:""});expect(await runtime.wait(run.id)).toMatchObject({state:"completed",verdict:"incomplete",findings:[{status:"unconfirmed",evidenceHashes:[]}]});}finally{await runtime.close();await h.engine.close();h.db.close();rmSync(workspace,{recursive:true,force:true});}
 });
@@ -35,7 +35,7 @@ it.each([
  "source drift","Stop during admission","Core close during admission","profile drift during admission","profile drift during application","foreign request",
  "source drift in admission profile","source drift in application profile","source drift in late admission profile","source drift in late application profile",
 ] as const)("fences the triage provider on %s",async(scenario)=>{
- const workspace=realpathSync(mkdtempSync(join(tmpdir(),"review-triage-admission-")));
+ const workspace=realpathSync.native(mkdtempSync(join(tmpdir(),"review-triage-admission-")));
  const file=join(workspace,"a.ts");
  execFileSync("git",["init","-q",workspace]);writeFileSync(file,"const value = 42;\n");execFileSync("git",["-C",workspace,"add","--","a.ts"]);
  const response=[text(JSON.stringify({summary:"Through primary review",findings:[
