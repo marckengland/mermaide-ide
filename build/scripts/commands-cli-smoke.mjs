@@ -22,7 +22,25 @@ export async function verifyCommandsAndCli({ workbench, check, waitFor, runComma
     const selected = await waitFor(() => chat.evaluate(`(() => { const tab = document.querySelector(".session-tab[aria-selected=true]"); return tab?.id && tab.id !== ${JSON.stringify(before)} && document.querySelectorAll("[role=feed] article").length === 0 ? tab.id : null; })()`), 15000);
     check(Boolean(selected), "the packaged /new command selects its newly persisted session"); if (!selected) return;
     const sessionId = selected.replace(/^session-tab-/, ""); const pid = corePid(dataDir);
-    await chat.evaluate('[...document.querySelectorAll(".session-tools button")].find((node) => node.textContent.trim() === "Open in CLI")?.click()');
+    const openInCli = '[...document.querySelectorAll(".session-tools button")].find((node) => node.textContent.trim() === "Open in CLI")?.click()';
+    if (platform === "win32") {
+      const callsBeforeHandoff = modelCalls();
+      const terminalCount = 'document.querySelectorAll(".xterm-helper-textarea").length';
+      const terminalsBefore = await workbench.evaluate(terminalCount);
+      await chat.evaluate(openInCli);
+      const refused = await waitFor(() => chat.evaluate('document.querySelector(".chat-notice[role=alert]")?.textContent?.includes("Open in CLI is not supported on Windows yet.") || null'), 20000);
+      check(Boolean(refused), "packaged Windows displays the private CLI handoff refusal");
+      const terminalsAfter = await workbench.evaluate(terminalCount);
+      const selectedAfter = await chat.evaluate('document.querySelector(".session-tab[aria-selected=true]")?.id ?? null');
+      check(
+        typeof terminalsBefore === "number" && terminalsAfter === terminalsBefore &&
+        typeof pid === "number" && corePid(dataDir) === pid && selectedAfter === selected &&
+        modelCalls() === callsBeforeHandoff,
+        "refused Windows CLI handoff preserves the terminal count, owning Core, selected session and zero provider calls",
+      );
+      return;
+    }
+    await chat.evaluate(openInCli);
     const terminal = await waitFor(() => workbench.evaluate('document.querySelector(".terminal .xterm-helper-textarea") || document.querySelector(".xterm-helper-textarea") ? true : null'), 20000);
     check(Boolean(terminal), "Open in CLI creates the packaged integrated terminal"); if (!terminal) return;
     // On Linux the isolated profile uses xterm's DOM renderer instead of changing accessibility mode.

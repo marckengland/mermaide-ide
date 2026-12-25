@@ -112,7 +112,10 @@ export async function applyCleanup(roots: DataRoots, options: { readonly planId:
           const backup = join(journal.directory, "before", String(number)); copyFileSync(target.path, backup); chmodSync(backup, 0o600);
           const backupFd = openSync(backup, "r+"); try { fsyncSync(backupFd); } finally { closeSync(backupFd); }
           if (!imagesEqual({ ...fileImage(backup)!, mode: before.mode }, before) || !imagesEqual(fileImage(target.path), before)) throw new Error("Cleanup input changed while backing up");
-          syncDirectory(dirname(backup)); recoverableBytes += lstatSync(backup).blocks * 512;
+          syncDirectory(dirname(backup));
+          // Match the inventory's logical-byte estimate on Windows.
+          const backupStat = lstatSync(backup);
+          recoverableBytes += process.platform === "win32" ? backupStat.size : backupStat.blocks * 512;
         }
         const item: RestoreItem = { number, root: "data", path: action.path, before, after, parents: target.parents };
         appendRestoreEvent(journal, { type: "prepare", item }); journal.items.push(item);

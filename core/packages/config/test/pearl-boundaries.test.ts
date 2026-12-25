@@ -8,8 +8,8 @@ import { writeTree } from "./support.ts";
 it("reports unsupported SSE rather than silently connecting with a different transport", () => {
   const bundle = parsePearlBundle({ "plugin.json": JSON.stringify({ $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", name: "kit" }), "mcp.json": JSON.stringify({ $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json", mcpServers: { old: { type: "sse", url: "https://example.test/sse" }, valid: { type: "stdio", command: "node" } } }) }, { root: "/owned", dataRoot: "/data", workspace: "/workspace" });
   expect(bundle.servers.map(server => server.name)).toEqual(["valid"]); expect(bundle.findings.some(finding => /SSE.*disabled/i.test(finding.message))).toBe(true);
-  expect(bundle.permissions).toContainEqual({ kind: "write", target: "/data", decision: "allow" });
-  expect(bundle.permissions).toContainEqual({ kind: "write", target: "/workspace", decision: "allow" });
+  expect(bundle.permissions).toContainEqual({ kind: "write", target: path.resolve("/data"), decision: "allow" });
+  expect(bundle.permissions).toContainEqual({ kind: "write", target: path.resolve("/workspace"), decision: "allow" });
 });
 
 it("keeps direct steering and hooks above Pearl components in the same scope", async () => {
