@@ -56,10 +56,20 @@ export async function focusQuickPickChoice(workbench, expression) {
 
 /** Type into the intended native picker and confirm its exact active item. */
 export async function chooseQuickPickItem(workbench, waitFor, { title, label, timeout }) {
-  const input = focusedPickerInput(title);
   const active = quickPickChoice(label, title, label);
+  const prepare = `(() => {
+    const inputs = [...document.querySelectorAll(".quick-input-widget input")].filter(input =>
+      input.getClientRects().length && !input.closest("[inert]") &&
+      input.closest(".quick-input-widget").querySelector(".quick-input-title")?.textContent.trim() === ${JSON.stringify(title)});
+    if (inputs.length !== 1) return false;
+    const input = inputs[0];
+    if (document.activeElement !== input) input.focus();
+    if (document.activeElement !== input || input.value === ${JSON.stringify(label)}) return false;
+    input.select();
+    return true;
+  })()`;
   return Boolean(await waitFor(async () => {
-    if (await workbench.evaluate(`(${input})?.value === ""`)) {
+    if (await workbench.evaluate(prepare)) {
       await workbench.call("Input.insertText", { text: label });
     }
     if (!await focusQuickPickChoice(workbench, active)) return false;

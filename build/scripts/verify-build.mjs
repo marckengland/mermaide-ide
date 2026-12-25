@@ -935,7 +935,7 @@ models:
     workbench = connected?.session;
     if (!workbench || !await waitFor(async () => await workbench.evaluate(CORE_STATUS) === "Mermaide Core: healthy", 60_000)) throw new Error("Single-provider fixture Core did not become healthy.");
     const before = fakeModel.calls();
-    await verifyOnboarding({ workbench, userDataDir: profile, check, waitFor, runCommand, mouseClick, singleProvider: { name: "Fixture provider", model: "fixture/model-1" } });
+    await verifyOnboarding({ workbench, userDataDir: profile, check, waitFor, runCommand, singleProvider: { name: "Fixture provider", model: "fixture/model-1" } });
     check(fakeModel.calls() === before, "single-provider onboarding uses model listing without requesting a generation");
     await approvePackagedFixture({ workbench, check, waitFor, runCommand, connectWebview });
     await verifySpecWorkflow({ workbench, workspace, platform, dataDir, model: fakeModel.specWorkflow, check, waitFor, runCommand, connectWebview, mouseClick });
@@ -1028,7 +1028,7 @@ try {
     const healthy = await waitFor(async () => (await workbench.evaluate(CORE_STATUS)) === "Mermaide Core: healthy", 60_000);
     const firstPid = corePid(coreDataDir);
     check(Boolean(healthy) && typeof firstPid === "number", `the status bar shows the Agent Core healthy (pid ${firstPid ?? "none"})`);
-    if (!startupSmoke) await verifyOnboarding({ workbench, userDataDir, check, waitFor, runCommand, mouseClick });
+    if (!startupSmoke) await verifyOnboarding({ workbench, userDataDir, check, waitFor, runCommand });
     const shot = await workbench.screenshot();
     if (shot) writeFileSync(join(workRoot, `screenshot-${platform}-${arch}.png`), Buffer.from(shot, "base64"));
     if (typeof firstPid === "number") {

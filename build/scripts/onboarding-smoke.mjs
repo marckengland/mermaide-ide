@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { chooseQuickPickItem } from "./smoke-quick-pick.mjs";
 
 export function seedOnboardingProfile(home, platform, workspace) {
   const config = platform === "darwin" ? join(home, "Library", "Application Support") : platform === "win32" ? join(home, "AppData", "Roaming") : join(home, ".config");
@@ -13,16 +14,22 @@ export function seedOnboardingProfile(home, platform, workspace) {
   writeFileSync(join(workspace, ".kiro", "steering", "onboarding.md"), "---\ninclusion: always\n---\nUse the ordinary project verification commands.\n");
 }
 
-export async function verifyOnboarding({ workbench, userDataDir, check, waitFor, runCommand, mouseClick, singleProvider }) {
+export async function verifyOnboarding({ workbench, userDataDir, check, waitFor, runCommand, singleProvider }) {
   const title = () => workbench.evaluate('(() => { const picker = document.querySelector(".quick-input-widget"); const rect = picker?.getBoundingClientRect(); return picker && !picker.inert && rect.width > 0 && rect.height > 0 ? picker.querySelector(".quick-input-title")?.textContent?.trim() ?? "" : ""; })()');
   const choose = async (label, expectedTitle) => {
-    const ready = await waitFor(async () => String(await title()).includes(expectedTitle), 15_000);
+    const ready = await waitFor(async () => {
+      const current = String(await title());
+      return current.includes(expectedTitle) ? current : undefined;
+    }, 15_000);
     if (!ready) throw new Error(`Onboarding did not reach ${expectedTitle}; current title: ${await title()}`);
-    const expression = `(() => { const label = ${JSON.stringify(label)}; return [...document.querySelectorAll(".quick-input-widget .monaco-list-row")].find((row) => { const value = row.getAttribute("aria-label") ?? ""; const rect = row.getBoundingClientRect(); return rect.width > 0 && rect.height > 0 && (value === label || value.startsWith(label + ",")); }) ?? null; })()`;
-    if (!await workbench.evaluate(`Boolean(${expression})`)) {
-      await workbench.call("Input.insertText", { text: label });
+    if (!await chooseQuickPickItem(workbench, waitFor, { title: ready, label, timeout: 10_000 })) {
+      const state = await workbench.evaluate(`(() => {
+        const picker = document.querySelector(".quick-input-widget"), input = picker?.querySelector("input");
+        return { title: picker?.querySelector(".quick-input-title")?.textContent?.trim(), focused: document.activeElement === input,
+          value: input?.value, active: input?.getAttribute("aria-activedescendant"), rows: [...(picker?.querySelectorAll(".monaco-list-row") ?? [])].map(row => ({id: row.id, label: row.getAttribute("aria-label")})) };
+      })()`);
+      throw new Error(`Onboarding option is absent: ${label}; expected picker ${ready}; state ${JSON.stringify(state)}`);
     }
-    if (!await waitFor(() => workbench.evaluate(`Boolean(${expression})`), 10_000) || !await mouseClick(workbench, expression)) throw new Error(`Onboarding option is absent: ${label}`);
   };
   const escape = async () => {
     await workbench.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
