@@ -10,8 +10,12 @@ describe("host CLI handoff", () => {
     healthy = true; expect(await host.open("ses_00000000000000000000000002")).toMatchObject({ ok: false, error: { status: 404 } }); expect(launched).toEqual([]);
     expect(await host.open(sessionId)).toMatchObject({ ok: true }); expect(launched).toHaveLength(1); expect(launched[0]).toMatchObject({ shellPath: "/bundle/node", shellArgs: ["/bundle/mermaide.mjs", "attach", "--session", sessionId, "--workspace", "/workspace", "--data-dir", "/data"] });
   });
-  it("never creates an attach terminal on Windows", async () => {
-    let launched = false; const host = new CliHandoff({ platform: "win32", node: "node.exe", entry: ["cli.mjs"], workspace: "C:\\workspace", dataDir: "C:\\data", healthy: () => true, hasSession: () => true, launch: () => { launched = true; } });
-    expect(await host.open(sessionId)).toMatchObject({ ok: false }); expect(launched).toBe(false);
+  it("opens only the known persisted session on Windows with structured attachment arguments", async () => {
+    const launched: unknown[] = []; let healthy = false;
+    const host = new CliHandoff({ platform: "win32", node: "C:\\Program Files\\Mermaide\\node.exe", entry: ["C:\\Program Files\\Mermaide\\cli.mjs"], workspace: "C:\\My Workspace", dataDir: "C:\\Private Data", healthy: () => healthy, hasSession: id => id === sessionId, launch: plan => { launched.push(plan); } });
+    expect(await host.open(sessionId)).toMatchObject({ ok: false, error: { status: 503 } }); expect(launched).toEqual([]);
+    healthy = true; expect(await host.open("ses_00000000000000000000000002")).toMatchObject({ ok: false, error: { status: 404 } }); expect(launched).toEqual([]);
+    expect(await host.open(sessionId)).toMatchObject({ ok: true }); expect(launched).toHaveLength(1);
+    expect(launched[0]).toMatchObject({ shellPath: "C:\\Program Files\\Mermaide\\node.exe", shellArgs: ["C:\\Program Files\\Mermaide\\cli.mjs", "attach", "--session", sessionId, "--workspace", "C:\\My Workspace", "--data-dir", "C:\\Private Data"] });
   });
 });
