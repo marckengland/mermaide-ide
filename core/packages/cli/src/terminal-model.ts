@@ -5,6 +5,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { type Attention, type CommandDefinition, type RequestOf, type ResponseOf, type RouteId, type Session, SessionId, type StoredMessage, type Turn, TurnId } from "@mermaide/protocol";
 import { type ConnectedCore } from "./connect.ts";
 import { ensurePrivateDir } from "./runfile.ts";
+import { writeWindowsPrivateFile } from "../../storage/src/windows-privacy.ts";
 import { terminalEvents } from "./terminal-events.ts";
 import { z } from "zod";
 const Delta = z.object({ sessionId: SessionId, turnId: TurnId, text: z.string().max(1_000_000) });
@@ -77,7 +78,9 @@ export class TerminalModel {
           const directory = path.join(this.#dataDir, "exports"); ensurePrivateDir(directory);
           const extension = result.export.mediaType === "text/markdown" ? ".md" : ".json";
           const file = path.join(directory, session.id + "-" + randomUUID() + extension);
-          writeFileSync(file, result.export.content, { flag: "wx", mode: 0o600 }); this.#set({ output: "Exported session to " + file });
+          if (process.platform === "win32") writeWindowsPrivateFile(file, result.export.content);
+          else writeFileSync(file, result.export.content, { flag: "wx", mode: 0o600 });
+          this.#set({ output: "Exported session to " + file });
         }
       }
       this.#operations.delete(identity); await this.refresh();

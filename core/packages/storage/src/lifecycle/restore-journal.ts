@@ -4,6 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import { ArchiveRecord } from "./archive-format.ts";
 import type { DataRoots } from "./types.ts";
+import { verifyExistingWindowsPrivateFile, verifyWindowsPrivatePath, windowsPrivacy } from "../windows-privacy.ts";
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/), root = z.enum(["data", "config"]);
 const image = z.object({ sha256: digest, size: z.number().int().nonnegative().safe(), mode: z.number().int().min(0).max(0o777) }).strict();
@@ -161,13 +162,27 @@ export const hasPendingDataRestore = (dataDir: string) => restoreJournals(dataDi
 export function atomicRestoreCopy(source: string, target: string, mode: number): void {
   const temporary = join(dirname(target), `.mermaide-restore-${randomBytes(16).toString("hex")}.tmp`);
   try {
-    copyFileSync(source, temporary);
+    if (process.platform === "win32") {
+      verifyWindowsPrivatePath(dirname(target), true);
+      verifyWindowsPrivatePath(source, false);
+      verifyExistingWindowsPrivateFile(target);
+    }
+    copyFileSync(source, temporary, constants.COPYFILE_EXCL);
     // Obtain a writable Windows handle before restoring a potentially read-only mode.
-    if (process.platform === "win32") chmodSync(temporary, mode | 0o200);
+    if (process.platform === "win32") { verifyWindowsPrivatePath(temporary, false); chmodSync(temporary, mode | 0o200); }
     const fd = openSync(temporary, process.platform === "win32" ? "r+" : "r");
     try { chmodSync(temporary, mode); fsyncSync(fd); } finally { closeSync(fd); }
-    renameSync(temporary, target); syncDirectory(dirname(target));
-  } finally { if (existsSync(temporary)) unlinkSync(temporary); }
+    const existing = process.platform === "win32" ? stat(target) : undefined;
+    if (existing && !(existing.mode & 0o200)) windowsPrivacy().replaceReadonlyFile(resolve(temporary), resolve(target));
+    else renameSync(temporary, target);
+    if (process.platform === "win32") verifyWindowsPrivatePath(target, false);
+    syncDirectory(dirname(target));
+  } finally {
+    if (existsSync(temporary)) {
+      if (process.platform === "win32") chmodSync(temporary, 0o600);
+      unlinkSync(temporary);
+    }
+  }
 }
 
 /** Refuses to overwrite a change made after installation. Root directories stay fixed. */

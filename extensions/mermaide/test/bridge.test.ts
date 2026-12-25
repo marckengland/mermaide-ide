@@ -195,5 +195,11 @@ it("holds the native maintenance lifecycle offline and restarts even when the op
     await expect(bridge.maintenance(async () => undefined)).rejects.toThrow(/maintenance/i);
     throw new Error("isolated maintenance fixture");
   })).rejects.toThrow("isolated maintenance fixture");
+  // Accept a recovery operation immediately, while the previous fence is still
+  // starting its replacement Core. It must acquire a fresh fence before mutation.
+  expect(await bridge.maintenance(async () => {
+    expect(bridge.pid).toBeUndefined(); expect(bridge.state.kind).toBe("stopped");
+    return "recovered";
+  })).toBe("recovered");
   await until(() => bridge.state.kind === "healthy", "healthy after maintenance"); expect(bridge.pid).not.toBe(pid);
 }, 60000);

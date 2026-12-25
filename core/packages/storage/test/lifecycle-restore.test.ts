@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync, symlinkSync, readdirSync, appendFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync, symlinkSync, readdirSync, appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import Database from "better-sqlite3";
 import { exportData, inspectArchive, manifestDigest } from "../src/lifecycle/archive.ts";
 import { claimWorkspace } from "../../cli/src/runfile.ts";
 import { importData, recoverDataRestore, restoreDataBackup } from "../src/lifecycle/restore.ts";
+import { verifyWindowsPrivatePath } from "../src/windows-privacy.ts";
 
 const dirs: string[] = [];
 afterEach(() => { dirs.splice(0).forEach(dir => rmSync(dir, { recursive: true, force: true })); });
@@ -20,6 +21,22 @@ function fixture(label: string) {
   write(join(dataDir, "memory", "notes.json"), JSON.stringify({ version: 1, note: label }));
   return { root, configDir, dataDir, write };
 }
+
+it.skipIf(process.platform !== "win32")("atomically replaces a read-only private restore target and restores its original bytes and read-only attribute on undo", async () => {
+  const source = fixture("source"), target = fixture("target"), archive = join(source.root, "readonly.mermaide-backup");
+  const file = join(target.dataDir, "memory", "notes.json"), original = readFileSync(file);
+  chmodSync(file, 0o400);
+  try {
+    const receipt = await exportData(source, archive);
+    const imported = await importData(target, archive, { approvalHash: receipt.manifestSha256, overwrite: true });
+    expect(JSON.parse(readFileSync(file, "utf8")).note).toBe("source");
+    expect(() => verifyWindowsPrivatePath(file, false)).not.toThrow();
+    expect(await restoreDataBackup(target, imported.recoveryId)).toMatchObject({ recovered: true });
+    expect(readFileSync(file)).toEqual(original);
+    expect(lstatSync(file).mode & 0o200).toBe(0);
+    expect(() => verifyWindowsPrivatePath(file, false)).not.toThrow();
+  } finally { if (existsSync(file)) chmodSync(file, 0o600); }
+});
 
 it("requires the reviewed manifest and explicit overwrite, then restores the exact prior data on undo", async () => {
   const source = fixture("source"), target = fixture("target"), archive = join(source.root, "saved.mermaide-backup");

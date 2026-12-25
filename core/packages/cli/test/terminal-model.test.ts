@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { connectCore } from "../src/connect.ts";
 import { TerminalModel } from "../src/terminal-model.ts";
+import { verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
 
 it("cancels the running turn ahead of queued work and saves each export as a private document", async () => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "md-terminal-")));
@@ -58,7 +59,8 @@ roles:
       const file = model.snapshot().output.slice("Exported session to ".length);
       expect(file.startsWith(join(dataDir, "exports", session.value.id + "-"))).toBe(true);
       expect(file.endsWith(format === "markdown" ? ".md" : ".json")).toBe(true);
-      if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+      if (process.platform === "win32") expect(() => verifyWindowsPrivatePath(file, false)).not.toThrow();
+      else expect(statSync(file).mode & 0o777).toBe(0o600);
       const content = readFileSync(file, "utf8");
       if (format === "markdown") expect(content).toMatch(/^# .*\n[\s\S]*## You\n\nfirst prompt/);
       else expect(JSON.parse(content)).toMatchObject({ format: "mermaide-session", session: { id: session.value.id }, turns: [{ prompt: "first prompt" }, { prompt: "second prompt" }] });

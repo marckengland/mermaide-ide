@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 type NativePrivacy = {
   verifyPath(path: string, directory: boolean, privateOnly: boolean): void;
   createDirectory(path: string): void;
+  replaceReadonlyFile(source: string, target: string): void;
   startBroker(name: string, requestSuffix: string, replySuffix: string): unknown;
   closeBroker(handle: unknown): void;
   createCancellation(): unknown;

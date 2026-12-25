@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from "node:fs";
 import { z } from "zod";
+import { dirname, resolve } from "node:path";
 import { PermissionsFile, readPermissionsFile } from "@mermaide/policy";
 import { verifyWindowsPrivatePath } from "../../../storage/src/windows-privacy.ts";
 
@@ -14,7 +15,7 @@ export function snapshotRunConfig(file: string, budgetUsd: number): RunConfig {
   } catch { throw new Error("The run policy must be an existing, valid version 1 permissions file."); }
 }
 export function readRunConfig(file: string): RunConfig {
-  if (process.platform === "win32") verifyWindowsPrivatePath(file, false);
+  if (process.platform === "win32") { verifyWindowsPrivatePath(dirname(resolve(file)), true); verifyWindowsPrivatePath(file, false); }
   const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const before = fstatSync(fd);

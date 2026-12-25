@@ -1,7 +1,7 @@
 import type { ClientError, CoreState, EventEnvelope, Result, RouteId, WebviewCallError } from "@mermaide/protocol";
 import { WebviewRelay, type RelayHandlers } from "./relay.ts";
 import { CoreEventStream } from "./sse.ts";
-import { CoreSupervisor, type CoreLaunch, type RunningCore } from "./supervisor.ts";
+import { CoreSupervisor, HANDSHAKE_TIMEOUT_MS, type CoreLaunch, type RunningCore } from "./supervisor.ts";
 
 const STREAM_RETRY_MS = 1_000;
 
@@ -105,9 +105,13 @@ export class CoreBridge {
 
   async maintenance<T>(run: () => Promise<T>): Promise<T> {
     if (this.#maintenance || this.#disposed) throw new Error("Data maintenance is already running or the host is closed");
-    if (this.#supervisor.core?.daemon) throw new Error("Stop the workspace daemon before offline data maintenance.");
     this.#maintenance = true; let fenced = false;
     try {
+      // A recovery notification can be accepted just as our previous maintenance
+      // operation starts a new client-owned Core. Wait for that exact restart's
+      // existing handshake deadline before requesting a new maintenance fence.
+      if (this.#afterMaintenance && !this.#supervisor.core) await this.#waitForMaintenanceRestart();
+      if (this.#supervisor.core?.daemon) throw new Error("Stop the workspace daemon before offline data maintenance.");
       const result = await this.call("putDataMaintenance", { body: { active: true } });
       if (!result.ok) throw new Error(result.error.message); fenced = true;
       this.#stream?.close(); await this.#supervisor.stop();
@@ -119,6 +123,22 @@ export class CoreBridge {
       }
       this.#maintenance = false;
     }
+  }
+
+  #waitForMaintenanceRestart(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        clearTimeout(timer); unsubscribe();
+        if (error) reject(error); else resolve();
+      };
+      const inspect = (state: CoreState) => {
+        if (state.kind === "healthy" && this.#supervisor.core) finish();
+        else if (state.kind !== "starting" || this.#disposed) finish(new Error("The Agent Core did not restart after data maintenance."));
+      };
+      const unsubscribe = this.onState(inspect);
+      const timer = setTimeout(() => finish(new Error("The Agent Core did not complete its maintenance restart handshake.")), HANDSHAKE_TIMEOUT_MS);
+      inspect(this.state);
+    });
   }
 
   async dispose(): Promise<void> {

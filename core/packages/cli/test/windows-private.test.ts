@@ -105,39 +105,102 @@ it.skipIf(!windows)("refuses a default-security spoofed named pipe before sendin
 
 
 // Only a disposable GitHub Windows worker creates an independent local account.
-// The password exists in the fixture's anonymous input, never arguments or logs.
+// Authenticate that account and impersonate its real token for the Win32 access
+// check. This avoids depending on interactive process launch or a desktop profile.
+// The random password is supplied through anonymous stdin and never logged.
 it.skipIf(!windows || process.env.GITHUB_ACTIONS !== "true" || process.env.RUNNER_OS !== "Windows")("denies a separate Windows account access to the actual attachment pipe", async () => {
   const input = fixture(), broker = await startAttachBroker(input); brokers.push(broker);
-  const probe = `
-$ErrorActionPreference = 'Stop'
-try {
-  $pipe = [System.IO.Pipes.NamedPipeClientStream]::new('.', '${broker.socketPath.split("\\").at(-1)}', [System.IO.Pipes.PipeDirection]::InOut)
-  try { $pipe.Connect(1500); exit 9 } finally { $pipe.Dispose() }
-} catch [System.UnauthorizedAccessException] { exit 0 }
-catch { exit 8 }
-`;
   const script = `
 $ErrorActionPreference = 'Stop'
 $fixture = [Console]::In.ReadToEnd() | ConvertFrom-Json
 $created = $false
+$stage = 'compile'
+$result = 'not-run'
 try {
-  $password = ConvertTo-SecureString $fixture.password -AsPlainText -Force
-  New-LocalUser -Name $fixture.account -Password $password -AccountNeverExpires | Out-Null
-  $created = $true
-  $credential = [PSCredential]::new("$env:COMPUTERNAME\\$($fixture.account)", $password)
-  $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\\WindowsPowerShell\\v1.0\\powershell.exe') -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${Buffer.from(probe, "utf16le").toString("base64")}' -Credential $credential -WorkingDirectory $env:SystemRoot -WindowStyle Hidden -PassThru
-  if (-not $process.WaitForExit(10000)) { $process.Kill(); throw "The independent account probe did not finish." }
-  exit $process.ExitCode
-} finally {
-  if ($created) { Remove-LocalUser -Name $fixture.account }
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+public static class MermaidePipeAccountProbe {
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+  static extern bool LogonUserW(string account, string domain, string password, int logonType, int provider, out IntPtr token);
+  [DllImport("advapi32.dll", SetLastError = true)]
+  static extern bool ImpersonateLoggedOnUser(IntPtr token);
+  [DllImport("advapi32.dll", SetLastError = true)]
+  static extern bool RevertToSelf();
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
+  static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+  [DllImport("kernel32.dll", SetLastError = true)]
+  static extern bool CloseHandle(IntPtr handle);
+
+  public static string Check(string account, string password, string expectedSid, string pipe) {
+    IntPtr token;
+    if (!LogonUserW(account, ".", password, 2, 0, out token)) {
+      int error = Marshal.GetLastWin32Error();
+      // A hosted machine can deny interactive logon while permitting network logon.
+      if (error != 1385) return "logon-error:" + error;
+      if (!LogonUserW(account, ".", password, 3, 0, out token)) return "logon-error:" + Marshal.GetLastWin32Error();
+    }
+    try {
+      if (!ImpersonateLoggedOnUser(token)) return "impersonate-error:" + Marshal.GetLastWin32Error();
+      try {
+        using (WindowsIdentity identity = WindowsIdentity.GetCurrent(true)) {
+          if (identity == null || identity.User.Value != expectedSid) return "wrong-token-identity";
+        }
+        // Try read, write and the exact duplex access mask used by the client.
+        foreach (uint access in new uint[] { 0x100001, 0x100002, 0x120183 }) {
+          IntPtr handle = CreateFileW(pipe, access, 0, IntPtr.Zero, 3, 0x110000, IntPtr.Zero);
+          int error = Marshal.GetLastWin32Error();
+          if (handle != new IntPtr(-1)) { CloseHandle(handle); return "unexpected-pipe-access"; }
+          if (error != 5) return "pipe-open-error:" + error;
+        }
+        return "access-denied";
+      } finally {
+        if (!RevertToSelf()) throw new InvalidOperationException("Could not revert the disposable probe token.");
+      }
+    } finally { CloseHandle(token); }
+  }
 }
+'@
+  $stage = 'create-account'
+  $password = ConvertTo-SecureString $fixture.password -AsPlainText -Force
+  $account = New-LocalUser -Name $fixture.account -Password $password -AccountNeverExpires -PasswordNeverExpires
+  $created = $true
+  $stage = 'account-membership'
+  $users = Get-LocalGroup -SID ([System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-545'))
+  if (-not (Get-LocalGroupMember -Group $users | Where-Object { $_.SID.Value -eq $account.SID.Value })) {
+    Add-LocalGroupMember -Group $users -Member $account
+  }
+  $stage = 'verify-account'
+  $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  if ($account.SID.Value -eq $currentSid) { throw 'The fixture account must be independent.' }
+  $stage = 'probe'
+  $result = [MermaidePipeAccountProbe]::Check($fixture.account, $fixture.password, $account.SID.Value, $fixture.pipe)
+} catch {
+  $result = 'fixture-error:' + $stage + ':' + $_.Exception.GetType().Name
+} finally {
+  if ($created) {
+    try { Remove-LocalUser -Name $fixture.account }
+    catch { $result = 'fixture-error:cleanup:' + $_.Exception.GetType().Name }
+  }
+}
+[Console]::WriteLine($result)
+if ($result -eq 'access-denied') { exit 0 }
+exit 1
 `;
-  const result = await new Promise<number | null>((resolve, reject) => {
+  const result = await new Promise<{ code: number | null; diagnostic: string }>((resolve, reject) => {
     const powershell = join(process.env.SystemRoot!, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    const child = spawn(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["pipe", "ignore", "ignore"], windowsHide: true });
-    child.once("error", reject); child.once("exit", resolve); child.stdin.on("error", reject);
-    child.stdin.end(JSON.stringify({ account: "mdacl" + randomBytes(5).toString("hex"), password: randomBytes(24).toString("base64url") + "!Aa9" }));
+    const child = spawn(powershell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+    let output = "";
+    child.stdout.on("data", chunk => { if (output.length < 256) output += chunk.toString("utf8").slice(0, 256 - output.length); });
+    child.once("error", reject);
+    child.once("close", code => {
+      const diagnostic = output.trim();
+      resolve({ code, diagnostic: /^[a-zA-Z0-9:-]{1,120}$/.test(diagnostic) ? diagnostic : "no-fixture-diagnostic" });
+    });
+    child.stdin.on("error", reject);
+    child.stdin.end(JSON.stringify({ account: "mdacl" + randomBytes(5).toString("hex"), password: randomBytes(24).toString("base64url") + "!Aa9", pipe: broker.socketPath }));
   });
-  expect(result).toBe(0);
+  expect(result).toEqual({ code: 0, diagnostic: "access-denied" });
   expect(await requestAttachCredentials(input)).toEqual({ token: input.token, run: input.run });
 }, 30_000);

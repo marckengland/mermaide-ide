@@ -9,6 +9,8 @@ import { SessionId, TurnId } from "@mermaide/protocol";
 import { BudgetAdmissionController } from "../src/budget-admission.ts";
 import { readRunConfig, snapshotRunConfig } from "../src/run/config.ts";
 import { invocationLayers, invocationBudget } from "../src/run/runtime.ts";
+import { verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
+import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "../../storage/test/support/windows-acl.ts";
 
 const closes: (() => void)[] = [];
 afterEach(() => { for (const close of closes.splice(0).reverse()) close(); });
@@ -24,6 +26,13 @@ it("freezes a validated policy and rejects missing, oversized and linked snapsho
   writeFileSync(snapshot, JSON.stringify(h.config), { mode: 0o600 });
   writeFileSync(h.policy, "invalid: yaml");
   expect(readRunConfig(snapshot).policy.defaults?.write).toBe("allow");
+  if (process.platform === "win32") {
+    expect(() => verifyWindowsPrivatePath(snapshot, false)).not.toThrow();
+    grantWindowsReadToEveryone(snapshot);
+    try { expect(() => readRunConfig(snapshot)).toThrow(/private|ACL/); }
+    finally { revokeWindowsReadFromEveryone(snapshot); }
+    expect(readRunConfig(snapshot).policy.defaults?.write).toBe("allow");
+  }
   expect(() => snapshotRunConfig(h.policy, 1)).toThrow(/policy/i);
   expect(() => snapshotRunConfig(join(h.root, "missing"), 1)).toThrow(/policy/i);
   writeFileSync(join(h.root, "large"), "x".repeat(262145)); expect(() => readRunConfig(join(h.root, "large"))).toThrow();

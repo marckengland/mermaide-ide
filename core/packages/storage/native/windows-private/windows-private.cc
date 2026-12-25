@@ -7,6 +7,8 @@
 #include <node_api.h>
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <thread>
@@ -366,6 +368,45 @@ napi_value createDirectory(napi_env env, napi_callback_info info) {
   } catch (...) { return fail(env, "Could not create the private Windows storage directory."); }
   napi_value result; napi_get_undefined(env, &result); return result;
 }
+// NTFS normally refuses to rename over a read-only destination. The extended
+// rename operation performs the replacement atomically without first changing
+// the old object's attributes. It still requires the OS to allow replacement,
+// including write-attributes access to the destination.
+napi_value replaceReadonlyFile(napi_env env, napi_callback_info info) {
+  size_t argc = 2; napi_value argv[2]; std::wstring source, target;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 2 ||
+      !wideArg(env, argv[0], source) || !wideArg(env, argv[1], target)) return fail(env, "Invalid private Windows replacement paths.");
+  try {
+    const auto sourceSeparator = source.find_last_of(L'\\'), targetSeparator = target.find_last_of(L'\\');
+    if (sourceSeparator == std::wstring::npos || targetSeparator == std::wstring::npos || source == target ||
+        source.substr(0, sourceSeparator) != target.substr(0, targetSeparator)) return fail(env, "A private replacement must stay in its own directory.");
+    std::string diagnostic;
+    if (!privatePath(source.substr(0, sourceSeparator), true, true, &diagnostic) ||
+        !privatePath(source, false, true, &diagnostic) || !privatePath(target, false, true, &diagnostic)) return fail(env, ("Unsafe Windows replacement ACL or identity. " + diagnostic).c_str());
+    Identity self;
+    if (!identity(GetCurrentProcess(), self)) return fail(env, "Could not identify the private Windows replacement owner.");
+    Handle file(CreateFileW((L"\\\\?\\" + source).c_str(), DELETE | READ_CONTROL | FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    BY_HANDLE_FILE_INFORMATION details{};
+    if (!file || !GetFileInformationByHandle(file.value, &details) || details.nNumberOfLinks != 1 ||
+        (details.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) || !privateAcl(file.value, self, false, true, &diagnostic)) return fail(env, ("Could not verify the opened Windows replacement source. " + diagnostic).c_str());
+    const auto attributes = GetFileAttributesW((L"\\\\?\\" + target).c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_READONLY)) return fail(env, "The reviewed read-only replacement target changed.");
+    struct RenameInfo { DWORD flags; HANDLE root; DWORD length; WCHAR name[1]; };
+    static_assert(offsetof(RenameInfo, name) == offsetof(FILE_RENAME_INFO, FileName));
+    constexpr DWORD replaceExisting = 0x00000001, ignoreReadonly = 0x00000040;
+    const auto bytes = target.size() * sizeof(wchar_t);
+    std::vector<unsigned char> buffer(offsetof(RenameInfo, name) + bytes + sizeof(wchar_t), 0);
+    auto* rename = reinterpret_cast<RenameInfo*>(buffer.data());
+    rename->flags = replaceExisting | ignoreReadonly;
+    rename->root = nullptr;
+    rename->length = static_cast<DWORD>(bytes);
+    std::memcpy(buffer.data() + offsetof(RenameInfo, name), target.data(), bytes);
+    if (!SetFileInformationByHandle(file.value, FileRenameInfoEx, rename, static_cast<DWORD>(buffer.size()))) return fail(env, ("Atomic private Windows replacement failed (Windows error " + std::to_string(GetLastError()) + ").").c_str());
+  } catch (...) { return fail(env, "Atomic private Windows replacement failed."); }
+  napi_value result; napi_get_undefined(env, &result); return result;
+}
+
 napi_value start(napi_env env, napi_callback_info info) {
   size_t argc = 3; napi_value argv[3]; std::wstring name; std::string requestSuffix, replySuffix;
   if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 3 || !wideArg(env, argv[0], name) || !pipeName(name) ||
@@ -441,6 +482,7 @@ NAPI_MODULE_INIT() {
   napi_property_descriptor properties[] = {
     {"verifyPath", nullptr, verify, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"createDirectory", nullptr, createDirectory, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"replaceReadonlyFile", nullptr, replaceReadonlyFile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"startBroker", nullptr, start, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"closeBroker", nullptr, close, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"request", nullptr, request, nullptr, nullptr, nullptr, napi_default, nullptr},

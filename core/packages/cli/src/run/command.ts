@@ -6,6 +6,7 @@ import { terminalText } from "../terminal-text.ts";
 import { snapshotRunConfig } from "./config.ts";
 import { executeRun, type RunResult } from "./client.ts";
 import type { RunArgs } from "./args.ts";
+import { ensureWindowsPrivateDirectory, writeWindowsPrivateFile } from "../../../storage/src/windows-privacy.ts";
 
 export async function runCommand(args: RunArgs, defaults: { workspace: string; dataDir: string; entry: string }): Promise<number> {
   const controller = new AbortController(), stop = () => controller.abort();
@@ -16,7 +17,9 @@ export async function runCommand(args: RunArgs, defaults: { workspace: string; d
   try {
     const workspace = await realpath(resolve(args.workspace ?? defaults.workspace)), config = snapshotRunConfig(resolve(args.policy), args.budget);
     directory = await mkdtemp(join(tmpdir(), "mermaide-ci-"));
-    const file = join(directory, "run.json"); await writeFile(file, JSON.stringify(config), { mode: 0o600, flag: "wx" });
+    const file = join(directory, "run.json");
+    if (process.platform === "win32") { ensureWindowsPrivateDirectory(directory); writeWindowsPrivateFile(file, JSON.stringify(config)); }
+    else await writeFile(file, JSON.stringify(config), { mode: 0o600, flag: "wx" });
     core = await connectCore({ workspace, dataDir: resolve(args.dataDir ?? defaults.dataDir), startIfMissing: true, exclusive: true, signal: controller.signal, launch: { executable: process.execPath, args: [defaults.entry], serveArgs: ["--run-config", file] } });
     result = await executeRun(core.client, args, config.id, controller.signal);
   } catch { /* Generic diagnostics never echo untrusted policy contents, paths or credentials. */ }
