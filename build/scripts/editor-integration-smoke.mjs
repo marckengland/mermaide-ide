@@ -122,10 +122,32 @@ export async function verifyEditorIntegration({ workbench, workspace, platform, 
     }
     await openFile();
     const diagnostic = '[...document.querySelectorAll(".editor-group-container.active .monaco-editor[data-uri$=\'/review/editor-smoke.ts\'] .squiggly-error")].find(node=>{const rect=node.getBoundingClientRect();return rect.width>0&&rect.height>0;})';
-    const marker = await waitFor(() => workbench.evaluate(`Boolean(${diagnostic})`), 30000);
-    if (marker && await mouseClick(workbench, diagnostic)) await key(".", "Period", 190);
+    const diagnosticFocused = `Boolean(${diagnostic}) && [...document.querySelectorAll(".editor-group-container.active .monaco-editor[data-uri$='/review/editor-smoke.ts']")].some(editor=>editor.contains(document.activeElement))`;
+    const diagnosticReady = `(${diagnosticFocused}) && Boolean(document.getElementById("status.editor.selection")?.textContent?.includes("Ln 1, Col 20"))`;
+    // Quick Open may retain the previous selection even when given a column,
+    // and the squiggle is a decoration. Move the real editor cursor to the
+    // diagnostic on the first line, checking its visible status after each key.
+    const marker = await waitFor(async () => {
+      const position = await workbench.evaluate(`(${diagnosticFocused}) ? document.getElementById("status.editor.selection")?.textContent : null`);
+      const column = Number(/Ln 1, Col (\d+)/.exec(position ?? "")?.[1]);
+      if (!Number.isFinite(column)) return false;
+      if (column === 20) return true;
+      if (column < 20) await plain("ArrowRight", "ArrowRight", 39);
+      else await plain("ArrowLeft", "ArrowLeft", 37);
+      return false;
+    }, 30000);
     const fixExpression = '[...document.querySelectorAll(".action-widget .action-item, .action-widget .monaco-list-row, .context-view .action-item")].find((node) => { const rect=node.getBoundingClientRect(); return rect.width>0 && rect.height>0 && node.textContent.includes("Ask Mermaide to fix"); })';
-    const quickFix = await waitFor(() => workbench.evaluate(`Boolean(${fixExpression})`), 10000);
+    let nextShortcut = 0;
+    const quickFix = marker && await waitFor(async () => {
+      if (await workbench.evaluate(`Boolean(${fixExpression})`)) return true;
+      // Retry only a dismissed or unopened widget while the same diagnostic is
+      // still focused. A visible list lacking the provider remains a failure.
+      if (Date.now() >= nextShortcut && await workbench.evaluate(`(${diagnosticReady}) && ![...document.querySelectorAll(".action-widget")].some(node=>{const rect=node.getBoundingClientRect();return rect.width>0&&rect.height>0&&getComputedStyle(node).visibility!=="hidden";})`)) {
+        nextShortcut = Date.now() + 1200;
+        await key(".", "Period", 190);
+      }
+      return false;
+    }, 10000);
     check(Boolean(quickFix), "the packaged TypeScript error offers Ask Mermaide to fix in Quick Fix");
     if (quickFix) {
       await mouseClick(workbench, fixExpression);

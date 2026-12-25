@@ -103,7 +103,7 @@ describe("the bundled Core's startup", () => {
     mkdirSync(workspace);
     const began = performance.now();
     const child = spawn(process.execPath, [join(core, "mermaide.mjs"), "serve", "--handshake", "--port", "0", "--workspace", workspace, "--data-dir", join(dir, "data")], { cwd: dir, env, stdio: ["pipe", "pipe", "pipe"] });
-    const exited = new Promise<number | null>((resolve) => child.on("exit", resolve));
+    const exited = new Promise<number | null>((resolve) => child.once("close", resolve));
     cleanups.push(() => stopChild(child));
     let stderr = "";
     child.stderr.on("data", (data: Buffer) => (stderr += data.toString()));
@@ -111,9 +111,14 @@ describe("the bundled Core's startup", () => {
       child.stdout.once("data", () => resolve(performance.now() - began));
       child.once("exit", (code) => reject(new Error(`the Core exited ${code} before its handshake: ${stderr}`)));
     });
-    expect(elapsed, stderr).toBeLessThan(budgets.handshakeMs.p95);
     child.stdin.end();
-    expect(await exited).toBe(0);
+    const code = await exited;
+    if (process.platform === "win32") {
+      const timing = stderr.split(/\r?\n/).find(line => line.includes('"msg":"Windows startup ACL timings"'));
+      console.log(timing ?? "Windows startup ACL timing record was not captured.");
+    }
+    expect(elapsed, stderr).toBeLessThan(budgets.handshakeMs.p95);
+    expect(code).toBe(0);
   }, 30_000);
 });
 // The shell command is POSIX sh: skipped on Windows, which has no sandbox yet either.
