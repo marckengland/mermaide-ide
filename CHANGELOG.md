@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.0-alpha.4
+
+Dogfood preview for beta readiness.
+
+- Reduce repeated model-call prompt and steering preparation work while retaining live source, memory, approval, read-policy and byte-identity checks.
+- Preserve audit ownership and durable writes while avoiding redundant file-identity queries; keep token estimates equivalent.
+- Add a packaged performance gate for native window and Core readiness, model overhead, idle resource use, and long-chat interaction. The beta-readiness candidate passed all eight reference budgets twice, including the real-home startup probe.
+- Stabilize the support-bundle review picker and verify that each selected file opens read-only before export.
+- Document the alpha.3 platform evidence and the 14-day real-use dogfood gate. The daily-use and remaining release gates are still open.
+
 ## v0.1.0-alpha.3
 
 Stability update for the experimental public alpha.

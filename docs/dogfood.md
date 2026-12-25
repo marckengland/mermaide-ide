@@ -14,7 +14,7 @@ After M2, the maintainer does their own day-to-day work in the Mermaide build (d
 
 ## 1. Switch to the Mermaide build
 
-The public [alpha.3 prerelease](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.3) provides verified unsigned desktop archives. Use a real daily-work workspace and leave recording enabled. Synthetic benchmarks and isolated smoke runs use disposable data and cannot supply the 14-day streak. The [packaged performance guide](performance.md) covers the separate reference gate.
+The public [alpha.4 dogfood preview](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.4) is the performance-readiness build. The release notes record the verified unsigned desktop archives. Use a real daily-work workspace and leave recording enabled. Synthetic benchmarks and isolated smoke runs use disposable data and cannot supply the 14-day streak. The [packaged performance guide](performance.md) covers the separate reference gate.
 
 The gate attributes a session to the day on which it starts. Open a real work session each day and close workbench windows normally after finishing your work. Keep the existing local record when upgrading so the gate retains its observed history. An existing long-running Core should finish its work before the next build opens the workspace.
 
