@@ -10,8 +10,9 @@ import { canonical } from "../../core/packages/cli/src/packages/signatures.ts";
 /** Run the shipped embedding module and its real OS worker; Core gates have separate integration coverage. */
 export async function verifyPlugins({ node, artifacts, environment, check, modelCalls }) {
   const before = modelCalls(), root = mkdtempSync(join(artifacts, "plugin-host-"));
-  const restricted = process.platform === "linux" || process.platform === "win32";
-  const platformName = process.platform === "win32" ? "Windows" : "Linux";
+  const windows = process.platform === "win32";
+  const restricted = process.platform === "linux" || windows;
+  const platformName = windows ? "Windows" : "Linux";
   const refusalMarker = `${platformName.toLowerCase()}-plugin-refused-before-entry`;
   try {
     const workspace = join(root, "workspace"), allowed = join(workspace, "allowed"); mkdirSync(workspace); mkdirSync(allowed);
@@ -30,9 +31,18 @@ export async function verifyPlugins({ node, artifacts, environment, check, model
     writeFileSync(driver, `import{PluginRuntime,Sandbox}from${JSON.stringify(pathToFileURL(join(dirname(node), "plugin-host.mjs")).href)};import{readFileSync,writeFileSync,existsSync}from'node:fs';import{resolve,join}from'node:path';import assert from'node:assert/strict';
 const workspace=${JSON.stringify(workspace)},root=${JSON.stringify(root)},calls=[],runtime=new PluginRuntime({root:join(root,'runtime'),workspace,sandbox:await Sandbox.detect(),redact:text=>text.replaceAll('disposable-secret','[REDACTED]'),broker:{prepare(name,args){return{actions:[{kind:'write',target:resolve(workspace,args.path)}],async run(){calls.push(name);writeFileSync(resolve(workspace,args.path),args.content);return{output:'written',editedFiles:[args.path]}}}},async secret(){return'disposable-secret'},async network(){return false}}});
 try {
-  const review = runtime.review(readFileSync(${JSON.stringify(archive)}), ${JSON.stringify(trust)});
-  if (runtime.tools().length) throw Error('Premature activation');
-  if (${restricted}) {
+  const reviewArchive = () => runtime.review(readFileSync(${JSON.stringify(archive)}), ${JSON.stringify(trust)});
+  if (${windows}) {
+    // Windows cannot yet verify the private plugin directory, so admission stops
+    // after signature validation and before creating an activation receipt.
+    assert.throws(reviewArchive, { message: "Plugin directory must be private and owned by this user." });
+    assert.equal(runtime.tools().length, 0);
+    assert.equal(runtime.contributions().length, 0);
+    assert.equal(calls.length, 0);
+    console.log(${JSON.stringify(refusalMarker)});
+  } else if (${restricted}) {
+    const review = reviewArchive();
+    if (runtime.tools().length) throw Error('Premature activation');
     await assert.rejects(runtime.load(review.id, review.digest), {
       message: "Restricted plugin profiles require the verified macOS sandbox.",
     });
@@ -41,6 +51,8 @@ try {
     assert.equal(calls.length, 0);
     console.log(${JSON.stringify(refusalMarker)});
   } else {
+    const review = reviewArchive();
+    if (runtime.tools().length) throw Error('Premature activation');
     await runtime.load(review.id,review.digest);const tool=runtime.tools()[0],context={sessionId:'ses_01arz3ndektsv4rrffq69g5fav',turnId:'trn_01arz3ndektsv4rrffq69g5fav',callId:'tc_fixture',idempotencyKey:'fixture',signal:new AbortController().signal};
     const isolated=await tool.run({},context),written=await tool.run({mode:'write',path:'allowed/result.txt'},context),denied=await tool.run({mode:'write',path:'denied.txt'},context),secret=await tool.run({mode:'secret'},context);await runtime.unload(review.pluginId);const sdkReview=runtime.review(readFileSync(${JSON.stringify(modernArchive)}),${JSON.stringify(trust)});await runtime.load(sdkReview.id,sdkReview.digest);const sdk=[];for(const item of runtime.contributions()){const result=await item.run(item.kind==='provider'?{modelId:'fixture',options:{prompt:[]}}:{fixture:true},context);sdk.push({kind:item.kind,output:result.output,isError:!!result.isError});}await runtime.unload(sdkReview.pluginId);console.log(JSON.stringify({sdk,isolated:JSON.parse(isolated.output),written:readFileSync(join(workspace,'allowed/result.txt'),'utf8'),edited:written.editedFiles,denied:denied.isError===true&&!existsSync(join(workspace,'denied.txt')),secret:secret.output,calls:calls.length,unloaded:runtime.tools().length===0}));
   }
@@ -48,7 +60,7 @@ try {
     const result = await new Promise((resolve) => execFile(node, [driver], { env: environment, encoding: "utf8", timeout: 25000, maxBuffer: 1024 * 1024 }, (error, stdout) => resolve({ ok: !error, stdout })));
     if (restricted) {
       const refused = result.ok && result.stdout.trim() === refusalMarker;
-      check(refused, `packaged ${platformName} refuses a signed, reviewed plugin before evaluating its entry`);
+      check(refused, `packaged ${platformName} refuses a signed${windows ? "" : ", reviewed"} plugin before evaluating its entry`);
       if (!refused) throw Error(`Packaged ${platformName} plugin refusal check failed.`);
       check(modelCalls() === before, "packaged plugin refusal makes zero provider calls");
       return;
