@@ -10,6 +10,7 @@ const Request=z.object({nonce:z.string().regex(/^[a-f0-9]{32}$/),run:RunFile,inp
 const Reply=z.object({nonce:Request.shape.nonce,run:RunFile,result:GitHookResult}).strict();
 const same=(a:RunFile,b:RunFile)=>JSON.stringify(RunFile.parse(a))===JSON.stringify(RunFile.parse(b));
 export function gitHookLocation(input:{dataDir:string;workspaceHash:string}){
+ if(process.platform==='win32')throw Error('Git hooks are disabled on Windows until the private broker is supported.');
  const attach=attachLocation(input),name=createHash('sha256').update('git-hook\0'+attach.socketPath).digest('hex').slice(0,32);
  return {directory:attach.directory,socketPath:path.join(attach.directory,name+'.sock')};
 }

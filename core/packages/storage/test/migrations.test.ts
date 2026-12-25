@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
+import { verifyWindowsPrivatePath } from "../src/windows-privacy.ts";
+import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "./support/windows-acl.ts";
 import { coreMigrations, databaseBackupPath, DatabaseTooNewError, DEFAULT_BACKUPS_KEPT, migrate, openDatabase, type Migration } from "../src/index.ts";
 
 const dirs: string[] = [];
@@ -76,8 +78,8 @@ describe("upgrading core.db from every earlier version", () => {
       expect(copy.prepare("SELECT id, title FROM sessions").all()).toEqual([{ id: "s1", title: "Fix the login bug" }]);
       if (n >= 2) expect(copy.prepare("SELECT id FROM turns").pluck().all()).toEqual(["t1"]);
       copy.close();
-      // Windows has no POSIX modes (stat reports 0o666); there the user's profile ACL keeps it private.
-      if (process.platform !== "win32") expect(statSync(backup).mode & 0o777).toBe(0o600);
+      if (process.platform === "win32") expect(() => verifyWindowsPrivatePath(backup, false)).not.toThrow();
+      else expect(statSync(backup).mode & 0o777).toBe(0o600);
       expect(readdirSync(join(file, "..")).filter((name) => name.includes(".tmp"))).toEqual([]);
     });
   }
@@ -113,6 +115,21 @@ describe("upgrading core.db from every earlier version", () => {
     migrate(db, coreMigrations.slice(0, 4), { backup: false });
     db.close();
     expect(readdirSync(join(other, "..")).filter((name) => name.includes(".bak-"))).toEqual(["core.db.bak-2"]);
+  });
+
+  it.skipIf(process.platform !== "win32")("refuses a broadly readable backup before migrating or replacing its contents", () => {
+    const file = fixtureAt(3), backup = databaseBackupPath(file, 3);
+    const db = openDatabase(file);
+    try {
+      db.prepare("VACUUM INTO ?").run(backup);
+      const original = readFileSync(backup);
+      grantWindowsReadToEveryone(backup);
+      try {
+        expect(() => migrate(db)).toThrow(/private|ACL/);
+        expect(versionOf(file)).toBe(3);
+        expect(readFileSync(backup)).toEqual(original);
+      } finally { revokeWindowsReadFromEveryone(backup); }
+    } finally { db.close(); }
   });
 
   it("replaces a stale backup of the same version with a fresh one", () => {

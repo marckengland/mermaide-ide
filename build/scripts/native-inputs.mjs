@@ -120,6 +120,7 @@ export function validateNativePreparation() {
   const overrides = JSON.parse(readFileSync(overrideFile, "utf8"));
   for (const pin of [...config.rust.notices, config.node.license, ...Object.values(overrides)]) reviewedLicenseText(repoRoot, pin);
   const paths = ["build/scripts/native-inputs.mjs", "build/scripts/native-licenses.mjs", "build/scripts/native-record.mjs", "build/scripts/build-native.mjs", "build/native/license-overrides.json", "build/native/embedded-licenses.json", "core/bundled-notices.mjs", "scripts/check-licenses.mjs", "scripts/lib/spdx.mjs", "scripts/license-policy.json"];
+  if (process.platform === "win32") paths.push("core/packages/storage/native/windows-private/binding.gyp", "core/packages/storage/native/windows-private/windows-private.cc", "LICENSE");
   const builderFiles = paths.map((name) => ({ name, sha256: sha256(readFileSync(join(repoRoot, name))) }));
   const gyp = nodeGypPath(), gypVersion = JSON.parse(readFileSync(join(dirname(gyp), "..", "package.json"), "utf8")).version;
   let compiler;

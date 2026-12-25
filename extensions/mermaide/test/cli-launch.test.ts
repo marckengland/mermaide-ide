@@ -7,9 +7,12 @@ describe("Open in CLI launch plan", () => {
     expect(plan).toEqual({ name: "Mermaide CLI", shellPath: "/My App/core/node", shellArgs: ["/My App/core/mermaide.mjs", "attach", "--session", sessionId, "--workspace", "/Workspace with spaces", "--data-dir", "/private/Core data"], cwd: "/Workspace with spaces" });
     expect(plan).not.toHaveProperty("env");
   });
-  it("fails closed for invalid sessions and unsupported Windows attachment", () => {
+  it("fails closed for invalid sessions and passes Windows paths as separate arguments", () => {
     const options = { platform: "linux" as const, node: "/node", entry: ["/cli"], workspace: "/ws", dataDir: "/data", sessionId };
     expect(() => cliLaunchPlan({ ...options, sessionId: "not-a-session;exec" })).toThrow(/session/i);
-    expect(() => cliLaunchPlan({ ...options, platform: "win32" })).toThrow(/Windows/);
+    const windows = cliLaunchPlan({ ...options, platform: "win32", node: "C:\\Program Files\\Mermaide\\node.exe", entry: ["C:\\Program Files\\Mermaide\\mermaide.mjs"], workspace: "C:\\My Workspace", dataDir: "C:\\Private Data" });
+    expect(windows).toEqual({ name: "Mermaide CLI", shellPath: "C:\\Program Files\\Mermaide\\node.exe", shellArgs: ["C:\\Program Files\\Mermaide\\mermaide.mjs", "attach", "--session", sessionId, "--workspace", "C:\\My Workspace", "--data-dir", "C:\\Private Data"], cwd: "C:\\My Workspace" });
+    expect(windows).not.toHaveProperty("env");
+    expect(() => cliLaunchPlan({ ...options, platform: "win32", sessionId: "not-a-session;exec" })).toThrow(/session/i);
   });
 });

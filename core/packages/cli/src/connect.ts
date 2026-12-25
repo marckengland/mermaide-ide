@@ -54,7 +54,6 @@ async function startCore(input: Input, signal: AbortSignal): Promise<ChildProces
   } catch (error) { await stopChild(child); throw error; }
 }
 export async function connectCore(input: Input): Promise<ConnectedCore> {
-  if (process.platform === "win32") throw new Error("Private Core attachment on Windows is unavailable until named-pipe privacy is verified.");
   input.signal?.throwIfAborted();
   const controller = new AbortController(), signal = input.signal ? AbortSignal.any([input.signal, controller.signal]) : controller.signal;
   const workspace = realpathSync.native(path.resolve(input.workspace)); let child: ChildProcess | undefined;
@@ -63,7 +62,7 @@ export async function connectCore(input: Input): Promise<ConnectedCore> {
     if (input.exclusive && run && alive(run.pid)) throw new Error("CI run requires exclusive Core ownership; a Core is already running for this workspace.");
     if (!run || !alive(run.pid)) {
       if (!input.startIfMissing) throw new Error("No Core is running for this workspace. Start mermaide chat, or reopen the IDE.");
-      const allowDaemon = !input.exclusive && !input.launch?.serveArgs?.includes("--diagnostics-only");
+      const allowDaemon = process.platform !== "win32" && !input.exclusive && !input.launch?.serveArgs?.includes("--diagnostics-only");
       const daemon = allowDaemon ? await (await import("./daemon/control.ts")).ensureInstalledDaemon({ workspace, dataDir: input.dataDir }) : false;
       if (!daemon) child = await startCore({ ...input, workspace }, signal);
       if (input.exclusive && !child) throw new Error("CI run lost exclusive Core ownership to another process.");

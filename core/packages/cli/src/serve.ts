@@ -209,7 +209,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
   let memory:ReturnType<typeof createMemoryRuntime>|undefined;
   let detachLessonEvents:(()=>void)|undefined;
   let external: ExternalRuntime | undefined;
-  const protectedRuntimePaths = [join(options.dataDir,"packages"),join(options.dataDir,"marketplace"),join(options.dataDir,"marketplace-data"),join(options.dataDir,"crew"),join(options.dataDir,"audit"),join(options.dataDir,"memory"),join(options.dataDir,"remote"),...(process.platform==="win32"?[]:[sshPrivateRoot()]),...(process.platform === "win32" ? [] : [attachLocation({ dataDir: options.dataDir, workspaceHash: hash }).directory])];
+  const protectedRuntimePaths = [join(options.dataDir,"packages"),join(options.dataDir,"marketplace"),join(options.dataDir,"marketplace-data"),join(options.dataDir,"crew"),join(options.dataDir,"audit"),join(options.dataDir,"memory"),join(options.dataDir,"remote"),...(process.platform==="win32"?[]:[sshPrivateRoot()]),...(process.platform === "win32" ? [join(options.dataDir,"run")] : [attachLocation({ dataDir: options.dataDir, workspaceHash: hash }).directory])];
   let cleanupTimer: NodeJS.Timeout | undefined;
   // Tool output loses its secrets before history or a model sees it (R10.5). What starts
   // processes (the shell and language servers here; hooks and MCP servers in 4.5, 4.7) resolves
@@ -1448,7 +1448,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     if (!options.diagnosticsOnly) void companion.start().catch(() => options.logger.warn("Companion startup is unavailable; desktop operation is unchanged."));
     const handshake: Handshake = { port, version: options.version, protocol: PROTOCOL_VERSION, pid: process.pid };
     const run = { ...handshake, ...(options.daemon ? { owner: "daemon" as const } : {}), workspace, workspaceHash: hash, tokenSha256: sha256Hex(options.token), startedAt };
-    if (process.platform !== "win32") attachBroker = await startAttachBroker({ dataDir: options.dataDir, run, token: options.token, signal: closing.signal });
+    attachBroker = await startAttachBroker({ dataDir: options.dataDir, run, token: options.token, signal: closing.signal });
     if (process.platform !== "win32" && !options.diagnosticsOnly) gitHookBroker = await startGitHookBroker({ dataDir: options.dataDir, run, hook: (input, signal) => { if (input.sessionId && !engine!.getSession(input.sessionId).ok) throw Error("Git hook session is unavailable."); return hooks.gitHook(input, AbortSignal.any([closing.signal,signal,AbortSignal.timeout(90000)])); }, signal: closing.signal });
     writeRunFile(runFile, run);
     wroteRunFile = true;

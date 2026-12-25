@@ -55,7 +55,7 @@ test("every workflow documents its approved trigger policy and names the local c
 
 test("a manual CI run picks its Core OSes with `platforms`", () => {
   const ci = workflows["ci.yml"];
-  assert.deepEqual(ci.on, { workflow_dispatch: { inputs: { platforms: { description: ci.on.workflow_dispatch.inputs.platforms.description, type: "choice", default: "all", options: ["all", "windows", "linux", "macos", "windows-git", "windows-bundle", "linux-marketplace"] } } } });
+  assert.deepEqual(ci.on, { workflow_dispatch: { inputs: { platforms: { description: ci.on.workflow_dispatch.inputs.platforms.description, type: "choice", default: "all", options: ["all", "windows", "linux", "macos", "windows-git", "windows-bundle", "windows-privacy", "linux-marketplace"] } } } });
   // Only the Core job runs for a single platform, so nothing it could depend on is skipped.
   for (const [id, job] of Object.entries(ci.jobs)) {
     if (id === "core") continue;
@@ -67,7 +67,7 @@ test("a manual CI run picks its Core OSes with `platforms`", () => {
   const os = core.strategy.matrix.os;
   assert.doesNotMatch(os, /'push'/);
   const table = JSON.parse(/fromJSON\('(\{.*\})'\)\[inputs\.platforms\]/.exec(os)?.[1] ?? "{}");
-  assert.deepEqual(table, { all: ["ubuntu-24.04", "macos-15", "windows-2025"], windows: ["windows-2025"], linux: ["ubuntu-24.04"], macos: ["macos-15"], "windows-git": ["windows-2025"], "windows-bundle": ["windows-2025"], "linux-marketplace": ["ubuntu-24.04"] });
+  assert.deepEqual(table, { all: ["ubuntu-24.04", "macos-15", "windows-2025"], windows: ["windows-2025"], linux: ["ubuntu-24.04"], macos: ["macos-15"], "windows-git": ["windows-2025"], "windows-bundle": ["windows-2025"], "windows-privacy": ["windows-2025"], "linux-marketplace": ["ubuntu-24.04"] });
   assert.match(core.steps.find(step => step.name === "Test (macOS, Windows)").if, /inputs\.platforms != 'windows-bundle'/);
   assert.match(core.steps.find(step => step.name === "Test (macOS, Windows)").run, /runner\.os == 'Windows' && 'npm run test:core -- --maxWorkers=1' \|\| 'npm run test:core'/);
   const nativeGit = core.steps.find(step => step.name === "Native Windows x64 Git for the full Core suite");

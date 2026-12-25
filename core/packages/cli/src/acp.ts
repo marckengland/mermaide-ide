@@ -5,15 +5,17 @@ import { createAcpAgent, MemorySessions, SessionBinding, ndJsonStream, type Sess
 import { SessionId } from "@mermaide/protocol";
 import { connectCore, type CoreLaunch, type ConnectedCore } from "./connect.ts";
 import { terminalEvents } from "./terminal-events.ts";
+import { ensureWindowsPrivateDirectory, verifyExistingWindowsPrivateFile, verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
 
 /** One file per ACP identity avoids lost updates between independent client launches. */
 export function acpSessions(dataDir: string, workspaceHash: string): SessionPersistence {
   if (!/^[a-f0-9]{32}$/.test(workspaceHash)) throw new Error("Invalid ACP workspace identity.");
   const directory = join(dataDir, "acp", workspaceHash);
-  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (process.platform === "win32") ensureWindowsPrivateDirectory(directory);
+  else mkdirSync(directory, { recursive: true, mode: 0o700 });
   if (realpathSync(directory) !== directory) throw new Error("ACP session storage refuses symlinked directories.");
   const info = lstatSync(directory);
-  if (!info.isDirectory() || (info.mode & 0o077) !== 0 || process.getuid && info.uid !== process.getuid()) throw new Error("ACP session storage must be private to the current user.");
+  if (!info.isDirectory() || process.platform !== "win32" && ((info.mode & 0o077) !== 0 || process.getuid && info.uid !== process.getuid())) throw new Error("ACP session storage must be private to the current user.");
   const file = (id: string) => join(directory, SessionId.parse(id) + ".json");
   return {
     read(id) {
@@ -21,7 +23,12 @@ export function acpSessions(dataDir: string, workspaceHash: string): SessionPers
       try { fd = openSync(file(id), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return; throw error; }
       try {
         const stat = fstatSync(fd);
-        if (!stat.isFile() || stat.size > 16_384 || (stat.mode & 0o077) !== 0 || process.getuid && stat.uid !== process.getuid()) throw new Error("Unsafe ACP session binding.");
+        if (process.platform === "win32") {
+          verifyWindowsPrivatePath(file(id), false);
+          const named = lstatSync(file(id));
+          if (named.ino !== stat.ino || named.dev !== stat.dev) throw new Error("ACP session binding changed.");
+        }
+        if (!stat.isFile() || stat.size > 16_384 || process.platform !== "win32" && ((stat.mode & 0o077) !== 0 || process.getuid && stat.uid !== process.getuid())) throw new Error("Unsafe ACP session binding.");
         const binding = SessionBinding.parse(JSON.parse(readFileSync(fd, "utf8")));
         if (binding.id !== id) throw new Error("ACP session binding identity mismatch.");
         return binding;
@@ -30,8 +37,12 @@ export function acpSessions(dataDir: string, workspaceHash: string): SessionPers
     list() { return readdirSync(directory).filter((name) => /^ses_[0-9a-z]{26}\.json$/.test(name)).flatMap((name) => { const binding = this.read(name.slice(0, -5)); return binding ? [binding] : []; }); },
     write(binding) {
       const target = file(binding.id), temporary = target + "." + process.pid + ".tmp";
+      if (process.platform === "win32") { verifyWindowsPrivatePath(directory, true); verifyExistingWindowsPrivateFile(target); }
       const fd = openSync(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
-      try { writeFileSync(fd, JSON.stringify(SessionBinding.parse(binding))); } finally { closeSync(fd); }
+      try {
+        if (process.platform === "win32") verifyWindowsPrivatePath(temporary, false);
+        writeFileSync(fd, JSON.stringify(SessionBinding.parse(binding)));
+      } finally { closeSync(fd); }
       renameSync(temporary, target);
     },
   };

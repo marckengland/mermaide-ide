@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { RunFile } from "@mermaide/protocol";
 import { tryAcquireWorkspaceOwnership } from "@mermaide/storage";
+import { ensureWindowsPrivateDirectory, verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
 
 import { defaultDataDir, workspaceHash, runFilePath } from "./discovery.ts";
 export { defaultDataDir, workspaceHash, runFilePath } from "./discovery.ts";
@@ -22,11 +23,11 @@ const errorCode = (error: unknown): string | undefined =>
 /**
  * Create `path` (and parents) as a directory only this user can use. An existing directory
  * must be a real directory (not a symlink) owned by this user; group and other permissions
- * are removed. On Windows these POSIX checks don't apply: the data lives in the user's profile.
+ * are removed. On Windows the native verifier checks the actual inherited owner and DACL.
  */
 export function ensurePrivateDir(path: string): void {
+  if (process.platform === "win32") { ensureWindowsPrivateDirectory(path); return; }
   mkdirSync(path, { recursive: true, mode: 0o700 });
-  if (process.platform === "win32") return;
   const stat = lstatSync(path);
   if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`${path} must be a directory, not a link`);
   const uid = process.getuid?.();
@@ -36,6 +37,7 @@ export function ensurePrivateDir(path: string): void {
 
 export function readRunFile(path: string): RunFile | undefined {
   try {
+    if (process.platform === "win32") verifyWindowsPrivatePath(path, false);
     const parsed = RunFile.safeParse(JSON.parse(readFileSync(path, "utf8")));
     return parsed.success ? parsed.data : undefined;
   } catch {
@@ -51,19 +53,26 @@ export function writeRunFile(path: string, content: RunFile): void {
   ensurePrivateDir(dirname(path));
   const temp = `${path}.${content.pid}.tmp`;
   try {
+    if (process.platform === "win32") verifyWindowsPrivatePath(temp, false);
     unlinkSync(temp); // a leftover from a crashed process that had the same pid
   } catch (error) {
     if (errorCode(error) !== "ENOENT") throw error;
   }
+  if (process.platform === "win32") {
+    try { verifyWindowsPrivatePath(path, false); }
+    catch (error) { if (errorCode(error) !== "ENOENT") throw error; }
+  }
   // "wx" creates a new file, so the 0600 mode always applies.
   const fd = openSync(temp, "wx", 0o600);
   try {
+    if (process.platform === "win32") verifyWindowsPrivatePath(temp, false);
     writeSync(fd, `${JSON.stringify(content, null, 2)}\n`);
     fsyncSync(fd);
   } finally {
     closeSync(fd);
   }
   renameSync(temp, path);
+  if (process.platform === "win32") verifyWindowsPrivatePath(path, false);
 }
 
 /** Remove the run file if it's still this process's. */

@@ -98,6 +98,7 @@ export function stageCore({ core, platform, arch }) {
   cpSync(installed(`@vscode/${ripgrep}`, "an optional dependency of @vscode/ripgrep"), join(modules, "@vscode", ripgrep), { recursive: true });
   if (platform !== "win32") chmodSync(join(modules, "@vscode", ripgrep, "bin", "rg"), 0o755);
   const shipped = [`better-sqlite3 ${prebuild}`, `@napi-rs/${keyringPlatform}`, `node-pty ${ptyNative}`, `@parcel/${watcherPlatform}`, `@vscode/${ripgrep}`];
+  if (platform === "win32") shipped.push("@mermaide/windows-private");
 
   // The sandbox's Landlock helper (task 3.8), built by build:core on a Linux host. Without it the
   // app would still sandbox with bubblewrap and seccomp, so a Linux target refuses to stage instead.

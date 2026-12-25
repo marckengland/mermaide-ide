@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { acquireExclusiveLock } from "../database.ts";
 import type { DataRoots } from "./types.ts";
 import { hasPendingDataRestore } from "./restore-journal.ts";
+import { ensureWindowsPrivateDirectory, verifyWindowsPrivatePath } from "../windows-privacy.ts";
 
 type Lock = { readonly release: () => void };
 export class DataMaintenanceBusyError extends Error {
@@ -10,11 +11,12 @@ export class DataMaintenanceBusyError extends Error {
 }
 
 function privateDirectory(path: string): void {
+  if (process.platform === "win32") { ensureWindowsPrivateDirectory(path); return; }
   mkdirSync(path, { recursive: true, mode: 0o700 });
   const stat = lstatSync(path);
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Maintenance requires an owned directory, not a link");
   if (process.getuid && stat.uid !== process.getuid()) throw new Error("Maintenance directory belongs to another user");
-  if (process.platform !== "win32" && (stat.mode & 0o077) !== 0) chmodSync(path, 0o700);
+  if ((stat.mode & 0o077) !== 0) chmodSync(path, 0o700);
 }
 
 export function managedWorkspaceDirectory(dataDir: string, hash: string): string {
@@ -27,6 +29,7 @@ export function managedWorkspaceDirectory(dataDir: string, hash: string): string
 function ordinaryLock(path: string): void {
   try { const fd = openSync(path, "wx", 0o600); closeSync(fd); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+  if (process.platform === "win32") verifyWindowsPrivatePath(path, false);
   const stat = lstatSync(path);
   if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Maintenance lock must be an ordinary file, not a link");
   if (process.getuid && stat.uid !== process.getuid()) throw new Error("Maintenance lock belongs to another user");

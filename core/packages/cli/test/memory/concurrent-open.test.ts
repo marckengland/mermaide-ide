@@ -3,7 +3,7 @@ const race=vi.hoisted(()=>({mode:"index" as "index"|"directory",fired:false}));
 vi.mock("node:fs",async original=>{
  const fs=await original<typeof import("node:fs")>();
  return {...fs,lstatSync:((file:import("node:fs").PathLike,...args:unknown[])=>{
-  const name=String(file),hit=race.mode==="index"?name.endsWith("/memory/index.db"):name.endsWith("/config/memory");
+  const name=String(file).replaceAll("\\","/"),hit=race.mode==="index"?name.endsWith("/memory/index.db"):name.endsWith("/config/memory");
   if(hit&&!race.fired){race.fired=true;if(race.mode==="index")fs.writeFileSync(file,"",{flag:"wx",mode:0o600});else fs.mkdirSync(file,{mode:0o700});throw Object.assign(Error("Another Core created the missing path before this Core published it."),{code:"ENOENT"});}
   return (fs.lstatSync as (...values:unknown[])=>unknown)(file,...args);
  }) as typeof fs.lstatSync};

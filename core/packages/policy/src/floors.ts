@@ -62,8 +62,17 @@ export function inWorkspace(resolved: { readonly absolute: string; readonly real
   return writtenWithin(roots, resolved.absolute) && within(roots, resolved.real);
 }
 
+/** Windows device paths bypass normal file ancestry. The application credential
+ * broker must never be an admitted file-tool or literal shell target. */
+function privatePipeTarget(target: string): boolean {
+  const value = target.replaceAll("\\", "/").toLowerCase();
+  return /(?:^|[="' ])(?:\/\/[^/]+\/pipe\/|\/\/[^/]+\/globalroot\/device\/namedpipe\/|\/device\/namedpipe\/)mermaide-attach-[a-f0-9]{32}(?:$|["' /])/i.test(value);
+}
+const pipeDenied = (): Finding => ({ decision: "deny", reason: "Tool calls can't access the private Core attachment pipe." });
+
 /** The write floor for one path, or null when it may be written (rules still decide). */
 export function writeFloor(target: string, cwd: string, context: FloorContext): Finding | null {
+  if (privatePipeTarget(target)) return pipeDenied();
   const resolved = resolveTarget(target, cwd, context.home);
   if (!resolved.ok) return { decision: "ask", reason: `Can't tell where this writes: ${resolved.reason}.` };
   const protectedHit = context.protectedFiles.some((file) => isSubpath(file, resolved.absolute) || isSubpath(file, resolved.real));
@@ -94,6 +103,7 @@ function isCredentialStore(resolved: { readonly absolute: string; readonly real:
 
 /** The read floor for one path. */
 export function readFloor(target: string, cwd: string, context: FloorContext): Finding | null {
+  if (privatePipeTarget(target)) return pipeDenied();
   const resolved = resolveTarget(target, cwd, context.home);
   if (!resolved.ok) return null;
   return isCredentialStore(resolved, context.home) ? { decision: "deny", reason: `Reading credential stores isn't allowed (${resolved.absolute}).` } : null;
@@ -246,6 +256,7 @@ export function commandFloors(command: ShellCommand, cwd: string, context: Floor
   const tool = command.effective[0] === undefined ? "" : commandWord(command.effective[0]);
   if (KEYCHAIN_TOOLS.has(tool)) findings.push({ decision: "deny", reason: `Reading the keychain or credential stores (${tool}) isn't allowed.` });
   for (const arg of [...command.argv.slice(1), ...command.effective.slice(1)]) {
+    if (privatePipeTarget(arg)) { findings.push(pipeDenied()); continue; }
     if (!arg.includes("/") && !arg.startsWith("~")) continue;
     const value = arg.includes("=") && !arg.startsWith("/") && !arg.startsWith("~") ? arg.slice(arg.indexOf("=") + 1) : arg;
     const floor = readFloor(value, cwd, context);

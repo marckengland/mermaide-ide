@@ -26,4 +26,4 @@ export function versionStatus(schema: SchemaName, data: unknown): VersionStatus;
 export function asCurrentVersion(schema: SchemaName, data: unknown): unknown;
 export function newerVersionMessage(schema: SchemaName, version: number): string;
 export function backupPath(file: string, version: number): string;
-export function backupBeforeMigration(file: string, version: number): string;
+export function backupBeforeMigration(file: string, version: number, privateFile?: { verify(path: string): boolean; write(path: string, bytes: Buffer): void }): string;

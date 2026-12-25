@@ -4,6 +4,8 @@ import {join} from "node:path";
 import {afterEach,expect,it} from "vitest";
 import {MemoryDraft} from "@mermaide/protocol";
 import {MemoryStore} from "../../src/memory/store.ts";
+import {verifyWindowsPrivatePath} from "../../../storage/src/windows-privacy.ts";
+import {grantWindowsReadToEveryone,revokeWindowsReadFromEveryone} from "../../../storage/test/support/windows-acl.ts";
 const roots:string[]=[],stores:MemoryStore[]=[];afterEach(()=>{for(const store of stores.splice(0))store.close();for(const root of roots.splice(0))rmSync(root,{recursive:true,force:true});});
 function fixture(){const root=realpathSync(mkdtempSync(join(tmpdir(),"memory-store-")));roots.push(root);const configDir=join(root,"config"),dataDir=join(root,"data");
  const open=(repo="repo-a")=>{const store=new MemoryStore({configDir,dataDir,repo,clock:()=>Date.UTC(2026,10,6),hasSecrets:text=>text.includes("PRIVATE_CANARY")});stores.push(store);return store;};return {root,configDir,dataDir,open};}
@@ -14,6 +16,13 @@ it("persists a proposed entry without active Markdown, then approves exactly its
  expect(()=>store.review(proposed.id,{revision:proposed.revision,digest:"0".repeat(64),decision:"approve",allowGlobal:false})).toThrow();
  const approved=store.review(proposed.id,{revision:proposed.revision,digest:proposed.digest,decision:"approve",allowGlobal:false});expect(approved.status).toBe("approved");expect(readFileSync(approved.file!,"utf8")).toContain("Use TypeScript");store.configure({enabled:true,byteBudget:8192,topK:20});expect(store.recall("TypeScript build").entries.map(entry=>entry.id)).toEqual([approved.id]);
  expect(h.open().recall("TypeScript").entries.map(entry=>entry.id)).toEqual([approved.id]);
+ if(process.platform==="win32"){
+  expect(()=>verifyWindowsPrivatePath(approved.file!,false)).not.toThrow();
+  grantWindowsReadToEveryone(approved.file!);
+  try{expect(store.get(approved.id)).toMatchObject({status:"invalid",draft:null});expect(store.recall("TypeScript").entries).toEqual([]);}
+  finally{revokeWindowsReadFromEveryone(approved.file!);}
+  expect(store.recall("TypeScript").entries.map(entry=>entry.id)).toEqual([approved.id]);
+ }
 });
 it("rejects secrets before proposal persistence or external source display",()=>{const h=fixture(),store=h.open();expect(()=>store.propose({...draft(),content:"PRIVATE_CANARY"})).toThrow(/secret/i);expect(store.list().entries).toEqual([]);const item=store.propose(draft()),approved=store.review(item.id,{revision:item.revision,digest:item.digest,decision:"approve",allowGlobal:false});writeFileSync(approved.file!,readFileSync(approved.file!,"utf8").replace("Use TypeScript","PRIVATE_CANARY"));expect(JSON.stringify(store.list())).not.toContain("PRIVATE_CANARY");store.configure({enabled:true,byteBudget:8192,topK:20});expect(store.recall("TypeScript").entries).toEqual([]);});
 it("requires reapproval for external edits and excludes rejected and deleted entries",()=>{

@@ -2,7 +2,6 @@ import { SessionId } from "@mermaide/protocol";
 
 /** The terminal runs the bundled CLI directly; no shell interpolation or credentials are involved. */
 export function cliLaunchPlan(options: { readonly platform: NodeJS.Platform; readonly node: string; readonly entry: readonly string[]; readonly workspace: string; readonly dataDir: string; readonly sessionId: string }) {
-  if (options.platform === "win32") throw new Error("Open in CLI is not supported on Windows yet.");
   const sessionId = SessionId.parse(options.sessionId);
   return { name: "Mermaide CLI", shellPath: options.node, shellArgs: [...options.entry, "attach", "--session", sessionId, "--workspace", options.workspace, "--data-dir", options.dataDir], cwd: options.workspace };
 }

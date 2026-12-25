@@ -5,12 +5,14 @@ import { parseDocument } from "yaml";
 import { backupBeforeMigration, newerVersionMessage, versionStatus } from "../../../../schemas/versions.mjs";
 import { RoutingSettings, RoutingSettingsInput } from "./roles.ts";
 import { CatalogLayer } from "./schema.ts";
+import { ensureWindowsPrivateDirectory, verifyExistingWindowsPrivateFile, writeWindowsPrivateFile } from "../../storage/src/windows-privacy.ts";
 
 export function normalizedRoutingSettings(value: unknown) {
   const settings = RoutingSettings.parse(value);
   return { ...settings, reviewSampleRate: settings.reviewSampleRate ?? 0.1, minimumAgreementSamples: settings.minimumAgreementSamples ?? 20, minimumAgreement: settings.minimumAgreement ?? 0.85 };
 }
 function source(path: string) {
+  if (process.platform === "win32") verifyExistingWindowsPrivateFile(path);
   const text = existsSync(path) ? readFileSync(path, "utf8") : "";
   const document = parseDocument(text || "version: 1\n");
   if (document.errors.length) throw new Error("models.yaml is invalid and was not changed.");
@@ -27,19 +29,22 @@ export function routingConfiguration(path: string, workspace: unknown) {
 
 /** Caller serializes cooperating writers; compare the inspected revision again before atomic replacement. */
 export function writeUserRouting(path: string, input: unknown, revision: string | null): void {
+  if (process.platform === "win32") ensureWindowsPrivateDirectory(dirname(path));
   const settings = RoutingSettingsInput.parse(input), current = source(path);
   if (current.revision !== revision) throw new Error("Routing settings changed; reload before saving.");
   const version = versionStatus("models", current.document.toJS() ?? {});
   if (version.status === "newer") throw new Error(newerVersionMessage("models", version.version));
-  if (version.status === "older" && current.text) backupBeforeMigration(path, version.version);
+  if (version.status === "older" && current.text) backupBeforeMigration(path, version.version, process.platform === "win32" ? { verify: verifyExistingWindowsPrivateFile, write: writeWindowsPrivateFile } : undefined);
   if (!current.document.has("version")) current.document.set("version", 1);
   current.document.set("routing", current.document.createNode(settings));
   const next = current.document.toString(); CatalogLayer.parse(parseDocument(next).toJS());
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const temporary = `${path}.${randomBytes(8).toString("hex")}.tmp`;
   try {
-    writeFileSync(temporary, next, { mode: 0o600, flag: "wx" }); chmodSync(temporary, 0o600);
+    if (process.platform === "win32") writeWindowsPrivateFile(temporary, next);
+    else { writeFileSync(temporary, next, { mode: 0o600, flag: "wx" }); chmodSync(temporary, 0o600); }
     if (source(path).revision !== revision) throw new Error("Routing settings changed before saving.");
     renameSync(temporary, path);
+    if (process.platform === "win32") verifyExistingWindowsPrivateFile(path);
   } finally { rmSync(temporary, { force: true }); }
 }

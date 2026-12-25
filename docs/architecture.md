@@ -83,7 +83,7 @@ For native agents, Core assembles the prompt library and reviewed guidance. Comp
 | Boundary | Rule | Details |
 |---|---|---|
 | Webview → extension host | Webviews receive narrow route grants. Native file actions remain in the host; stored credential values are not returned to webviews | [Extension guide](../extensions/mermaide/README.md) |
-| Client → Core | Local HTTP uses bearer authentication with Host and Origin checks. Workspace attachment also checks private discovery files | [CLI ownership](cli.md) |
+| Client → Core | Local HTTP uses bearer authentication with Host and Origin checks. Workspace attachment checks private discovery files and a local credential endpoint. On Windows, the native broker verifies the storage and pipe ACLs and the peer logon identity | [CLI ownership](cli.md) |
 | Workspace config → active agent | Native workspace trust and exact-content agent-config review are separate gates | [Skills and config](skills.md), [onboarding](onboarding.md) |
 | Model → tool | Core derives actions and applies policy, hooks, path checks and supported OS isolation | [Sandbox](sandbox.md), [permission review](permissions.md) |
 | Core → HTTP destination | Egress applies network policy, local-only restrictions and audit logging | [Privacy and sandbox](sandbox.md), [audit log](audit-log.md) |

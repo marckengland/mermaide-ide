@@ -30,6 +30,7 @@ import { focusQuickPickChoice, nativeCommandFocusExpression, quickPickChoice } f
 // Usage: node build/scripts/verify-build.mjs [--app <path>] [--seconds 30] [--startup-smoke]
 // On Linux, run the full smoke with build/scripts/verify-linux.sh.
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -1044,19 +1045,16 @@ try {
   }
   if (workbench && !startupSmoke) {
     if (platform === "win32") {
-      // Prove the production attachment guard and plugin refusal independently of
+      // Prove the production attachment and plugin refusal independently of
       // the later fixtures that require a verified private attachment broker.
       const run = readRunFile(runFilePath(coreDataDir, workspaceHash(workspaceDir)));
       if (!run) throw Error("Windows packaged Core has no owning run record.");
-      const refused = await requestAttachCredentials({ dataDir: coreDataDir, run }).then(
-        () => false,
-        error => error instanceof Error && error.message.includes("Windows pipe privacy is not verified"),
-      );
-      check(refused, "packaged Windows refuses private Core attachment until pipe privacy is verified");
+      const attached = await requestAttachCredentials({ dataDir: coreDataDir, run });
+      check(attached.run.pid === corePid(coreDataDir) && createHash("sha256").update(attached.token).digest("hex") === run.tokenSha256, "packaged Windows authenticates the owning Core via the verified private named pipe");
       const bundledCore = join(appRootOf(outDir, platform), "core");
       const callsBeforeHook = fakeModel.calls();
       const hook = spawnSync(join(bundledCore, "node.exe"), [join(bundledCore, "mermaide.mjs"), "hook-run", "PreCommit", "--workspace", workspaceDir, "--data-dir", coreDataDir], { env, encoding: "utf8", timeout: 15_000 });
-      check(!hook.error && hook.status === 1 && hook.stderr.includes("Core discovery requires private, user-owned files and directories without symlinks"), "packaged Windows Git hook fails closed at private Core discovery");
+      check(!hook.error && hook.status === 1 && hook.stderr.includes("Git hooks are disabled on Windows"), "packaged Windows Git hook remains explicitly disabled after private attachment is enabled");
       check(corePid(coreDataDir) === run.pid && fakeModel.calls() === callsBeforeHook, "rejected Windows Git hook leaves the owning Core running and makes zero provider calls");
       await verifyPlugins({ node: join(bundledCore, "node.exe"), artifacts: workRoot, environment: env, check, modelCalls: fakeModel.calls });
     }

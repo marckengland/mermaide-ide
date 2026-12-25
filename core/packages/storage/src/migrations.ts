@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, readdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { Db } from "./database.ts";
+import { ensureWindowsPrivateDirectory, verifyExistingWindowsPrivateFile, verifyWindowsPrivatePath, writeWindowsPrivateFile } from "./windows-privacy.ts";
 
 export interface Migration {
   /** Starts at 1 and increases by one. Never renumber or edit a released migration. */
@@ -496,10 +497,17 @@ export function backupDatabase(db: Db, input: { readonly version: number; readon
   const file = db.name;
   const target = databaseBackupPath(file, input.version);
   const temp = `${target}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  if (process.platform === "win32") {
+    ensureWindowsPrivateDirectory(path.dirname(file));
+    verifyExistingWindowsPrivateFile(target);
+    writeWindowsPrivateFile(temp, "");
+  }
   try {
     db.prepare("VACUUM INTO ?").run(temp);
-    chmodSync(temp, 0o600);
+    if (process.platform === "win32") verifyWindowsPrivatePath(temp, false);
+    else chmodSync(temp, 0o600);
     renameSync(temp, target);
+    if (process.platform === "win32") verifyWindowsPrivatePath(target, false);
   } catch (error) {
     rmSync(temp, { force: true });
     throw error;
@@ -522,7 +530,11 @@ export function pruneDatabaseBackups(file: string, keep: number): void {
     .filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)))
     .map((name) => ({ name, version: Number(name.slice(prefix.length)) }))
     .sort((a, b) => b.version - a.version);
-  for (const old of backups.slice(Math.max(0, keep))) rmSync(path.join(dir, old.name), { force: true });
+  for (const old of backups.slice(Math.max(0, keep))) {
+    const backup = path.join(dir, old.name);
+    if (process.platform === "win32") verifyExistingWindowsPrivateFile(backup);
+    rmSync(backup, { force: true });
+  }
 }
 
 /**

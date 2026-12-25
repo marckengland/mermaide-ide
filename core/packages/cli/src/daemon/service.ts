@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname, isAbsolute, basename } from "node:path";
 import { z } from "zod";
+import { verifyWindowsPrivatePath } from "../../../storage/src/windows-privacy.ts";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const text = z.string().min(1).max(4096).refine(value => !/[\0\r\n]/.test(value));
@@ -15,6 +16,7 @@ export const serviceStartupDefaults: Readonly<Record<string,string>> = {
 };
 const safeEnvironment = new Set(["HOME", "MERMAIDE_CONFIG_DIR", "MERMAIDE_MODELS_FILE", "MERMAIDE_TEST", "MERMAIDE_KEYCHAIN", "MERMAIDE_KEYCHAIN_PROBE", "MERMAIDE_LOCAL_ONLY", "MERMAIDE_LOCAL_ONLY_ALLOW", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "MERMAIDE_CA_FILES", "NODE_EXTRA_CA_CERTS", "SHELL", "MERMAIDE_SHELL", "MERMAIDE_DISPLAY_LANGUAGE", "MERMAIDE_REPLY_LANGUAGE", "MERMAIDE_DEFAULT_MODEL", "MERMAIDE_COMPANION_LOOPBACK", ...Object.keys(serviceStartupDefaults)]);
 export function privateEntry(file: string, directory: boolean): void {
+ if (process.platform === "win32") { verifyWindowsPrivatePath(file, directory); return; }
  const stat = lstatSync(file); if (stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile()) || process.getuid && stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) throw new Error("Daemon files must be private, user-owned and unlinked.");
 }
 export function readPrivate(file: string): string {

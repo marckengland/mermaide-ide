@@ -97,6 +97,11 @@ function nativeRecipes(config) {
         : ptyNativeOutputs(platform, arch);
     for (const [file, destination] of outputs) binaries.push({ name, produced: file, file: "bin/" + (name === "sqlite" ? "sqlite.node" : file), destination, components: file === "spawn-helper" ? [licenses[0].identity] : components });
   }
+  if (platform === "win32") {
+    const privacy = { identity: "Mermaide Windows private storage and attachment", license: "Apache-2.0", documents: [{ name: "LICENSE (Mermaide)", text: readFileSync(join(repoRoot, "LICENSE"), "utf8") }] };
+    entries.push(privacy);
+    binaries.push({ name: "windows-private", file: "bin/windows-private.node", destination: "node_modules/@mermaide/windows-private/windows-private.node", components: [privacy.identity, node.identity] });
+  }
   return { entries: uniqueEntries(entries), binaries, cargoGraphs };
 }
 
@@ -122,6 +127,17 @@ export function buildWithWinptyVersionHeader(source, expectedSnapshot, compile) 
   verifyTreeSnapshot(source, expectedSnapshot);
 }
 
+// Source-mode Core and extension tests load the same verified binary as the package.
+function stageWindowsPrivateBinding(directory, record) {
+  if (process.platform !== "win32") return;
+  const binary = record.binaries.find(entry => entry.file === "bin/windows-private.node");
+  if (!binary) throw new Error("The Windows privacy binding is missing from the native record.");
+  const destination = join(repoRoot, binary.destination);
+  mkdirSync(dirname(destination), { recursive: true });
+  cpSync(join(directory, binary.file), destination);
+  if (sha256(readFileSync(destination)) !== binary.sha256) throw new Error("The staged Windows privacy binding changed.");
+}
+
 /** Builds consume prepared archives, locks, and caches without license or dependency downloads. */
 export function buildNativeArtifacts({ rebuild = false } = {}) {
   const { config, inputs, inputSha256 } = validateNativePreparation();
@@ -133,6 +149,7 @@ export function buildNativeArtifacts({ rebuild = false } = {}) {
       const record = readNativeBuildRecord({ directory, target, inputSha256 });
       if (sha256(readFileSync(join(directory, "source-inputs.json"))) !== record.provenanceSha256) throw new Error("Native source provenance changed; rebuild before staging.");
       if (JSON.stringify(record.binaries.map(({ destination, components }) => ({ destination, components }))) !== JSON.stringify(recipes.binaries.map(({ destination, components }) => ({ destination, components })))) throw new Error("Native component coverage changed; rebuild the native output record.");
+      stageWindowsPrivateBinding(directory, record);
       return { directory, record };
     }
   }
@@ -170,6 +187,14 @@ export function buildNativeArtifacts({ rebuild = false } = {}) {
     compilationUnits[name] = { flags: config.sources[name].cxxflags ?? "", sources: existsSync(compileFile) ? JSON.parse(readFileSync(compileFile, "utf8")).map((unit) => ({ file: normalizePaths(unit.file), command: normalizePaths(unit.command) })) : readdirSync(join(source, "build")).filter((file) => file.endsWith(".vcxproj")).map((file) => ({ file, sha256: sha256(readFileSync(join(source, "build", file))) })) };
     for (const binary of recipes.binaries.filter((binary) => binary.name === name)) cpSync(join(source, "build", "Release", binary.produced), join(directory, binary.file));
   }
+  if (process.platform === "win32") {
+    const source = join(nativeRoot, "windows-private"), original = join(repoRoot, "core", "packages", "storage", "native", "windows-private");
+    mkdirSync(source, { recursive: true });
+    for (const name of ["binding.gyp", "windows-private.cc"]) cpSync(join(original, name), join(source, name));
+    execFileSync(process.execPath, [nodeGypPath(), "rebuild", "--release", "--nodedir=" + join(nativeRoot, "headers", "node-" + config.node.version)], { cwd: source, env: nativeEnv(), stdio: "inherit" });
+    cpSync(join(source, "build", "Release", "windows-private.node"), join(directory, "bin", "windows-private.node"));
+    compilationUnits["windows-private"] = readdirSync(join(source, "build")).filter(file => file.endsWith(".vcxproj")).map(file => ({ file, sha256: sha256(readFileSync(join(source, "build", file))) }));
+  }
   for (const binary of recipes.binaries) {
     assertNativeArchitecture(join(directory, binary.file), process.arch);
     if (binary.name === "keyring") assertKeyringBindingLoads(join(directory, binary.file));
@@ -180,6 +205,7 @@ export function buildNativeArtifacts({ rebuild = false } = {}) {
   const record = writeNativeBuildRecord({ directory, target, inputSha256, entries: recipes.entries, binaries: recipes.binaries.map(({ file, destination, components }) => ({ file, destination, components })) });
   record.provenanceSha256 = sha256(readFileSync(join(directory, "source-inputs.json")));
   writeFileSync(join(directory, "build-record.json"), JSON.stringify(record, null, 2) + "\n");
+  stageWindowsPrivateBinding(directory, record);
   console.log("Built verified native outputs and notices for " + target);
   return { directory, record };
 }

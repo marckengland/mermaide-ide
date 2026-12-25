@@ -4,6 +4,7 @@ import { isMap, isScalar, isSeq, parseDocument, type ParsedNode } from "yaml";
 import { z } from "zod";
 import { backupBeforeMigration, newerVersionMessage, versionStatus } from "../../../../schemas/versions.mjs";
 import { CatalogLayer, ModelId } from "./schema.ts";
+import { ensureWindowsPrivateDirectory, replaceWindowsPrivateFile, verifyExistingWindowsPrivateFile, writeWindowsPrivateFile } from "../../storage/src/windows-privacy.ts";
 
 /** Mirrors schemas/v1/defs.schema.json `roleName`. */
 export const RoleName = z.string().regex(/^[a-z][a-z0-9-]*$/, "a role name, for example backend");
@@ -85,13 +86,14 @@ export function layerRoles(layer: CatalogLayer | undefined): Roles {
  * never leaves half a file, and it stays private to the user (0600).
  */
 export function writeUserRoles(path: string, roles: Roles): void {
+  if (process.platform === "win32") { ensureWindowsPrivateDirectory(dirname(path)); verifyExistingWindowsPrivateFile(path); }
   const text = existsSync(path) ? readFileSync(path, "utf8") : "";
   const document = parseDocument(text === "" ? "version: 1\n" : text);
   if (document.errors.length > 0) throw new Error(`${path} isn't valid YAML, so it wasn't changed: ${document.errors[0]?.message ?? ""}`);
   // R52.1: a models.yaml from a newer Mermaide is read-only; a legacy one (no version) is backed up to `.bak-v0` before it's rewritten as version 1.
   const version = versionStatus("models", document.toJS() ?? {});
   if (version.status === "newer") throw new Error(`${path} ${newerVersionMessage("models", version.version)}`);
-  if (version.status === "older" && text !== "") backupBeforeMigration(path, version.version);
+  if (version.status === "older" && text !== "") backupBeforeMigration(path, version.version, process.platform === "win32" ? { verify: verifyExistingWindowsPrivateFile, write: writeWindowsPrivateFile } : undefined);
   if (!document.has("version")) {
     if (isMap(document.contents)) {
       // Put it first; a comment above the first key is the file's header and stays above it.
@@ -111,6 +113,7 @@ export function writeUserRoles(path: string, roles: Roles): void {
   const next = document.toString();
   const check = CatalogLayer.safeParse(parseDocument(next).toJS());
   if (!check.success) throw new Error(`The new ${path} wouldn't be valid: ${check.error.issues[0]?.message ?? ""}`);
+  if (process.platform === "win32") { replaceWindowsPrivateFile(path, next); return; }
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const temporary = `${path}.${process.pid}.tmp`;
   writeFileSync(temporary, next, { mode: 0o600 });

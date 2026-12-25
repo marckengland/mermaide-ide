@@ -1,5 +1,5 @@
 import { execFile,execFileSync } from 'node:child_process';
-import { mkdirSync,readFileSync,rmSync,writeFileSync } from 'node:fs';
+import { existsSync,mkdirSync,readFileSync,rmSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { GitWorkflowPlan,Session,createClient } from '@mermaide/protocol';
@@ -15,7 +15,7 @@ export async function verifyGitWorkflow({workbench,workspace,dataDir,check,waitF
  const run=readRunFile(runFilePath(dataDir,workspaceHash(workspace)));if(!run)throw Error('Git workflow smoke has no owning Core.');
  const attached=await requestAttachCredentials({dataDir,run}),client=createClient({baseUrl:`http://127.0.0.1:${attached.run.port}`,token:attached.token});
  const call=async(route,request={})=>{const result=await client.call(route,request);if(!result.ok)throw Error(result.error.message);return result.value;};
- const git=(...args)=>execFileSync('git',['-C',workspace,...args],{encoding:'utf8',env:{...process.env,GIT_CONFIG_GLOBAL:'/dev/null',GIT_CONFIG_NOSYSTEM:'1'}}),head=git('rev-parse','HEAD'),index=git('ls-files','--stage','-z');
+ const git=(...args)=>execFileSync('git',['-C',workspace,...args],{encoding:'utf8',env:{...process.env,GIT_CONFIG_GLOBAL:process.platform==='win32'?'NUL':'/dev/null',GIT_CONFIG_NOSYSTEM:'1'}}),head=git('rev-parse','HEAD'),index=git('ls-files','--stage','-z');
  const choose=async(label,filter=false)=>{
   if(filter){if(!await waitFor(()=>workbench.evaluate("Boolean(document.activeElement?.matches('.quick-input-widget input'))"),10000))throw Error('Git workflow picker is not focused.');await workbench.call('Input.insertText',{text:label});}
   const row=`(() => {const root=document.querySelector('.quick-input-widget');if(!root||root.offsetParent===null)return null;const rows=[...root.querySelectorAll('.monaco-list-row')].filter(row=>row.textContent.includes(${JSON.stringify(label)}));return rows.length===1?rows[0]:null;})()`;
@@ -33,6 +33,13 @@ export async function verifyGitWorkflow({workbench,workspace,dataDir,check,waitF
   check(readFileSync(stateFile,'utf8')===state&&git('rev-parse','HEAD')===head&&git('ls-files','--stage','-z')===index,'cancelling packaged Git workflow preserves spec settings, HEAD and index');
   session=Session.parse(await call('createSession',{body:{title:'Packaged Git hook attachment',mode:'supervised'}}));
   const apply=async action=>{const plan=GitWorkflowPlan.parse(await call('planGitWorkflow',{body:{action,spec:{id,root:'.mermaide/specs'},sessionId:session.id}}));return call('applyGitWorkflow',{body:{id:plan.id,approvalHash:plan.approvalHash,reviewed:true}});};
+  if(process.platform==='win32'){
+   const files=['pre-commit','post-commit'].map(name=>join(workspace,'.git','hooks',name)),original=files.map(file=>existsSync(file)?readFileSync(file):null);
+   let refused=false;try{await apply('install-hooks');}catch(error){refused=error instanceof Error&&error.message.includes('Git hooks are disabled on Windows');}
+   check(refused,'packaged Windows rejects Git hook installation after enabling private attachment');
+   check(files.every((file,index)=>original[index]===null?!existsSync(file):existsSync(file)&&readFileSync(file).equals(original[index]))&&git('rev-parse','HEAD')===head&&git('ls-files','--stage','-z')===index,'Windows hook refusal preserves existing hooks, HEAD and index');
+   check(modelCalls()===before,'Git preview, cancellation and Windows hook refusal make zero provider calls');return;
+  }
   await apply('install-hooks');installed=true;
   await execute(join(workspace,'.git','hooks','pre-commit'),[],{cwd:workspace,timeout:15000,env:{...process.env,MERMAIDE_TEST:'1',MERMAIDE_KEYCHAIN:'memory'}});
   await execute(join(workspace,'.git','hooks','post-commit'),[],{cwd:workspace,timeout:15000,env:{...process.env,MERMAIDE_TEST:'1',MERMAIDE_KEYCHAIN:'memory'}});

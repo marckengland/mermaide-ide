@@ -43,7 +43,8 @@ it('rejects a hook that changes the commit index without changing verified worki
  await writeFile(join(h.root,'task.txt'),'verified\n');
  const hook=join(h.root,'.git/hooks/pre-commit');
  await writeFile(hook,'#!/bin/sh\nprintf unverified > .git/unverified-blob\nblob=$(git hash-object -w -- .git/unverified-blob) || exit 1\ngit update-index --cacheinfo 100644 "$blob" task.txt\n');await chmod(hook,0o755);
- await expect(h.workflow.commit({token,task:{id:'1',title:'Task',requirements:[]},files:['task.txt']})).rejects.toThrow(/verified|commit/i);
+ await expect(h.workflow.commit({token,task:{id:'1',title:'Task',requirements:[]},files:['task.txt']})).rejects.toThrow(process.platform==='win32'?/Git hooks are disabled on Windows/:/verified|commit/i);
+ if(process.platform==='win32'){expect(await h.git('diff','--cached','--name-only')).toBe('');expect(await h.git('log','-1','--format=%s')).toBe('fixture');await expect(readFile(join(h.root,'.git/unverified-blob'))).rejects.toMatchObject({code:'ENOENT'});}
  expect(await readFile(join(h.root,'task.txt'),'utf8')).toBe('verified\n');
 });
 
@@ -62,8 +63,13 @@ it.each([1,2])('preserves an index version staged during approval boundary %s',a
 it('leaves the already-created commit for review when PostCommit exits nonzero',async()=>{
  const h=await fixture(),token=await h.workflow.prepare(h.spec);await writeFile(join(h.root,'task.txt'),'verified\n');
  const hook=join(h.root,'.git/hooks/post-commit');await writeFile(hook,'#!/bin/sh\necho fixture post failure >&2\nexit 17\n');await chmod(hook,0o755);
- await expect(h.workflow.commit({token,task:{id:'1',title:'Task',requirements:[]},files:['task.txt']})).rejects.toThrow(/PostCommit.*17/i);
- expect(await h.git('show','HEAD:task.txt')).toBe('verified');expect(await h.git('log','-1','--format=%s')).toBe('feat: implement task');
+ const commit=h.workflow.commit({token,task:{id:'1',title:'Task',requirements:[]},files:['task.txt']});
+ if(process.platform==='win32'){
+  await expect(commit).rejects.toThrow(/Git hooks are disabled on Windows/);expect(await h.git('diff','--cached','--name-only')).toBe('');expect(await h.git('log','-1','--format=%s')).toBe('fixture');
+ }else{
+  await expect(commit).rejects.toThrow(/PostCommit.*17/i);
+  expect(await h.git('show','HEAD:task.txt')).toBe('verified');expect(await h.git('log','-1','--format=%s')).toBe('feat: implement task');
+ }
 });
 
 it('does not interpret a plain hook file as a shell script',async()=>{
@@ -72,10 +78,24 @@ it('does not interpret a plain hook file as a shell script',async()=>{
  await writeFile(join(h.root,'.git/hooks/pre-commit'),'printf invoked > .git/hook-invoked\n',{mode:0o600});
  const commit=h.workflow.commit({token,task:{id:'1',title:'Task',requirements:[]},files:['task.txt']});
  if(process.platform==='win32'){
-  await expect(commit).rejects.toThrow(/shebang/);
+  await expect(commit).rejects.toThrow(/Git hooks are disabled on Windows/);
+  expect(await h.git('diff','--cached','--name-only')).toBe('');
   expect(await h.git('log','-1','--format=%s')).toBe('fixture');
  }else{
   await expect(commit).resolves.toMatch(/^[a-f0-9]{40}$/);
  }
+ await expect(readFile(join(h.root,'.git/hook-invoked'))).rejects.toMatchObject({code:'ENOENT'});
+});
+
+
+it.skipIf(process.platform!=='win32')('refuses an active hook introduced during the Windows staging approval',async()=>{
+ const h=await fixture();let approvals=0;
+ const flow=new GitTaskWorkflow({...h.workflow.options,execute:async(command,session,signal,recheck)=>{
+  if(++approvals===1)await writeFile(join(h.root,'.git/hooks/pre-commit'),'#!/bin/sh\nprintf invoked > .git/hook-invoked\n');
+  await recheck?.();await h.workflow.options.execute(command,session,signal);
+ }});
+ const token=await flow.prepare(h.spec);await writeFile(join(h.root,'task.txt'),'verified\n');
+ await expect(flow.commit({token,task:{id:'1',title:'Task',requirements:[]},files:['task.txt']})).rejects.toThrow(/Git hooks are disabled on Windows/);
+ expect(await h.git('diff','--cached','--name-only')).toBe('');expect(await h.git('log','-1','--format=%s')).toBe('fixture');
  await expect(readFile(join(h.root,'.git/hook-invoked'))).rejects.toMatchObject({code:'ENOENT'});
 });

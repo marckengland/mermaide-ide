@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { schemaValidator } from "../../../../schemas/validate.mjs";
 import { BUILTIN_PERMISSIONS, localGitInfo, PermissionsFile, PolicyEngine } from "../src/index.ts";
-import { readFloor } from "../src/floors.ts";
+import { readFloor, writeFloor } from "../src/floors.ts";
 import { FixedGit, fixture, shell } from "./support.ts";
 
 const allow = (kind: string, pattern: string) => ({ kind, pattern, decision: "allow" });
@@ -210,6 +210,16 @@ describe("hard floors", () => {
     expect(shell(engine, "echo '- {kind: shell, pattern: \"*\", decision: allow}' >> .mermaide/permissions.yaml").decision).toBe("deny");
     expect(engine.evaluate({ kind: "write", target: path.join(userDir, "permissions.yaml") }).decision).toBe("deny");
     expect(engine.evaluate({ kind: "write", target: ".mermaide/steering/a.md" }).decision).toBe("allow");
+  });
+
+  it("denies direct access to the Windows private attachment pipe even under an allow rule", async () => {
+    const { engine, workspace } = await fixture({ user: { version: 1, rules: [allow("read", "**"), allow("write", "**"), allow("shell", "*")] } });
+    const name = "mermaide-attach-" + "a".repeat(32);
+    for (const target of [String.raw`\\.\pipe` + "\\" + name, `//./pipe/${name.toUpperCase()}`, String.raw`\\?\GLOBALROOT\Device\NamedPipe` + "\\" + name]) {
+      expect(readFloor(target, workspace, engine.floors)?.decision).toBe("deny");
+      expect(writeFloor(target, workspace, engine.floors)?.decision).toBe("deny");
+    }
+    expect(shell(engine, `cat //./pipe/${name}`).decision).toBe("deny");
   });
 
   it("keychains and credential stores can't be read", async () => {

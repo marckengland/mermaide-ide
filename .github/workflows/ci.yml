@@ -13,7 +13,7 @@ on:
         description: Which Core checks to run (the non-Core jobs run only for all)
         type: choice
         default: all
-        options: [all, windows, linux, macos, windows-git, windows-bundle, linux-marketplace]
+        options: [all, windows, linux, macos, windows-git, windows-bundle, windows-privacy, linux-marketplace]
 
 permissions:
   contents: read
@@ -114,7 +114,7 @@ jobs:
       fail-fast: false
       matrix:
         # A manual run covers the OSes `platforms` selects.
-        os: ${{ fromJSON('{"all":["ubuntu-24.04","macos-15","windows-2025"],"windows":["windows-2025"],"linux":["ubuntu-24.04"],"macos":["macos-15"],"windows-git":["windows-2025"],"windows-bundle":["windows-2025"],"linux-marketplace":["ubuntu-24.04"]}')[inputs.platforms] }}
+        os: ${{ fromJSON('{"all":["ubuntu-24.04","macos-15","windows-2025"],"windows":["windows-2025"],"linux":["ubuntu-24.04"],"macos":["macos-15"],"windows-git":["windows-2025"],"windows-bundle":["windows-2025"],"windows-privacy":["windows-2025"],"linux-marketplace":["ubuntu-24.04"]}')[inputs.platforms] }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -160,8 +160,17 @@ jobs:
         if: inputs.platforms != 'windows-bundle'
         run: node --test scripts/test/dogfood-gate.test.mjs
       - name: Chromium for the Windows Core tests
-        if: runner.os == 'Windows' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle'
+        if: runner.os == 'Windows' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle' && inputs.platforms != 'windows-privacy'
         run: node node_modules/@playwright/test/cli.js install --only-shell chromium
+      - name: Windows private storage and attachment tests
+        if: inputs.platforms == 'windows-privacy'
+        shell: pwsh
+        env:
+          MERMAIDE_SANDBOX_REQUIRED: "0"
+        run: |
+          if ($env:RUNNER_ARCH -ne 'X64' -or (node -p process.arch) -ne 'x64') { throw 'Expected native Windows x64.' }
+          ./scripts/windows-native-git.ps1
+          npm run test:core -- --maxWorkers=1 --reporter=verbose core/packages/cli/test/windows-private.test.ts core/packages/cli/test/connect.test.ts core/packages/cli/test/connect-core.test.ts core/packages/cli/test/acp-sessions.test.ts core/packages/cli/test/companion-store.test.ts core/packages/cli/test/memory/store.test.ts core/packages/cli/test/memory/concurrent-open.test.ts core/packages/cli/test/git-hook-broker.test.ts core/packages/cli/test/git-workflow.test.ts core/packages/storage/test/audit/log.test.ts core/packages/storage/test/migrations.test.ts core/packages/catalog/test/catalog.test.ts core/packages/policy/test/policy.test.ts extensions/mermaide/test/cli-launch.test.ts
       - name: Windows Git and worktree tests
         if: inputs.platforms == 'windows-git'
         timeout-minutes: 12
@@ -195,13 +204,13 @@ jobs:
           }
           exit $result
       - name: Native Windows x64 Git for the full Core suite
-        if: runner.os == 'Windows' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle'
+        if: runner.os == 'Windows' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle' && inputs.platforms != 'windows-privacy'
         shell: pwsh
         run: |
           if ($env:RUNNER_ARCH -ne 'X64' -or (node -p process.arch) -ne 'x64') { throw 'Expected a native Windows x64 runner.' }
           ./scripts/windows-native-git.ps1 -PublishPath
       - name: Test (macOS, Windows)
-        if: runner.os != 'Linux' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle'
+        if: runner.os != 'Linux' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle' && inputs.platforms != 'windows-privacy'
         # The sandbox escape corpus (task 3.8) runs under the real sandbox-exec on macOS; on
         # Windows there's no sandbox, so it's skipped there.
         env:

@@ -22,14 +22,14 @@ async function fixture(){
  const raw=(request:unknown)=>new Promise<string>((resolve,reject)=>{const socket=createConnection(broker.socketPath);let text='';socket.on('connect',()=>socket.end(JSON.stringify(request)+'\n'));socket.on('data',data=>text+=data);socket.on('end',()=>resolve(text));socket.on('error',reject);});
  return{...input,broker,raw};
 }
-const unavailable=/Windows pipe privacy is not verified/;
+const unavailable=/Git hooks are disabled on Windows/;
 async function expectWindowsBrokerDisabled(h:ReturnType<typeof brokerInput>,hook?:Parameters<typeof startGitHookBroker>[0]['hook']){
  await expect(h.start(hook)).rejects.toThrow(unavailable);
  expect(readdirSync(h.dataDir)).toEqual([]);
  expect(h.calls()).toBe(0);
 }
 
-it(windows?'refuses both Git triggers on Windows without a private broker':'runs only bounded Git trigger requests without disclosing a Core credential',async()=>{
+it(windows?'refuses both Git triggers on Windows while Git hooks are disabled':'runs only bounded Git trigger requests without disclosing a Core credential',async()=>{
  if(windows){
   const h=brokerInput();await expectWindowsBrokerDisabled(h);
   for(const trigger of ['PreCommit','PostCommit'] as const){

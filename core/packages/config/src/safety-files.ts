@@ -3,6 +3,7 @@ import path from "node:path";
 import { canonicalPath, relativeInside } from "@mermaide/policy";
 import { sha256, type BaseStore } from "./lock.ts";
 import { writeAtomic } from "./atomic.ts";
+import { replaceWindowsPrivateFile } from "../../storage/src/windows-privacy.ts";
 import { fileKind } from "./validate.ts";
 
 export interface FrozenFile { readonly sha256: string; readonly mode: number }
@@ -10,6 +11,7 @@ export interface FrozenFiles { readonly root: string; readonly exists: boolean; 
 export const fingerprint = (value: unknown): string => sha256(Buffer.from(JSON.stringify(value)));
 export const validRelative = (file: string): boolean => file.length > 0 && file.length <= 4096 && !file.includes("\\") && !file.includes("\0") && !file.includes(":") && !file.startsWith("/") && file.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 export function privateWrite(file: string, content: string): void {
+  if (process.platform === "win32") { replaceWindowsPrivateFile(file, content); return; }
   mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   writeAtomic(file, content); chmodSync(file, 0o600);
 }

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { CompanionDevice, CompanionPushRegistration, PairingKeys, SessionId, hex32 } from "@mermaide/protocol";
 import { validateRelayUrl } from "@mermaide/companion";
 import type { Keychain } from "@mermaide/keychain";
+import { ensureWindowsPrivateDirectory, verifyExistingWindowsPrivateFile, verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
 
 const keyId = z.string().regex(/^[a-f0-9]{32}$/);
 export const CompanionMetadata = z.object({ version: z.literal(1), workspaceHash: keyId, keyId, state: z.enum(["offered", "scanned", "pending", "paired"]), relayUrl: z.string().max(2048), routeId: hex32, device: CompanionDevice.nullable(), expiresAt: z.number().int().nonnegative().nullable(), handoff: SessionId.nullable() }).strict().refine(value => value.state === "paired" ? value.device !== null && value.expiresAt === null : value.expiresAt !== null && (value.state === "offered" || value.state === "scanned" ? value.device === null : value.device !== null));
@@ -30,12 +31,18 @@ export class CompanionStore {
   async load(): Promise<StoredCompanion | undefined> {
     try {
       if (!this.#directory(false)) return undefined;
+      if (process.platform === "win32" && !verifyExistingWindowsPrivateFile(this.#path)) return undefined;
       let fd: number;
       try { fd = openSync(this.#path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)); }
       catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
       let metadata: CompanionMetadata;
       try {
         const stat = fstatSync(fd); if (!stat.isFile() || stat.size > 8192 || process.getuid && stat.uid !== process.getuid()) throw unavailable();
+        if (process.platform === "win32") {
+          verifyWindowsPrivatePath(this.#path, false);
+          const named = lstatSync(this.#path);
+          if (named.ino !== stat.ino || named.dev !== stat.dev) throw unavailable();
+        }
         const bytes = Buffer.alloc(8193), length = readSync(fd, bytes, 0, bytes.length, 0); if (length > 8192) throw unavailable();
         metadata = CompanionMetadata.parse(JSON.parse(bytes.subarray(0, length).toString("utf8")));
       } finally { closeSync(fd); }
@@ -53,12 +60,18 @@ export class CompanionStore {
     try {
       const value = this.#validate(input), serialized = JSON.stringify({ version: 1, keyId: value.metadata.keyId, keys: value.keys, coreToken: value.coreToken, ...(value.push ? { push: value.push } : {}) });
       this.#directory(true);
+      if (process.platform === "win32") verifyExistingWindowsPrivateFile(this.#path);
       if (serialized !== this.#cached) { const saved = await this.#keychain.set(this.#name, serialized); if (!saved.ok) throw unavailable(); this.#cached = serialized; }
       this.#directory(false);
+      if (process.platform === "win32") verifyExistingWindowsPrivateFile(this.#path);
       const temporary = join(this.#root, ".pending-" + randomUUID());
       try {
-        writeFileSync(temporary, JSON.stringify(value.metadata) + "\n", { flag: "wx", mode: 0o600 });
-        const fd = openSync(temporary, constants.O_RDONLY); try { fsyncSync(fd); } finally { closeSync(fd); }
+        const fd = openSync(temporary, "wx", 0o600);
+        try {
+          if (process.platform === "win32") verifyWindowsPrivatePath(temporary, false);
+          writeFileSync(fd, JSON.stringify(value.metadata) + "\n");
+          fsyncSync(fd);
+        } finally { closeSync(fd); }
         renameSync(temporary, this.#path); this.#syncDirectory();
       } finally { rmSync(temporary, { force: true }); }
     } catch { throw unavailable(); }
@@ -67,6 +80,7 @@ export class CompanionStore {
   async clear(): Promise<void> {
     try {
       if (this.#directory(false)) {
+        if (process.platform === "win32") verifyExistingWindowsPrivateFile(this.#path);
         try { unlinkSync(this.#path); this.#syncDirectory(); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
       }
       this.#cached = undefined;
@@ -80,10 +94,14 @@ export class CompanionStore {
     return { metadata, keys, coreToken, ...(input.push ? { push: CompanionPushRegistration.parse(input.push) } : {}) };
   }
   #directory(create: boolean): boolean {
-    if (create) mkdirSync(this.#root, { recursive: true, mode: 0o700 });
+    if (create) {
+      if (process.platform === "win32") ensureWindowsPrivateDirectory(this.#root);
+      else mkdirSync(this.#root, { recursive: true, mode: 0o700 });
+    }
     let stat;
     try { stat = lstatSync(this.#root); } catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
     if (!stat.isDirectory() || stat.isSymbolicLink() || process.getuid && stat.uid !== process.getuid()) throw unavailable();
+    if (process.platform === "win32") verifyWindowsPrivatePath(this.#root, true);
     return true;
   }
   #syncDirectory(): void {

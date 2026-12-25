@@ -106,16 +106,19 @@ export function backupPath(file, version) {
  * migrated without one.
  * @returns {string} the backup's path
  */
-export function backupBeforeMigration(file, version) {
+export function backupBeforeMigration(file, version, privateFile) {
+  privateFile?.verify(file);
   const original = readFileSync(file);
   const first = backupPath(file, version);
   for (let n = 1; n < 1000; n += 1) {
     const backup = n === 1 ? first : `${first}.${n}`;
     if (existsSync(backup)) {
+      privateFile?.verify(backup);
       if (readFileSync(backup).equals(original)) return backup;
       continue;
     }
-    writeFileSync(backup, original, { flag: "wx", mode: statSync(file).mode & 0o777 });
+    if (privateFile) privateFile.write(backup, original);
+    else writeFileSync(backup, original, { flag: "wx", mode: statSync(file).mode & 0o777 });
     return backup;
   }
   throw new Error(`${file} has too many backups; remove some of its .bak-v${version} copies`);

@@ -4,6 +4,7 @@ import { Catalog, diffPrices, readLayer, type PriceChange } from "./catalog.ts";
 import { FEED_INTERVAL_MS, readCachedFeed, refreshFeed, type FeedResult } from "./feed.ts";
 import { mergeRoleSettings, RoleSettings, readPresets, writeUserRoles, type Preset, type Roles } from "./roles.ts";
 import { routingConfiguration, writeUserRouting } from "./routing-settings.ts";
+import { verifyExistingWindowsPrivateFile } from "../../storage/src/windows-privacy.ts";
 
 export interface CatalogServiceOptions {
   /** catalog.json bundled with this build. */
@@ -37,6 +38,7 @@ export class CatalogService {
     const feed = readCachedFeed(options.feed);
     let user;
     try {
+      if (process.platform === "win32") verifyExistingWindowsPrivateFile(options.userPath);
       user = readLayer(options.userPath, { onNotice: (message) => options.onError?.(message) });
     } catch (error) {
       // A broken user file shouldn't stop the Core; the bundled and feed prices still apply.
@@ -104,6 +106,7 @@ export class CatalogService {
   /** Re-read `~/.mermaide/models.yaml` (after the user edits it). */
   reloadUser(): { readonly ok: true } | { readonly ok: false; readonly message: string } {
     try {
+      if (process.platform === "win32") verifyExistingWindowsPrivateFile(this.#options.userPath);
       this.catalog.replace("user", readLayer(this.#options.userPath, { onNotice: (message) => this.#options.onError?.(message) }));
       this.#reportProblems();
       return { ok: true };

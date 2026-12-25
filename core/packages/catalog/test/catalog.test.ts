@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Egress } from "@mermaide/egress";
 import { afterEach, describe, expect, it } from "vitest";
+import { verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
+import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "../../storage/test/support/windows-acl.ts";
 import {
   Catalog,
   CatalogLayer,
@@ -294,6 +296,16 @@ describe("models.yaml versions (R52.1)", () => {
     expect(readFileSync(file, "utf8")).toMatch(/^# mine\nversion: 1\n/);
     expect(readLayer(file)).toMatchObject({ version: 1, roles: { cheap: ["ollama/qwen3:8b"] } });
     expect(readFileSync(`${file}.bak-v0`, "utf8")).toBe(legacy);
+    if (process.platform === "win32") {
+      expect(() => verifyWindowsPrivatePath(file, false)).not.toThrow();
+      expect(() => verifyWindowsPrivatePath(`${file}.bak-v0`, false)).not.toThrow();
+      const original = readFileSync(file);
+      grantWindowsReadToEveryone(file);
+      try {
+        expect(() => writeUserRoles(file, { cheap: ["ollama/qwen3:4b"] })).toThrow(/private|ACL/);
+        expect(readFileSync(file)).toEqual(original);
+      } finally { revokeWindowsReadFromEveryone(file); }
+    }
     // A current file isn't backed up again.
     writeUserRoles(file, { cheap: ["ollama/qwen3:4b"] });
     expect(existsSync(`${file}.bak-v1`)).toBe(false);

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { AuditBody, AuditInput, AuditQuery, AuditRecord, type AuditHealth, type AuditPage } from "@mermaide/protocol";
 import { acquireExclusiveLock } from "./database.ts";
+import { ensureWindowsPrivateDirectory, verifyExistingWindowsPrivateFile, verifyWindowsPrivatePath } from "./windows-privacy.ts";
 
 const ZERO = "0".repeat(64), APPLICATION = 0x4d415544, MAX_LINE = 2048;
 const digest = (text: string) => createHash("sha256").update("mermaide.actions.v1\n" + text).digest("hex");
@@ -18,7 +19,10 @@ type Meta = { seq: number; bytes: number; fingerprint: string | null };
 type Receipt = { seq: number; line: string; hash: string };
 interface Options { directory: string; readonly?: boolean; clock?: () => number }
 const privateStat = (s: Stats, directory = false) => { if (s.isSymbolicLink() || (directory ? !s.isDirectory() : !s.isFile() || s.nlink !== 1) || process.platform !== "win32" && ((process.getuid && s.uid !== process.getuid()) || s.mode & 0o077)) throw new AuditUnavailable(); return s; };
-const privateEntry = (path: string, directory = false) => privateStat(lstatSync(path), directory);
+const privateEntry = (path: string, directory = false) => {
+  if (process.platform === "win32") verifyWindowsPrivatePath(path, directory);
+  return privateStat(lstatSync(path), directory);
+};
 const fingerprint = (fd: number) => { const s = fstatSync(fd, { bigint: true }); return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(":"); };
 
 /** Private receipt ledger plus an append-only JSONL projection, shared by all Cores in one data directory. */
@@ -30,14 +34,17 @@ export class ActionAuditLog {
   readonly #lockPath: string;
   constructor(options: Options) {
     this.#o = options;
-    if (!options.readonly) mkdirSync(options.directory, { recursive: true, mode: 0o700 });
+    if (!options.readonly) {
+      if (process.platform === "win32") ensureWindowsPrivateDirectory(options.directory);
+      else mkdirSync(options.directory, { recursive: true, mode: 0o700 });
+    }
     this.#directory = options.directory; this.path = join(options.directory, "actions.jsonl"); this.ledgerPath = join(options.directory, "actions.db"); this.#lockPath = join(options.directory, "actions.lock.db");
   }
   #directorySafe() { privateEntry(this.#directory, true); if (realpathSync(this.#directory) !== this.#directory) throw new AuditUnavailable(); }
   #file(path: string, create: boolean) {
     if (create) {
       const current = lstatSync(path, { throwIfNoEntry: false });
-      if (current) return privateStat(current);
+      if (current) return privateEntry(path);
       try {
         const fd = openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW, 0o600);
         try { fsyncSync(fd); } finally { closeSync(fd); }
@@ -51,6 +58,7 @@ export class ActionAuditLog {
   }
   #open(create: boolean): Database.Database {
     this.#file(this.ledgerPath, create);
+    if (process.platform === "win32") for (const suffix of ["-wal", "-shm", "-journal"]) verifyExistingWindowsPrivateFile(this.ledgerPath + suffix);
     const db = new Database(this.ledgerPath, { timeout: 250, fileMustExist: true });
     try {
       const app = db.pragma("application_id", { simple: true }), version = db.pragma("user_version", { simple: true });

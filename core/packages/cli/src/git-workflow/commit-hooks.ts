@@ -4,8 +4,7 @@ import path from 'node:path';
 import { readBytes } from '../../../snapshot/src/worktree/files.ts';
 import { WorkflowGit,hash,quote } from './git.ts';
 const HOOKS=new Set(['applypatch-msg','pre-applypatch','post-applypatch','pre-commit','pre-merge-commit','prepare-commit-msg','commit-msg','post-commit','pre-rebase','post-checkout','post-merge','pre-push','pre-receive','update','post-receive','post-update','reference-transaction','push-to-checkout','pre-auto-gc','post-rewrite','sendemail-validate','fsmonitor-watchman','p4-changelist','p4-prepare-changelist','p4-post-changelist','p4-pre-submit','post-index-change']);
-/** Observe PostCommit independently: Git ignores that hook's exit status. */
-export async function commitHooks(git:WorkflowGit){
+async function hookInventory(git:WorkflowGit){
  const configured=await git.reader.run(['config','--local','--get','core.hooksPath'],undefined,{expectedCodes:[1]}),configuredPath=configured.code===0?configured.stdout.trim():'.git/hooks';
  if(/[\x00-\x1f\x7f]/.test(configuredPath))throw Error('Unsafe Git hooksPath.');
  const directory=path.resolve(git.workspace,configuredPath),relative=path.relative(git.workspace,directory);
@@ -14,16 +13,29 @@ export async function commitHooks(git:WorkflowGit){
   const entries:Record<string,{hash:string;executable:boolean}>={};const info=await lstat(directory).catch(error=>{if(error.code==='ENOENT')return null;throw error;});if(!info)return entries;
   if(!info.isDirectory()||info.isSymbolicLink()||await realpath(directory)!==directory||!(await git.allowed(directory)))throw Error('Git hooks are linked, excluded or unsupported.');
   for(const name of await readdir(directory)){
-   if(!HOOKS.has(name))continue;const file=path.join(directory,name),stat=await lstat(file);if(!(await git.allowed(file)))throw Error('A Git hook is excluded.');
+   if(!HOOKS.has(process.platform==='win32'?name.toLowerCase():name))continue;const file=path.join(directory,name),stat=await lstat(file);if(!(await git.allowed(file)))throw Error('A Git hook is excluded.');
    const bytes=await readBytes(file,131072);
-   const windows=process.platform==='win32';
-   if(windows&&bytes.subarray(0,2).toString()!=='#!')throw Error('Automatic task commits require a shebang on Windows Git hooks.');
-   // Git for Windows considers existing regular hooks executable without a POSIX execute bit.
-   entries[name]={hash:hash(bytes),executable:windows||!!(stat.mode&0o111)};
+   if(process.platform==='win32')throw Error('Git hooks are disabled on Windows until verified hook isolation is available; automatic commit was refused.');
+   entries[name]={hash:hash(bytes),executable:!!(stat.mode&0o111)};
   }return entries;
  };
- const before=await capture(),fingerprint=hash(JSON.stringify(before)),owned=path.join(git.workspace,'.git','mermaide-commit-'+randomUUID()),receipt=path.join(owned,'post-result');
- await git.reader.admit();await mkdir(owned,{mode:0o700});
+ return {capture,directory};
+}
+
+/** Check hook-free commits before staging and again at each reviewed execution boundary. */
+export async function windowsCommitHookCheck(git:WorkflowGit){
+ if(process.platform!=='win32')return undefined;
+ const {capture}=await hookInventory(git);
+ return async()=>{await capture();};
+}
+
+/** Observe POSIX PostCommit independently: Git ignores that hook's exit status. */
+export async function commitHooks(git:WorkflowGit){
+ const {capture,directory}=await hookInventory(git),before=await capture(),fingerprint=hash(JSON.stringify(before));
+ await git.reader.admit();
+ if(process.platform==='win32')return {directory:'NUL',current:async()=>hash(JSON.stringify(await capture()))===fingerprint,result:async()=>0,close:async()=>{}};
+ const owned=path.join(git.workspace,'.git','mermaide-commit-'+randomUUID()),receipt=path.join(owned,'post-result');
+ await mkdir(owned,{mode:0o700});
  try{
   const hookPath=(name:string)=>quote(path.join(directory,name).split(path.sep).join('/'));
   for(const [name,entry]of Object.entries(before)){

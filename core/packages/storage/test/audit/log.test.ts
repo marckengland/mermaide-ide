@@ -3,9 +3,11 @@ import { appendFileSync, chmodSync, mkdtempSync, readFileSync, realpathSync, rmS
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { ActionAuditLog } from "../../src/audit.ts";
+import { verifyWindowsPrivatePath } from "../../src/windows-privacy.ts";
+import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "../support/windows-acl.ts";
 
 const roots: string[] = []; afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
-function fixture() { const root = realpathSync(mkdtempSync(join(tmpdir(), "action-audit-"))); roots.push(root); return { root, directory: join(root, "audit") }; }
+function fixture() { const root = realpathSync.native(mkdtempSync(join(tmpdir(), "action-audit-"))); roots.push(root); return { root, directory: join(root, "audit") }; }
 const workspace = "a".repeat(32), input = { kind: "tool.state", phase: "observed", status: "running", action: "read" } as const;
 
 it("appends canonical linked metadata and retains sequence/head across process-local restart", () => {
@@ -14,7 +16,8 @@ it("appends canonical linked metadata and retains sequence/head across process-l
   expect(first).toMatchObject({ seq: 1, prev: "0".repeat(64), workspace, kind: "tool.state" }); expect(second).toMatchObject({ seq: 2, prev: first.hash });
   expect(log.verify()).toMatchObject({ state: "healthy", entries: 2, published: 2, complete: true, head: second.hash });
   const reopened = new ActionAuditLog({ directory: f.directory }); const third = reopened.append(workspace, input); expect(third.seq).toBe(3); expect(third.prev).toBe(second.hash);
-  expect(statSync(log.path).mode & 0o777).toBe(0o600); expect(statSync(f.directory).mode & 0o777).toBe(0o700);
+  if (process.platform === "win32") { expect(() => verifyWindowsPrivatePath(log.path, false)).not.toThrow(); expect(() => verifyWindowsPrivatePath(f.directory, true)).not.toThrow(); }
+  else { expect(statSync(log.path).mode & 0o777).toBe(0o600); expect(statSync(f.directory).mode & 0o777).toBe(0o700); }
   expect(() => log.append(workspace, { ...input, args: "secret-canary" } as never)).toThrow(); expect(readFileSync(log.path, "utf8")).not.toContain("secret-canary");
 });
 
@@ -27,8 +30,10 @@ it.each(["change", "delete", "reorder", "truncate", "foreign-tail"])("detects %s
 });
 
 it("rejects unsafe permissions and hard links without touching their contents", () => {
-  const f = fixture(), log = new ActionAuditLog({ directory: f.directory }); log.append(workspace, input); chmodSync(log.path, 0o644);
-  expect(log.verify()).toMatchObject({ state: "unavailable", complete: false }); expect(() => log.append(workspace, input)).toThrow(); chmodSync(log.path, 0o600);
+  const f = fixture(), log = new ActionAuditLog({ directory: f.directory }); log.append(workspace, input);
+  if (process.platform === "win32") grantWindowsReadToEveryone(log.path); else chmodSync(log.path, 0o644);
+  expect(log.verify()).toMatchObject({ state: "unavailable", complete: false }); expect(() => log.append(workspace, input)).toThrow();
+  if (process.platform === "win32") revokeWindowsReadFromEveryone(log.path); else chmodSync(log.path, 0o600);
   linkSync(log.path, join(f.root, "other")); expect(() => log.append(workspace, input)).toThrow(); expect(log.verify().complete).toBe(false);
 });
 

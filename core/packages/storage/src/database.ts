@@ -1,8 +1,22 @@
-import { mkdirSync } from "node:fs";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import Database from "better-sqlite3";
+import { ensureWindowsPrivateDirectory, verifyExistingWindowsPrivateFile, verifyWindowsPrivatePath } from "./windows-privacy.ts";
 
 export type Db = Database.Database;
+
+/** Verify existing database and auxiliary files before SQLite follows their names.
+ * New Windows databases start as empty, ACL-checked regular files. */
+function prepareWindowsDatabase(path: string): void {
+  ensureWindowsPrivateDirectory(dirname(path));
+  if (!verifyExistingWindowsPrivateFile(path)) {
+    try { closeSync(openSync(path, "wx", 0o600)); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+    verifyWindowsPrivatePath(path, false);
+  }
+  for (const suffix of ["-wal", "-shm", "-journal"]) verifyExistingWindowsPrivateFile(path + suffix);
+}
+
 
 /**
  * Open (or create) a SQLite database for the Core.
@@ -12,7 +26,10 @@ export type Db = Database.Database;
  */
 export function openDatabase(path: string): Db {
   // Sessions hold prompts, code, and tool output: folders the Core creates are private to the user.
-  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  if (path !== ":memory:") {
+    if (process.platform === "win32") prepareWindowsDatabase(path);
+    else mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  }
   const db = new Database(path, { timeout: BUSY_TIMEOUT_MS });
   try {
     enableWal(db);
@@ -66,7 +83,8 @@ function enableWal(db: Database.Database): void {
  * ever writes the lock database, so no connection asks for anything stronger.
  */
 export function acquireExclusiveLock(path: string, timeoutMs = 0): { readonly release: () => void } | undefined {
-  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  if (process.platform === "win32") prepareWindowsDatabase(path);
+  else mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const lock = new Database(path, { timeout: timeoutMs });
   try {
     lock.exec("BEGIN IMMEDIATE");

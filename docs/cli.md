@@ -34,11 +34,11 @@ Use Page Up and Page Down to scroll, **Ctrl+R** to display the session diff, and
 
 ## Resolve attachment failures
 
-Use the same workspace and data directory as the owning Core. Safe ancestor aliases such as macOS `/var` are canonicalized after checking the private data root. Attachment refuses incompatible protocol versions, invalid credentials, changed launch identities, and unsafe socket permissions. A stale run file cannot supply a credential by itself.
+Use the same workspace and data directory as the owning Core. Safe ancestor aliases such as macOS `/var` are canonicalized after checking the private data root. Attachment refuses incompatible protocol versions, invalid credentials, changed launch identities, and unsafe local endpoint or storage permissions. A stale run file cannot supply a credential by itself.
 
-On POSIX systems, attachment exchanges the credential through a private local socket. The run file stores only its hash. Core traffic goes directly to loopback without environment proxies. The new CLI launch uses an anonymous pipe for the startup credential. Credentials are absent from CLI arguments, terminal history, and webview messages. These controls do not isolate processes running as the same OS user.
+On POSIX systems, attachment exchanges the credential through a private local socket. Windows uses a native local named pipe that verifies owner, DACL, peer process user and logon identity, and the advertised Core PID. The run file stores only its hash. Core traffic goes directly to loopback without environment proxies. The new CLI launch uses an anonymous pipe for the startup credential. Credentials are absent from CLI arguments, terminal history, and webview messages. These controls do not isolate processes running as the same OS user.
 
-Windows terminal chat and attachment fail closed and are tracked in the platform backlog. Linux execution, manual screen-reader use, and live-provider quality remain unverified. Daemon ownership transfer and standalone distribution remain separate work. Use [Doctor](doctor.md) for diagnostics and support bundles.
+Windows attachment requires the verified native privacy binding and private local storage. Windows Git hook installation and execution through the hook broker remain disabled; automatic task commits refuse active repository hooks before staging and recheck during approval. Windows SCM hosting, SSH transport, sandbox support, manual screen-reader use, and live-provider quality remain separate verification work. Use [Doctor](doctor.md) for diagnostics and support bundles.
 
 ## Build and submit packages
 

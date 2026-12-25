@@ -3,6 +3,7 @@ import {join} from "node:path";
 import {lstatSync,unlinkSync,writeFileSync} from "node:fs";
 import {MemoryDraft,MemoryOutcome,MemoryOutcomeRequest,MemoryRecord,MemorySettings,ReviewMemory,EditMemory,RemoveMemory} from "@mermaide/protocol";
 import {openDatabase,migrate,type Db} from "@mermaide/storage";
+import {verifyWindowsPrivatePath} from "../../../storage/src/windows-privacy.ts";
 import {memoryDigest,memoryDirectory,readMemoryFile,publishMemoryFile,serializeMemory,parseMemory} from "./files.ts";
 interface Options {configDir:string;dataDir:string;repo:string;clock?:()=>number;hasSecrets(text:string):boolean}
 interface Stored {evidenceRepo?:string;id:string;owner:string;repo:string|null;draft:MemoryDraft;revision:number;status:"proposed"|"approved"|"rejected";updated:string;approvedHash:string|null;baseHash:string|null}
@@ -19,7 +20,7 @@ export class MemoryStore {
  readonly #options:Options;readonly #directory:string;readonly #db:Db;
  constructor(options:Options){
   this.#options=options;this.#directory=memoryDirectory(options.configDir,"memory");const state=memoryDirectory(options.dataDir,"memory"),file=join(state,"index.db");
-  const verify=()=>{const stat=lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||process.platform!=="win32"&&((stat.mode&0o077)!==0||stat.uid!==process.getuid?.()))throw Error("Unsafe memory approval index.");};
+  const verify=()=>{if(process.platform==="win32")verifyWindowsPrivatePath(file,false);const stat=lstatSync(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||process.platform!=="win32"&&((stat.mode&0o077)!==0||stat.uid!==process.getuid?.()))throw Error("Unsafe memory approval index.");};
   try{verify();}catch(error){if(typeof error!=="object"||error===null||!("code" in error)||error.code!=="ENOENT")throw error;try{writeFileSync(file,"",{flag:"wx",mode:0o600});}catch(race){if(typeof race!=="object"||race===null||!("code" in race)||race.code!=="EEXIST")throw race;}verify();}
   this.#db=openDatabase(file);try{migrate(this.#db,memoryMigrations);}catch(error){this.#db.close();throw error;}
  }
