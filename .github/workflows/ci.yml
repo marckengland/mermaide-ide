@@ -170,17 +170,7 @@ jobs:
           MERMAIDE_SANDBOX_REQUIRED: "0"
         run: |
           # Scope the native Git entry point to these tests. The launcher would spawn it for each call.
-          $launcher = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
-          $gitExecPath = & $launcher --exec-path
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $nativeGit = Join-Path $gitExecPath '../../bin/git.exe' -Resolve
-          $launcherVersion = & $launcher --version
-          $nativeVersion = & $nativeGit --version
-          if ($LASTEXITCODE -ne 0 -or $nativeVersion -ne $launcherVersion) {
-            throw 'The native Git entry point does not match the installed Git launcher.'
-          }
-          $env:Path = "$(Split-Path -Parent $nativeGit);$env:Path"
-          Write-Output "Running the focused suite with native $nativeVersion"
+          ./scripts/windows-native-git.ps1
 
           # Git and ACL subprocesses contend on the hosted runner when suites overlap.
           $tests = @(
@@ -204,13 +194,21 @@ jobs:
             if ($LASTEXITCODE -ne 0) { $result = $LASTEXITCODE }
           }
           exit $result
+      - name: Native Windows x64 Git for the full Core suite
+        if: runner.os == 'Windows' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle'
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ARCH -ne 'X64' -or (node -p process.arch) -ne 'x64') { throw 'Expected a native Windows x64 runner.' }
+          ./scripts/windows-native-git.ps1 -PublishPath
       - name: Test (macOS, Windows)
         if: runner.os != 'Linux' && inputs.platforms != 'windows-git' && inputs.platforms != 'windows-bundle'
         # The sandbox escape corpus (task 3.8) runs under the real sandbox-exec on macOS; on
         # Windows there's no sandbox, so it's skipped there.
         env:
           MERMAIDE_SANDBOX_REQUIRED: ${{ runner.os == 'macOS' && '1' || '0' }}
-        run: npm run test:core
+        # Avoid contention among Git, ACL and process fixtures on the hosted Windows runner.
+        # All files still run at their existing test and hook deadlines.
+        run: ${{ runner.os == 'Windows' && 'npm run test:core -- --maxWorkers=1' || 'npm run test:core' }}
       - name: Marketplace live test on native Linux x64
         if: inputs.platforms == 'linux-marketplace'
         timeout-minutes: 3

@@ -1,6 +1,6 @@
 # Development status
 
-Snapshot: **2026-12-25**. Mermaide is pre-v1 and experimental. [v0.1.0-alpha.3](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.3) ships verified unsigned archives for macOS arm64, Linux x64 and Windows x64. Beta readiness remains in progress.
+Snapshot: **2026-12-25**. Mermaide is pre-v1 and experimental. [v0.1.0-alpha.4](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.4) ships verified unsigned archives for macOS arm64, Linux x64 and Windows x64. Beta readiness remains in progress.
 
 The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It keeps dependencies, per-task check results and platform gaps. This page summarizes that record; it does not replace it or turn historical checks into new evidence.
 
@@ -40,6 +40,8 @@ Use the [release blockers](../.kiro/specs/mermaide-ide/tasks.md#release-blockers
 ## Recorded implementation verification
 
 The **2026-12-25 public alpha.3 release** verified `0b9bb40e41faac25481dc1b4d47d5d3e75224469`. The full macOS gate passed 20/20 steps, 4,511 Core tests (16 existing skips), 193 script tests and 487 packaged assertions. The [native Linux x64 run](https://github.com/marckengland/mermaide-ide/actions/runs/51727886427) passed 477 full packaged assertions including daemon lifecycle, crash recovery and SSH reconnect. The [Windows x64 run](https://github.com/marckengland/mermaide-ide/actions/runs/51727886410) passed 14 startup assertions including Core restart, extension installation and network checks. All three unsigned archives passed the packaging edit gate, independent SHA-256, architecture, bundled payload and license-notice verification. The uploaded files matched the verified digests. See the [public alpha.3 evidence in the task log](../.kiro/specs/mermaide-ide/tasks.md#public-alpha3-evidence-2026-12-25).
+
+The **2026-12-25 public alpha.4 release** verified `9120afc0e89772011e42c0f9100f324c1025ea9b` on macOS and [native Linux x64](https://github.com/marckengland/mermaide-ide/actions/runs/51760966635), with the [native Windows x64 startup and package gate](https://github.com/marckengland/mermaide-ide/actions/runs/51760966533) passing all 14 startup assertions. Full Windows workflow and isolation evidence remains open under tasks 27.1, 27.2 and 27.9.
 
 The **2026-12-25 beta-readiness candidate** passed two complete macOS reference performance runs (8/8 budgets), including real-home Core startup p95 below 570 ms and model overhead p95 of 46.95 and 44.25 ms, down from alpha.3's 78.44 ms. The full Mac retry passed 20/20 steps and 487 packaged assertions after a support-review fixture correction. All 44 security scenario/preset records passed. The daily-use gate still requires genuine qualifying sessions. See the [performance guide](performance.md) and [dogfood issue log](dogfood/issues.yaml).
 

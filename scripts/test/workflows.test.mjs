@@ -69,24 +69,32 @@ test("a manual CI run picks its Core OSes with `platforms`", () => {
   const table = JSON.parse(/fromJSON\('(\{.*\})'\)\[inputs\.platforms\]/.exec(os)?.[1] ?? "{}");
   assert.deepEqual(table, { all: ["ubuntu-24.04", "macos-15", "windows-2025"], windows: ["windows-2025"], linux: ["ubuntu-24.04"], macos: ["macos-15"], "windows-git": ["windows-2025"], "windows-bundle": ["windows-2025"], "linux-marketplace": ["ubuntu-24.04"] });
   assert.match(core.steps.find(step => step.name === "Test (macOS, Windows)").if, /inputs\.platforms != 'windows-bundle'/);
+  assert.match(core.steps.find(step => step.name === "Test (macOS, Windows)").run, /runner\.os == 'Windows' && 'npm run test:core -- --maxWorkers=1' \|\| 'npm run test:core'/);
+  const nativeGit = core.steps.find(step => step.name === "Native Windows x64 Git for the full Core suite");
+  assert.match(nativeGit.run, /RUNNER_ARCH -ne 'X64'/);
+  assert.match(nativeGit.run, /windows-native-git\.ps1 -PublishPath/);
   assert.equal(core.steps.find(step => step.id === "core-bundle").run, "npm run build:core");
   const extension = core.steps.find(step => step.name === "Extension and webview license coverage");
   assert.equal(extension.run, "npm run build:extension");
   assert.match(extension.if, /failure\(\) && inputs\.platforms == 'windows-bundle' && steps\.core-bundle\.outcome == 'failure'/);
 });
 
-test("Build IDE can dispatch a single Windows startup smoke while all platforms remain the default", () => {
+test("Build IDE can dispatch single Windows startup and full smoke jobs while all platforms remain the default", () => {
   const workflow = workflows["build-ide.yml"];
   const input = workflow.on.workflow_dispatch.inputs.platforms;
   assert.equal(input.default, "all");
-  assert.deepEqual(input.options, ["all", "windows-x64"]);
+  assert.deepEqual(input.options, ["all", "windows-x64", "windows-x64-full"]);
   const build = workflow.jobs.build;
   const [windows, all] = [...build.strategy.matrix.include.matchAll(/'(\[\{.*?\}\])'/g)].map(([, matrix]) => JSON.parse(matrix));
   assert.deepEqual(windows, [{ name: "Windows x64", os: "windows-2022" }]);
+  assert.match(build.strategy.matrix.include, /\(inputs\.platforms == 'windows-x64' \|\| inputs\.platforms == 'windows-x64-full'\)/);
   assert.deepEqual(all.map(({ os }) => os), ["macos-15", "ubuntu-24.04", "windows-2022"]);
   const smoke = build.steps.find(step => step.run === "node build/scripts/verify-build.mjs --startup-smoke");
   assert.equal(smoke.if, "inputs.platforms == 'windows-x64'");
   assert.equal(build.steps.find(step => step.run === "node build/scripts/verify-build.mjs").if, "runner.os != 'Linux' && inputs.platforms != 'windows-x64'");
+  const nativeGit = build.steps.find(step => step.name === "Native Windows x64 Git for the full smoke");
+  assert.equal(nativeGit.if, "inputs.platforms == 'windows-x64-full'");
+  assert.match(nativeGit.run, /windows-native-git\.ps1 -PublishPath/);
 });
 
 test("Build IDE can dispatch the full Linux x64 package gate on its own", () => {

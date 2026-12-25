@@ -56,6 +56,8 @@ import { verifyCompanion } from "./companion-smoke.mjs";
 import { verifyCommandsAndCli } from "./commands-cli-smoke.mjs";
 import { seedOnboardingProfile, verifyOnboarding } from "./onboarding-smoke.mjs";
 import { gitEnvironment } from "../../core/packages/cli/src/git-workflow/executor.ts";
+import { requestAttachCredentials } from "../../core/packages/cli/src/attach-broker.ts";
+import { readRunFile, runFilePath, workspaceHash } from "../../core/packages/cli/src/runfile.ts";
 
 const { values } = parseArgs({ options: { app: { type: "string" }, seconds: { type: "string", default: "30" }, extension: { type: "string", default: "redhat.vscode-yaml" }, "startup-smoke": { type: "boolean" } } });
 const startupSmoke = values["startup-smoke"] === true;
@@ -1041,6 +1043,23 @@ try {
     }
   }
   if (workbench && !startupSmoke) {
+    if (platform === "win32") {
+      // Prove the production attachment guard and plugin refusal independently of
+      // the later fixtures that require a verified private attachment broker.
+      const run = readRunFile(runFilePath(coreDataDir, workspaceHash(workspaceDir)));
+      if (!run) throw Error("Windows packaged Core has no owning run record.");
+      const refused = await requestAttachCredentials({ dataDir: coreDataDir, run }).then(
+        () => false,
+        error => error instanceof Error && error.message.includes("Windows pipe privacy is not verified"),
+      );
+      check(refused, "packaged Windows refuses private Core attachment until pipe privacy is verified");
+      const bundledCore = join(appRootOf(outDir, platform), "core");
+      const callsBeforeHook = fakeModel.calls();
+      const hook = spawnSync(join(bundledCore, "node.exe"), [join(bundledCore, "mermaide.mjs"), "hook-run", "PreCommit", "--workspace", workspaceDir, "--data-dir", coreDataDir], { env, encoding: "utf8", timeout: 15_000 });
+      check(!hook.error && hook.status === 1 && hook.stderr.includes("Core discovery requires private, user-owned files and directories without symlinks"), "packaged Windows Git hook fails closed at private Core discovery");
+      check(corePid(coreDataDir) === run.pid && fakeModel.calls() === callsBeforeHook, "rejected Windows Git hook leaves the owning Core running and makes zero provider calls");
+      await verifyPlugins({ node: join(bundledCore, "node.exe"), artifacts: workRoot, environment: env, check, modelCalls: fakeModel.calls });
+    }
     // By now the workbench has been up for a while, so its status-bar and title-bar entries are in.
     await verifyNoCopilotUi(workbench);
     await verifyUsageUi(workbench);
@@ -1073,7 +1092,7 @@ try {
     await verifyMessagingSetup({ workbench, check, waitFor, runCommand, modelCalls: fakeModel.calls });
     await verifyCrew({ workbench, workspace: workspaceDir, dataDir: coreDataDir, check, waitFor, runCommand, connectWebview, mouseClick, modelCalls: fakeModel.calls });
     await verifyPackages({ node: join(appRootOf(outDir, platform), "core", platform === "win32" ? "node.exe" : "node"), artifacts: workRoot, environment: env, check, modelCalls: fakeModel.calls });
-    await verifyPlugins({ node: join(appRootOf(outDir, platform), "core", platform === "win32" ? "node.exe" : "node"), artifacts: workRoot, environment: env, check, modelCalls: fakeModel.calls });
+    if (platform !== "win32") await verifyPlugins({ node: join(appRootOf(outDir, platform), "core", "node"), artifacts: workRoot, environment: env, check, modelCalls: fakeModel.calls });
     await verifyMarketplace({ workbench, check, waitFor, runCommand, connectWebview, modelCalls: fakeModel.calls, report: marketplaceReport });
     await verifyExtensionApi({workbench,report:extensionApiReport,check,waitFor,runCommand,connectWebview,modelCalls:fakeModel.calls});
   }

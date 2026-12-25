@@ -12,10 +12,10 @@ on:
   workflow_dispatch:
     inputs:
       platforms:
-        description: Build all platforms or run the Windows x64 startup smoke
+        description: Build all platforms or run the Windows x64 startup or full packaged smoke
         type: choice
         default: all
-        options: [all, windows-x64]
+        options: [all, windows-x64, windows-x64-full]
       linux_only:
         description: When building all platforms, run only the full Linux x64 build and verification
         type: boolean
@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         # Code-OSS 1.136 accepts Visual Studio 2022 or 2019. Use the Windows 2022 image for VS 2022.
-        include: ${{ fromJSON(inputs.platforms == 'windows-x64' && '[{"name":"Windows x64","os":"windows-2022"}]' || !inputs.linux_only && '[{"name":"macOS arm64","os":"macos-15"},{"name":"Linux x64","os":"ubuntu-24.04"},{"name":"Windows x64","os":"windows-2022"}]' || '[{"name":"Linux x64","os":"ubuntu-24.04"}]') }}
+        include: ${{ fromJSON((inputs.platforms == 'windows-x64' || inputs.platforms == 'windows-x64-full') && '[{"name":"Windows x64","os":"windows-2022"}]' || !inputs.linux_only && '[{"name":"macOS arm64","os":"macos-15"},{"name":"Linux x64","os":"ubuntu-24.04"},{"name":"Windows x64","os":"windows-2022"}]' || '[{"name":"Linux x64","os":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
@@ -124,6 +124,12 @@ jobs:
             trap 'pkill -P "$monitor" 2>/dev/null || true; kill "$monitor" 2>/dev/null || true' EXIT
           fi
           node build/scripts/build.mjs
+      - name: Native Windows x64 Git for the full smoke
+        if: inputs.platforms == 'windows-x64-full'
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ARCH -ne 'X64' -or (node -p process.arch) -ne 'x64') { throw 'Expected a native Windows x64 runner.' }
+          ./scripts/windows-native-git.ps1 -PublishPath
       - name: Verify (launch, Open VSX install, no Microsoft traffic)
         if: runner.os != 'Linux' && inputs.platforms != 'windows-x64'
         run: node build/scripts/verify-build.mjs
