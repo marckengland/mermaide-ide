@@ -53,7 +53,6 @@ export function createReviewedContextPreparation(options: Options): NonNullable<
       skills: input.tools.has("skill") ? options.skills.entries().filter(entry => entry.approved && !entry.shadowed && !entry.conflict && entry.activation.mode === "auto").slice(0, 32).map(entry => ({ id: `skill:${entry.name}`, name: entry.name, description: entry.description, sha256: entry.sha256, key: entry.key })) : [],
       pearls: input.tools.has("pearls") ? options.pearls.list().slice(0, 32) : [],
       recall: options.memory?.recall([input.prompt, ...input.files].join("\n")),
-      baseline: [options.steering.sections(input), options.skills.sections(input)],
     });
     const sourceIdentity = (snapshot: ReturnType<typeof snapshots>) => hash({ ...snapshot, recall: snapshot.recall ? { ...snapshot.recall, entries: snapshot.recall.entries.map(entry => [entry.id, entry.digest]) } : null });
     const snapshot = snapshots(), identity = sourceIdentity(snapshot), applications: DecisionApplication[] = [];
@@ -61,13 +60,14 @@ export function createReviewedContextPreparation(options: Options): NonNullable<
     const approvals: { readonly current: () => boolean }[] = [];
     let discarded = false;
     const reject = (reason: "cancelled" | "local_only" = "cancelled") => { discarded = true; for (const application of applications) application.reject(application.current() === "local_only" ? "local_only" : reason); };
-    // Keep ownership/privacy independent of captured point-setting handles.
-    const sourceReason = (): "cancelled" | "local_only" | null => {
+    // PromptBuilder checks the rendered contributor sections, including steering and skills.
+    // Check advice-only candidates here as they can change without changing the rendered prompt.
+    const sourceReason = (checkPrompt = true): "cancelled" | "local_only" | null => {
       if (!localOnly && options.localOnly?.(input)) return "local_only";
-      return discarded || context.signal.aborted || !context.isCurrent() || approvals.some(approval => !approval.current()) || identity !== sourceIdentity(snapshots()) ? "cancelled" : null;
+      return discarded || context.signal.aborted || (checkPrompt && !context.isCurrent()) || approvals.some(approval => !approval.current()) || identity !== sourceIdentity(snapshots()) ? "cancelled" : null;
     };
-    const assertCurrent = () => {
-      const reason = sourceReason() ?? (applications.map(application => application.current()).find(reason => reason !== null) ?? null);
+    const assertCurrent = (checkPrompt = true) => {
+      const reason = sourceReason(checkPrompt) ?? (applications.map(application => application.current()).find(reason => reason !== null) ?? null);
       if (reason) {
         reject(reason);
         throw new Error("Reviewed context or its decision settings changed while preparing this request; retry the turn.");
@@ -118,8 +118,8 @@ export function createReviewedContextPreparation(options: Options): NonNullable<
         assertCurrent();
         sections = sections.map(candidate => candidate === section ? { ...section, text: wrapUntrusted(section.text), stable: false } : candidate);
       }
-      assertCurrent();
-      return { ...preview, sections, ...(memory ? { memory } : {}), ...(memoryApplied ? { memoryApplied } : {}), assertCurrent, discard: () => reject() };
+      // PromptBuilder validates the completed snapshot before exposing it for use.
+      return { ...preview, sections, ...(memory ? { memory } : {}), ...(memoryApplied ? { memoryApplied } : {}), assertCurrent: () => assertCurrent(false), discard: () => reject() };
     } catch (error) {
       reject();
       // Let the owning turn apply its existing interruption/shutdown transition.

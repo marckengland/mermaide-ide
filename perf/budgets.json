@@ -1,8 +1,13 @@
 {
-  "$comment": "Mermaide's performance budgets (design: Efficiency, R41). The dogfood gate (npm run dogfood:gate, task 3.10) judges real use against them; task 8.4's perf CI job will judge a reference runner against them too. idleCpuPercent is our reading of R41.6's 'close to no CPU' (mean share of one core over idle minutes). idleRssMb has no published target yet (task 8.4): until it does, RSS is reported, not judged.",
+  "$comment": "The dogfood gate judges real daily use against the Core budgets. The reference packaged-app benchmark also applies the release targets to a controlled workload. Idle CPU is the mean share of one CPU core; RSS for unrestricted daily use remains reported. The reference targets cover the public Core and chat; combined Graph measurements require the Graph service.",
   "version": 1,
   "handshakeMs": { "p95": 2000, "requirement": "R41.3" },
   "modelCallOverheadMs": { "p95": 50, "requirement": "R41.4" },
   "idleCpuPercent": { "mean": 1, "requirement": "R41.6" },
-  "idleRssMb": { "p95": null, "requirement": "R41.6" }
+  "idleRssMb": { "p95": null, "requirement": "R41.6" },
+  "release": {
+    "coreIdleRssMiB": { "p95": 512, "requirement": "R41.9" },
+    "chatScrollMs": { "p95": 35, "requirement": "R41.5" },
+    "chatDraftInputMs": { "p95": 25, "requirement": "R41.5" }
+  }
 }

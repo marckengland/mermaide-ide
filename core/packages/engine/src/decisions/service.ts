@@ -143,7 +143,9 @@ export class DecisionService {
         if (question.type === "choice" && (clean.type !== "choice" || JSON.stringify(Object.keys(question.criteria)) !== JSON.stringify(Object.keys(clean.criteria)))) throw new Error("Choice identities contain a secret");
       }
       state = JSON.stringify(safe.state); stateHash = hash(state); schemaHash = hash(JSON.stringify([safe.point, safe.questions]));
-      const stale = currentReason();
+      // Off is entirely synchronous and dispatches nothing. The receipt path
+      // below still checks current settings and sources immediately before recording.
+      const stale = mode === "off" ? null : currentReason();
       if (context.signal.aborted || this.#closing.signal.aborted) reason = "cancelled";
       else if (stale) reason = stale;
       else if (mode === "off") reason = "off";

@@ -2058,6 +2058,14 @@ export class TurnEngine {
     const guard = this.#guardFor(turn);
     const cutOff = new AbortController();
     const streamSignal = AbortSignal.any([signal, cutOff.signal]);
+    const assertPromptCurrent = () => {
+      if (prepared.assertCurrent) {
+        // prepare() revalidates the live prompt, including its memory identity.
+        prepared.assertCurrent();
+      } else {
+        this.#prompt.assertMemoryCurrent(this.#promptInput({ sessionId: turn.sessionId, turnId: turn.id, agent, model: effectiveModel, history: this.#turns.history(turn.sessionId), tools }), memoryIdentity);
+      }
+    };
     let textVerdict: GuardVerdict = { kind: "ok" };
     let step: StepResult;
     const providerStarted = performance.now();
@@ -2065,12 +2073,11 @@ export class TurnEngine {
     try {
       step = await withProviderErrorRetry({
         issue: () => {
-          prepared.assertCurrent?.();
-          this.#prompt.assertMemoryCurrent(this.#promptInput({ sessionId: turn.sessionId, turnId: turn.id, agent, model: effectiveModel, history: this.#turns.history(turn.sessionId), tools }), memoryIdentity);
+          assertPromptCurrent();
           return streamModelStep({
             model,
             request,
-            beforeDispatch:()=>{ prepared.assertCurrent?.(); this.#prompt.assertMemoryCurrent(this.#promptInput({ sessionId: turn.sessionId, turnId: turn.id, agent, model: effectiveModel, history: this.#turns.history(turn.sessionId), tools }), memoryIdentity); },
+            beforeDispatch: assertPromptCurrent,
             onStarted: () => { dispatched = true; memoryApplied?.(); },
             signal: streamSignal,
             timeouts: this.#timeouts,

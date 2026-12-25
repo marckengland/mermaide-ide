@@ -9,6 +9,7 @@ This checklist describes project duties and release prerequisites. It does not r
 - Run `npm run check` before calling a task complete. Run `npm run check:full` for platform-sensitive implementation changes.
 - Keep the [dependency inventory](dependencies.md) current through `npm run deps:inventory` and review dependency and upstream updates under Requirement 46.
 - Gather real-use evidence for task 3.10 using the [dogfood guide](dogfood.md). Record issues in `docs/dogfood/issues.yaml`; fixed issues need regression tests. Run `npm run dogfood:gate` for the gate result.
+- Run `npm run perf:packaged` on a quiet reference Mac and keep the resulting report with the release evidence. Use the [packaged performance guide](performance.md) for the real-home probe and the remaining task 8.4 checks.
 - Record Linux and Windows gaps under the Platform backlog. The [Windows arm64 VM guide](windows-vm.md) does not establish Windows x64 support.
 
 ## Source publication and CI

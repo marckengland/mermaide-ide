@@ -154,6 +154,32 @@ it("checks approved guidance after awaited provider admission, before dispatch",
   await f.submit(); expect(network).toBe(0); expect(closed).toBe(1); expect(f.receipts.length).toBeGreaterThan(0);
 });
 
+it("refuses prepared context when reviewed memory is withdrawn during provider admission", async () => {
+  const { ProviderModelClient } = await import("../../providers/src/client.ts");
+  let withdraw = () => {};
+  let requests = 0;
+  const closed = vi.fn(), dispatched = vi.fn();
+  const primary = new ProviderModelClient({
+    model: () => ({ doStream: async () => { requests++; throw Error("Unexpected network dispatch"); } }) as never,
+    prepare: async () => {
+      await Promise.resolve();
+      withdraw();
+      return { dispatched, finish: () => {}, close: closed };
+    },
+  });
+  const f = await fixture({ primary });
+  withdraw = () => {
+    const entry = f.entries[0]!;
+    f.memory.remove(entry.id, { revision: entry.revision, digest: entry.digest });
+  };
+  const turn = await f.submit();
+  expect(f.engine.turns.get(turn.id)).toMatchObject({ ok: true, value: { state: "failed" } });
+  expect(requests).toBe(0);
+  expect(dispatched).not.toHaveBeenCalled();
+  expect(closed).toHaveBeenCalledOnce();
+  expect(f.receipts).toContainEqual({ id: f.records.find(record => record.point === "memory_keep")!.id, reason: "cancelled" });
+});
+
 it("keeps explicit skill invocation when advice chooses none", async () => {
   const f = await fixture({ answer: request => request.point === "skill_select" ? { answers: { selection: { type: "choice", probabilities: { "skill:review": 0, none: 1 } } } } : undefined });
   await f.submit("Use $review for TypeScript. #manual");

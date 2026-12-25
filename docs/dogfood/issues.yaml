@@ -14,4 +14,17 @@
 #     regressionTests:
 #       - core/packages/engine/test/turns.test.ts::the test's name
 version: 1
-issues: []
+issues:
+  - id: DF-0001
+    date: 2026-12-25
+    severity: major
+    status: open
+    security: false
+    title: Investigate elevated idle Core CPU in the daily-use record
+    description: >-
+      The initial beta-readiness gate reported idle Core CPU above the existing
+      one-percent mean budget for an older long-running build. Reproduce on the
+      public release with a genuine daily-use session, compare with the isolated
+      packaged reference measurement, and record the regression test if a product
+      defect is found. Keep the original local record intact.
+    regressionTests: []

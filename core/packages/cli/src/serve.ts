@@ -605,7 +605,8 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
       approvedHash: (item) => safety.approvedHash(item),
       workspace,
       home: options.home ?? homedir(),
-      items: () => (configNow.last?.effective ?? []).filter((item) => safety.isApproved(item)),
+      items: (select) => (configNow.last?.effective ?? []).filter(item => (select?.(item) ?? true) && safety.isApproved(item)),
+      alwaysCandidates: () => configNow.last?.effective ?? [],
       readAccess: guidanceReadAccess,
       redact: (text, relative) => redactor.redact(text, { path: relative }).text,
     });

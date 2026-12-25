@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createClient, DoctorReport, SupportPreview } from "@mermaide/protocol";
 import { readRunFile, runFilePath, workspaceHash } from "../../core/packages/cli/src/runfile.ts";
 import { requestAttachCredentials } from "../../core/packages/cli/src/attach-broker.ts";
+import { chooseQuickPickItem } from "./smoke-quick-pick.mjs";
 
 /** Native Doctor and reviewed export on the existing disposable packaged Core. */
 export async function verifyDoctor({ workbench, workspace, dataDir, artifacts, check, waitFor, runCommand, mouseClick, modelCalls }) {
@@ -13,11 +14,9 @@ export async function verifyDoctor({ workbench, workspace, dataDir, artifacts, c
   const attachment = await requestAttachCredentials({ dataDir, run }), client = createClient({ baseUrl: `http://127.0.0.1:${attachment.run.port}`, token: attachment.token });
   const enter = async () => { for (const type of ["keyDown", "keyUp"]) await workbench.call("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }); };
   const choose = async label => {
-    const focused = await waitFor(async () => workbench.evaluate('Boolean(document.activeElement?.matches(".quick-input-widget input")&&document.activeElement.offsetParent!==null)'), 15000); if (!focused) return false;
-    await workbench.evaluate('document.activeElement.select()'); await workbench.call("Input.insertText", { text: label });
-    const expression = `(() => {const root=document.querySelector('.quick-input-widget');if(!root?.offsetParent)return null;return [...root.querySelectorAll('.monaco-list-row')].find(row=>{const value=row.getAttribute('aria-label')??'';return value===${JSON.stringify(label)}||value.startsWith(${JSON.stringify(label + ",")});})??null;})()`;
-    if (!await waitFor(async () => workbench.evaluate(`Boolean(${expression})`), 15000)) return false;
-    return mouseClick(workbench, expression);
+    const title = "Review support bundle";
+    const ready = await waitFor(() => workbench.evaluate(`([...document.querySelectorAll(".quick-input-widget")].some(picker=>picker.getClientRects().length&&!picker.closest("[inert]")&&picker.querySelector(".quick-input-title")?.textContent.trim()===${JSON.stringify(title)}))`), 15000);
+    return Boolean(ready) && chooseQuickPickItem(workbench, waitFor, { title, label, timeout: 15000 });
   };
   try {
     const response = await client.call("getDoctor", {}); if (!response.ok) throw new Error("Packaged Doctor API is unavailable."); const report = DoctorReport.parse(response.value);
@@ -30,7 +29,7 @@ export async function verifyDoctor({ workbench, workspace, dataDir, artifacts, c
     await runCommand(workbench, "Mermaide: Export Support Bundle");
     for (const file of preview.files) {
       const picked = await choose(file.name); check(Boolean(picked), "packaged support review opens " + file.name); if (!picked) return;
-      const readOnly = await waitFor(async () => workbench.evaluate('[...document.querySelectorAll(".part.editor .monaco-editor[data-uri]")].some(editor=>(editor.getAttribute("data-uri")??"").startsWith("mermaide-doctor-support:")&&(editor.querySelector(".native-edit-context")?.getAttribute("aria-autocomplete")==="none"||editor.querySelector("textarea.inputarea")?.getAttribute("aria-readonly")==="true"))'), 15000);
+      const readOnly = await waitFor(async () => workbench.evaluate(`[...document.querySelectorAll(".part.editor .monaco-editor[data-uri]")].some(editor=>{const uri=editor.getAttribute("data-uri")??"";return uri.startsWith("mermaide-doctor-support:")&&uri.endsWith(${JSON.stringify("/" + file.name)})&&(editor.querySelector(".native-edit-context")?.getAttribute("aria-autocomplete")==="none"||editor.querySelector("textarea.inputarea")?.getAttribute("aria-readonly")==="true");})`), 15000);
       check(Boolean(readOnly), "packaged support file is a read-only native document"); if (!readOnly) return;
       const button = `([...document.querySelectorAll('.notifications-toasts .monaco-button,.notification-list-item-buttons-container .monaco-button')].find(node=>node.offsetParent!==null&&node.textContent.trim()==='Continue review')??null)`;
       if (!await waitFor(async () => workbench.evaluate(`Boolean(${button})`), 15000) || !await mouseClick(workbench, button)) throw new Error("Review continuation is unavailable.");

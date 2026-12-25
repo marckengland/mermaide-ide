@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { constants, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, writeSync } from "node:fs";
+import { constants, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, writeSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { AuditBody, AuditInput, AuditQuery, AuditRecord, type AuditHealth, type AuditPage } from "@mermaide/protocol";
@@ -17,7 +17,8 @@ export class AuditBusy extends AuditUnavailable {}
 type Meta = { seq: number; bytes: number; fingerprint: string | null };
 type Receipt = { seq: number; line: string; hash: string };
 interface Options { directory: string; readonly?: boolean; clock?: () => number }
-const privateEntry = (path: string, directory = false) => { const s = lstatSync(path); if (s.isSymbolicLink() || (directory ? !s.isDirectory() : !s.isFile() || s.nlink !== 1) || process.platform !== "win32" && ((process.getuid && s.uid !== process.getuid()) || s.mode & 0o077)) throw new AuditUnavailable(); return s; };
+const privateStat = (s: Stats, directory = false) => { if (s.isSymbolicLink() || (directory ? !s.isDirectory() : !s.isFile() || s.nlink !== 1) || process.platform !== "win32" && ((process.getuid && s.uid !== process.getuid()) || s.mode & 0o077)) throw new AuditUnavailable(); return s; };
+const privateEntry = (path: string, directory = false) => privateStat(lstatSync(path), directory);
 const fingerprint = (fd: number) => { const s = fstatSync(fd, { bigint: true }); return [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(":"); };
 
 /** Private receipt ledger plus an append-only JSONL projection, shared by all Cores in one data directory. */
@@ -34,7 +35,18 @@ export class ActionAuditLog {
   }
   #directorySafe() { privateEntry(this.#directory, true); if (realpathSync(this.#directory) !== this.#directory) throw new AuditUnavailable(); }
   #file(path: string, create: boolean) {
-    if (create) { try { const fd = openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW, 0o600); fsyncSync(fd); closeSync(fd); if (process.platform !== "win32") { const parent = openSync(this.#directory, constants.O_RDONLY | constants.O_NOFOLLOW); try { fsyncSync(parent); } finally { closeSync(parent); } } } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; } }
+    if (create) {
+      const current = lstatSync(path, { throwIfNoEntry: false });
+      if (current) return privateStat(current);
+      try {
+        const fd = openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW, 0o600);
+        try { fsyncSync(fd); } finally { closeSync(fd); }
+        if (process.platform !== "win32") {
+          const parent = openSync(this.#directory, constants.O_RDONLY | constants.O_NOFOLLOW);
+          try { fsyncSync(parent); } finally { closeSync(parent); }
+        }
+      } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; }
+    }
     return privateEntry(path);
   }
   #open(create: boolean): Database.Database {
@@ -56,7 +68,7 @@ export class ActionAuditLog {
     try {
       this.#directorySafe(); this.#file(this.#lockPath, false); db = this.#open(create);
       const meta = this.#meta(db); const canCreate = create && meta.seq === 0 && !db.prepare("SELECT 1 FROM receipts LIMIT 1").get();
-      this.#file(this.path, canCreate); const before = privateEntry(this.path);
+      const before = this.#file(this.path, canCreate);
       fd = openSync(this.path, constants.O_NOFOLLOW | constants.O_NONBLOCK | (create ? constants.O_RDWR | constants.O_APPEND : constants.O_RDONLY));
       const opened = fstatSync(fd); if (!opened.isFile() || opened.ino !== before.ino || opened.dev !== before.dev || opened.nlink !== 1) throw new AuditUnavailable();
       const initial = fingerprint(fd);
@@ -91,7 +103,7 @@ export class ActionAuditLog {
     if (prev !== (anchor?.hash ?? ZERO)) throw new Invalid(); return seq;
   }
   #projection(db: Database.Database, fd: number, repair: boolean, full: boolean, maxBytes: number, deadline: number, signal?: AbortSignal): AuditHealth {
-    let meta = this.#meta(db), last = this.#last(db), checked = 0;
+    let meta = this.#meta(db), checked = 0;
     const size = fstatSync(fd).size; if (size < meta.bytes) throw new Invalid();
     if (full || fingerprint(fd) !== meta.fingerprint) checked = this.#scan(db, fd, meta, maxBytes, deadline, signal);
     else if (meta.seq > 0) { const row = db.prepare("SELECT line FROM receipts WHERE seq=?").get(meta.seq) as { line: string } | undefined; if (!row) throw new Invalid(); const bytes = Buffer.from(row.line + "\n"), tail = Buffer.alloc(bytes.length); if (readSync(fd, tail, 0, tail.length, meta.bytes - bytes.length) !== tail.length || !tail.equals(bytes)) throw new Invalid(); }
@@ -111,7 +123,7 @@ export class ActionAuditLog {
         db.prepare("UPDATE projection SET seq=?,bytes=?,fingerprint=? WHERE id=1").run(meta.seq, meta.bytes, meta.fingerprint);
       }
     }
-    last = this.#last(db);
+    const last = this.#last(db);
     if (meta.seq > (last?.seq ?? 0)) throw new Invalid();
     return { state: pending.length && !repair ? "pending" : "healthy", entries: last?.seq ?? 0, published: meta.seq, head: last?.hash ?? null, checked, verification: full ? "full" : "head", complete: !(pending.length && !repair) };
   }

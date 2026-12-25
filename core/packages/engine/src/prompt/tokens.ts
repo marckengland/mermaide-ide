@@ -12,11 +12,20 @@ const isWide = (code: number): boolean =>
 
 /** Estimated tokens in a text. Deterministic, so the same text always counts the same. */
 export function estimateTokens(text: string): number {
+  // The common ASCII-only prompt sections need no per-code-point iteration.
+  if (!/[^\x00-\x7f]/.test(text)) return Math.ceil(text.length / 4);
   let ascii = 0;
   let wide = 0;
   let other = 0;
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0;
+  for (let index = 0; index < text.length; index++) {
+    let code = text.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const low = text.charCodeAt(index + 1);
+      if (low >= 0xdc00 && low <= 0xdfff) {
+        code = 0x10000 + (code - 0xd800) * 1024 + low - 0xdc00;
+        index++;
+      }
+    }
     if (code < 0x80) ascii++;
     else if (isWide(code)) wide++;
     else other++;

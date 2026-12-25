@@ -1,6 +1,6 @@
 # Development status
 
-Snapshot: **2026-11-22**. Mermaide is pre-v1 and experimental. The IDE and native agent engine work together on the locally verified macOS path. Release readiness remains unfinished.
+Snapshot: **2026-12-25**. Mermaide is pre-v1 and experimental. [v0.1.0-alpha.3](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.3) ships verified unsigned archives for macOS arm64, Linux x64 and Windows x64. Beta readiness remains in progress.
 
 The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It keeps dependencies, per-task check results and platform gaps. This page summarizes that record; it does not replace it or turn historical checks into new evidence.
 
@@ -29,7 +29,7 @@ The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It 
 | Dogfood gate | 3.10 | The M2 group remains open until its required evidence is met |
 | Signed and maintained releases | 8.1, 8.2, 8.4, 8.5, 8.7 | Signing/notarization, updates, performance, platform/security audit and release supply-chain evidence remain open |
 | Graph context engine | 9.1–9.5 | Pinned-input preparation is not an implemented graph service; Doctor reports it unavailable |
-| Windows sandbox and platform checks | 15.8, group 27 | Local macOS checks do not certify Linux or Windows support |
+| Windows sandbox and platform checks | 15.8, group 27 | Native Linux x64 full packaged smoke and Windows x64 startup smoke have passed; broader platform and isolation criteria remain open |
 | Optional decision backends | 22.3 | The built-in service and fifteen consumers are locally verified under 22.2. Kev and Jev remain planned backend work. See [Decisions](decisions.md). |
 | Broader remote development | 24.1–24.3 | Daemon attachment does not finish the remote-server, container/WSL or library-docs tasks |
 | Native Kiro Crew backend | 19.7 | The local Gateway connection is verified; the upstream backend contribution remains pending |
@@ -38,6 +38,10 @@ The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It 
 Use the [release blockers](../.kiro/specs/mermaide-ide/tasks.md#release-blockers-and-priority-conflicts) and task prerequisites to choose implementation order. The registry's signed Git index is delivered under task 20.4; the later hosted Marketplace service in group 21 is still planned.
 
 ## Recorded implementation verification
+
+The **2026-12-25 public alpha.3 release** verified `0b9bb40e41faac25481dc1b4d47d5d3e75224469`. The full macOS gate passed 20/20 steps, 4,511 Core tests (16 existing skips), 193 script tests and 487 packaged assertions. The [native Linux x64 run](https://github.com/marckengland/mermaide-ide/actions/runs/51727886427) passed 477 full packaged assertions including daemon lifecycle, crash recovery and SSH reconnect. The [Windows x64 run](https://github.com/marckengland/mermaide-ide/actions/runs/51727886410) passed 14 startup assertions including Core restart, extension installation and network checks. All three unsigned archives passed the packaging edit gate, independent SHA-256, architecture, bundled payload and license-notice verification. The uploaded files matched the verified digests. See the [public alpha.3 evidence in the task log](../.kiro/specs/mermaide-ide/tasks.md#public-alpha3-evidence-2026-12-25).
+
+The **2026-12-25 beta-readiness candidate** passed two complete macOS reference performance runs (8/8 budgets), including real-home Core startup p95 below 570 ms and model overhead p95 of 46.95 and 44.25 ms, down from alpha.3's 78.44 ms. The full Mac retry passed 20/20 steps and 487 packaged assertions after a support-review fixture correction. All 44 security scenario/preset records passed. The daily-use gate still requires genuine qualifying sessions. See the [performance guide](performance.md) and [dogfood issue log](dogfood/issues.yaml).
 
 The **2026-11-22 decision-point integration** verified implementation commit `26fa9116b33e94bc566183254ef9089972d17ac0` on macOS (local), Node 24.21.0. `MERMAIDE_CHECK_WORKERS=3 npm run check:full -- --ide` passed in 19m 13s: 4,465 Core tests across 758 files, 177 script tests, four-theme webview checks, the IDE build and complete packaged verification. Fifteen existing platform/keychain tests were skipped. OS credential-backend loads were zero. All model requests used local fixtures; live-provider quality, Linux, Windows and manual screen-reader use remain unverified. The [Decisions guide](decisions.md) describes the fifteen consumers and their limits.
 

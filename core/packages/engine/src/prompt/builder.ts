@@ -77,6 +77,7 @@ export interface PreparedPromptSections {
   readonly memory?: MemoryBudget;
   readonly memoryIdentity?: string;
   readonly memoryApplied?: () => void;
+  /** Preparer-specific checks. PromptBuilder runs these after revalidating the live prompt. */
   readonly assertCurrent?: () => void;
   readonly discard?: () => void;
 }
@@ -191,11 +192,22 @@ export class PromptBuilder {
     if (!this.#prepare || input.turnId === null) return preview;
     const identity = (prompt: AssembledPrompt) => JSON.stringify([prompt.sections, prompt.problems, prompt.memoryIdentity]);
     const expected = identity(preview);
-    const isCurrent = () => context.isCurrent() && identity(this.build(input)) === expected;
+    const currentPrompt = () => context.isCurrent() ? this.build(input) : undefined;
+    const isCurrent = () => {
+      const live = currentPrompt();
+      return live !== undefined && identity(live) === expected;
+    };
     const prepared = await this.#prepare(input, { ...context, isCurrent }, preview);
     if (context.signal.aborted) return this.#assemble(prepared);
     const assertCurrent = () => {
-      if (!isCurrent()) { prepared.discard?.(); throw new Error("Reviewed prompt sources changed while preparing this request; retry the turn."); }
+      try {
+        const live = currentPrompt();
+        if (live === undefined || identity(live) !== expected) throw new Error("Reviewed prompt sources changed while preparing this request; retry the turn.");
+        if (prepared.memoryIdentity !== undefined && live.memoryIdentity !== prepared.memoryIdentity) throw new Error("Reviewed memory changed while preparing this request; retry the turn.");
+      } catch (error) {
+        prepared.discard?.();
+        throw error;
+      }
       prepared.assertCurrent?.();
     };
     assertCurrent();

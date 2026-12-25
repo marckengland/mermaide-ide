@@ -62,6 +62,7 @@ Start with [first-run setup](onboarding.md) to use the app, or the [repository R
 | [Local checks and CI costs](ci-and-costs.md) | Manual workflows and approved automatic jobs |
 | [Maintainer checklist](maintainer-checklist.md), [publication](publication.md) | Update and release procedures |
 | [Dogfood](dogfood.md), [issue log](dogfood/issues.yaml) | Dogfood evidence and outstanding issues |
+| [Packaged performance](performance.md) | Reference measurements and performance gate |
 | [Dependencies](dependencies.md), [native inputs and notices](third-party-notices.md) | Generated inventory, pinned native builds and license evidence |
 | [Security scenarios](../evals/security/README.md), [Windows VM](windows-vm.md) | Attack/control cases and optional platform checks |
 

@@ -8,11 +8,15 @@ After M2, the maintainer does their own day-to-day work in the Mermaide build (d
 | Core startup (process start to handshake) | p95 < 2 s | R41.3, `perf/budgets.json` |
 | Overhead per model call | p95 < 50 ms | R41.4, `perf/budgets.json` |
 | Idle CPU | mean ≤ 1% of one core | R41.6, `perf/budgets.json` (our reading of "close to no CPU") |
-| Idle memory (RSS) | reported only, until task 8.4 publishes a target | R41.6 |
+| Idle memory (RSS) | reported for unrestricted daily use; the separate reference fixture has a 512 MiB p95 target | R41.6, R41.9 |
 | Security scenarios so far | 100% pass | the sandbox escape corpus, the policy property tests, the redaction corpus (`scripts/lib/security-suites.mjs`) |
 | Issue log | every fixed issue has a regression test; no open blocker | `docs/dogfood/issues.yaml` |
 
 ## 1. Switch to the Mermaide build
+
+The public [alpha.3 prerelease](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.3) provides verified unsigned desktop archives. Use a real daily-work workspace and leave recording enabled. Synthetic benchmarks and isolated smoke runs use disposable data and cannot supply the 14-day streak. The [packaged performance guide](performance.md) covers the separate reference gate.
+
+The gate attributes a session to the day on which it starts. Open a real work session each day and close workbench windows normally after finishing your work. Keep the existing local record when upgrading so the gate retains its observed history. An existing long-running Core should finish its work before the next build opens the workspace.
 
 1. Build it: `npm ci && npm run build:ide` (Node 24, see `.nvmrc`). The app lands in `~/.cache/mermaide-build/VSCode-<platform>-<arch>/` (or under `$MERMAIDE_BUILD_ROOT`); `npm run package:ide` zips it.
 2. Use it as your only editor for real work: open your projects in it, and run agent sessions from its chat.

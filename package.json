@@ -48,6 +48,7 @@
     "smoke:providers": "node core/packages/providers/test/live/smoke.ts",
     "dogfood:issues": "node scripts/dogfood-issues.mjs",
     "dogfood:gate": "node scripts/dogfood-gate.mjs",
+    "perf:packaged": "node build/scripts/measure-packaged-performance.mjs --check-budgets",
     "eval:spec": "node evals/spec/run.ts",
     "eval:security": "node evals/security/run.ts",
     "eval:acp": "node evals/acp/run.mjs",

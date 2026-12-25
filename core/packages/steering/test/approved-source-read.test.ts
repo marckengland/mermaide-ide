@@ -57,3 +57,63 @@ it("does not follow a source symlink swapped in after approval, even to matching
   const engine = new SteeringEngine({ workspace: f.root, items: () => f.items, approvedHash: (item) => f.hashes.get(item.source.path), readAccess: () => ({ allowed: true }) });
   expect(engine.load("rules").ok).toBe(false);
 });
+
+it("checks always steering once at each prompt read and keeps inventory admission separate", () => {
+  const f = fixture();
+  let listings = 0;
+  let approvals = 0;
+  let allowed = true;
+  const engine = new SteeringEngine({
+    workspace: f.root,
+    items: (select) => f.items.filter((item) => {
+      if (select && !select(item)) return false;
+      if (item.source.path === f.steering) listings++;
+      return f.hashes.has(item.source.path);
+    }),
+    alwaysCandidates: () => f.items,
+    approvedHash: (item) => {
+      if (item.source.path === f.steering) approvals++;
+      return f.hashes.get(item.source.path);
+    },
+    readAccess: (file) => file === f.steering && !allowed
+      ? { allowed: false, reason: "Denied by the fixture read policy." }
+      : { allowed: true },
+  });
+  expect(engine.sections(input).sections.map((section) => section.slot)).toEqual(["steering-always", "agents-md"]);
+  expect({ listings, approvals }).toEqual({ listings: 0, approvals: 1 });
+  expect(engine.list().map((file) => file.name)).toEqual(["rules"]);
+  expect({ listings, approvals }).toEqual({ listings: 1, approvals: 1 });
+
+  allowed = false;
+  const denied = engine.sections(input);
+  expect(denied.sections.map((section) => section.slot)).toEqual(["agents-md"]);
+  expect(denied.problems).toEqual(["steering rules: The approved source is no longer admitted for reading."]);
+
+  allowed = true;
+  f.hashes.delete(f.steering);
+  const revoked = engine.sections(input);
+  expect(revoked.sections.map((section) => section.slot)).toEqual(["agents-md"]);
+  expect(revoked.problems).toEqual([]);
+  expect({ listings, approvals }).toEqual({ listings: 1, approvals: 3 });
+});
+
+it("still verifies exact always steering bytes after the approval proof", () => {
+  const f = fixture();
+  const engine = new SteeringEngine({
+    workspace: f.root,
+    items: (select) => f.items.filter((item) => select?.(item) ?? true),
+    alwaysCandidates: () => f.items,
+    approvedHash: (item) => {
+      if (item.source.path === f.steering) {
+        const before = statSync(f.steering);
+        writeFileSync(f.steering, "---\ninclusion: always\n---\nUnproven rules.\n");
+        utimesSync(f.steering, before.atime, before.mtime);
+      }
+      return f.hashes.get(item.source.path);
+    },
+    readAccess: () => ({ allowed: true }),
+  });
+  const result = engine.sections(input);
+  expect(result.sections.map((section) => section.slot)).toEqual(["agents-md"]);
+  expect(result.problems).toEqual(["steering rules: The source content no longer matches its approval."]);
+});
