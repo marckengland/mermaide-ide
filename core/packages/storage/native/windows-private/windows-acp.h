@@ -169,7 +169,22 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   wchar_t windows[MAX_PATH]{};
   UINT count = GetSystemWindowsDirectoryW(windows, MAX_PATH);
   if (!count || count >= MAX_PATH) return refused(diagnostic, "ACP system root");
-  std::wstring env = std::wstring(L"SystemRoot=") + windows + L'\0';
+  // CreateProcessW resolves the registered profile using the *caller's*
+  // LOCALAPPDATA. The guardian has a scrubbed environment. Resolve its folder
+  // from the token, and never copy that environment into the offline child.
+  PWSTR local = nullptr;
+  HRESULT folder = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local);
+  const bool ready = SUCCEEDED(folder) && local && *local && SetEnvironmentVariableW(L"LOCALAPPDATA", local);
+  CoTaskMemFree(local);
+  if (!ready || !SetEnvironmentVariableW(L"TEMP", work.c_str()) || !SetEnvironmentVariableW(L"TMP", work.c_str()))
+    return refused(diagnostic, "ACP guardian environment", GetLastError());
+  std::wstring env;
+  for (const auto& value : {L"APPDATA=" + work, L"LOCALAPPDATA=" + work,
+       std::wstring(L"SystemDrive=") + windows[0] + L':', std::wstring(L"SystemRoot=") + windows,
+       L"TEMP=" + work, L"TMP=" + work}) {
+    env.append(value);
+    env.push_back(L'\0');
+  }
   std::wstring command = L"\"" + exe + L"\" --permission \"--allow-fs-read=" + entry + L"\" \"--allow-fs-read=" +
     work + L"\" \"--allow-fs-write=" + work + L"\" \"" + entry + L"\"";
   STARTUPINFOEXW startup{};

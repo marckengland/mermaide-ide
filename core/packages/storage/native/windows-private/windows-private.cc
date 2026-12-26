@@ -5,6 +5,7 @@
 #include <aclapi.h>
 #include <sddl.h>
 #include <userenv.h>
+#include <shlobj.h>
 #include <node_api.h>
 #include <uv.h>
 #include <algorithm>
