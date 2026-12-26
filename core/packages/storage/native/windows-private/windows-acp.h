@@ -62,16 +62,52 @@ struct AcpAttributes {
 // runner's default desktop is inaccessible to an LPAC. Never open up that
 // desktop or WinSta0: make a unique, invisible station in the guardian.
 struct AcpDesktop {
+  HWINSTA original = nullptr;
   HWINSTA station = nullptr;
   HDESK desktop = nullptr;
   std::wstring path;
   ~AcpDesktop() {
+    if (original && station) SetProcessWindowStation(original);
     if (desktop) CloseDesktop(desktop);
     if (station) CloseWindowStation(station);
   }
+  // Apply and read back the low mandatory label by handle. A label inferred
+  // from the creating guardian's token would be medium, blocking USER32.
+  static bool protect(HANDLE object, PSECURITY_DESCRIPTOR source, std::string* diagnostic) {
+    PACL dacl = nullptr, label = nullptr;
+    BOOL present = FALSE, defaulted = FALSE;
+    if (!GetSecurityDescriptorDacl(source, &present, &dacl, &defaulted) || !present || !dacl ||
+        !GetSecurityDescriptorSacl(source, &present, &label, &defaulted) || !present || !label)
+      return refused(diagnostic, "ACP desktop ACL");
+    DWORD status = SetSecurityInfo(object, SE_WINDOW_OBJECT, DACL_SECURITY_INFORMATION |
+        PROTECTED_DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION, nullptr, nullptr, dacl, label);
+    if (status != ERROR_SUCCESS) return refused(diagnostic, "ACP desktop protection", status);
+    PSECURITY_DESCRIPTOR raw = nullptr;
+    PACL actual = nullptr, mandatory = nullptr;
+    status = GetSecurityInfo(object, SE_WINDOW_OBJECT, DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION,
+        nullptr, nullptr, &actual, &mandatory, &raw);
+    Local sd(raw);
+    if (status != ERROR_SUCCESS) return refused(diagnostic, "ACP desktop verification", status);
+    if (!actual || !mandatory || actual->AceCount != dacl->AceCount || mandatory->AceCount != 1)
+      return refused(diagnostic, "ACP desktop security mismatch");
+    for (DWORD i = 0; i < dacl->AceCount; ++i) {
+      void *expected = nullptr, *found = nullptr;
+      if (!GetAce(dacl, i, &expected) || !GetAce(actual, i, &found) ||
+          static_cast<ACE_HEADER*>(found)->AceSize != static_cast<ACE_HEADER*>(expected)->AceSize ||
+          std::memcmp(expected, found, static_cast<ACE_HEADER*>(expected)->AceSize) != 0)
+        return refused(diagnostic, "ACP desktop grant mismatch");
+    }
+    void* ace = nullptr;
+    if (!GetAce(mandatory, 0, &ace) || static_cast<ACE_HEADER*>(ace)->AceType != SYSTEM_MANDATORY_LABEL_ACE_TYPE)
+      return refused(diagnostic, "ACP desktop label");
+    auto* low = static_cast<SYSTEM_MANDATORY_LABEL_ACE*>(ace);
+    if (!(low->Mask & SYSTEM_MANDATORY_LABEL_NO_WRITE_UP) || !IsWellKnownSid(&low->SidStart, WinLowLabelSid))
+      return refused(diagnostic, "ACP desktop integrity");
+    return true;
+  }
   bool create(const std::wstring& name, const std::wstring& owner, const std::wstring& package, std::string* diagnostic) {
-    const auto descriptor = [&](const wchar_t* rights, Local& memory) {
-      const auto sddl = L"D:P(A;;GA;;;" + owner + L")(A;;" + rights + L";;;" + package + L")S:(ML;;NW;;;LW)";
+    const auto descriptor = [&](const wchar_t* guardian, const wchar_t* rights, Local& memory) {
+      const auto sddl = std::wstring(L"D:P(A;;") + guardian + L";;;" + owner + L")(A;;" + rights + L";;;" + package + L")S:(ML;;NW;;;LW)";
       PSECURITY_DESCRIPTOR raw = nullptr;
       if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &raw, nullptr)) return false;
       memory.reset(raw);
@@ -86,24 +122,24 @@ struct AcpDesktop {
     constexpr DWORD privateDesktop = READ_CONTROL | DESKTOP_CREATEWINDOW | DESKTOP_CREATEMENU |
         DESKTOP_ENUMERATE | DESKTOP_READOBJECTS | DESKTOP_WRITEOBJECTS;
     static_assert(privateStation == 0x20327 && privateDesktop == 0x200c7);
-    if (!descriptor(L"0x20327", stationSd) || !descriptor(L"0x200c7", desktopSd))
+    if (!descriptor(L"0xf037f", L"0x20327", stationSd) || !descriptor(L"0xf01ff", L"0x200c7", desktopSd))
       return refused(diagnostic, "ACP desktop descriptor", GetLastError());
     SECURITY_ATTRIBUTES sa{sizeof(SECURITY_ATTRIBUTES), stationSd.get(), FALSE};
-    HWINSTA original = GetProcessWindowStation();
+    original = GetProcessWindowStation();
     if (!original) return refused(diagnostic, "ACP station identity", GetLastError());
-    station = CreateWindowStationW(name.c_str(), CWF_CREATE_ONLY, WINSTA_ALL_ACCESS, &sa);
+    station = CreateWindowStationW(name.c_str(), CWF_CREATE_ONLY, WINSTA_ALL_ACCESS | READ_CONTROL | WRITE_DAC | WRITE_OWNER, &sa);
     if (!station || station == original) return refused(diagnostic, "ACP station creation", GetLastError());
     USEROBJECTFLAGS flags{};
     DWORD bytes = 0;
     if (!GetUserObjectInformationW(station, UOI_FLAGS, &flags, sizeof(flags), &bytes) ||
         flags.fInherit || (flags.dwFlags & WSF_VISIBLE)) return refused(diagnostic, "ACP station visibility");
+    if (!protect(station, stationSd.get(), diagnostic)) return false;
     if (!SetProcessWindowStation(station)) return refused(diagnostic, "ACP station assignment", GetLastError());
     sa.lpSecurityDescriptor = desktopSd.get();
     desktop = CreateDesktopW(L"Default", nullptr, nullptr, 0, DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS |
-        DESKTOP_WRITEOBJECTS | READ_CONTROL, &sa);
-    const DWORD status = GetLastError();
-    if (!SetProcessWindowStation(original)) return refused(diagnostic, "ACP station restoration", GetLastError());
-    if (!desktop) return refused(diagnostic, "ACP desktop creation", status);
+        DESKTOP_WRITEOBJECTS | READ_CONTROL | WRITE_DAC | WRITE_OWNER, &sa);
+    if (!desktop) return refused(diagnostic, "ACP desktop creation", GetLastError());
+    if (!protect(desktop, desktopSd.get(), diagnostic)) return false;
     path = name + L"\\Default";
     return true;
   }
