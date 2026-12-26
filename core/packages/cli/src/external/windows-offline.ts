@@ -4,7 +4,7 @@ import { closeSync, existsSync, fstatSync, lstatSync, openSync, opendirSync, rea
 import { join, win32 } from "node:path";
 import { canonicalPath, isSubpath } from "@mermaide/policy";
 import type { SandboxProfile } from "@mermaide/sandbox";
-import { ensureWindowsPrivateDirectory, verifyWindowsPrivatePath, windowsPrivacyBindingPath, writeWindowsPrivateFile } from "../../../storage/src/windows-privacy.ts";
+import { ensureWindowsPrivateDirectory, verifyWindowsPrivatePath, windowsPrivacy, windowsPrivacyBindingPath, writeWindowsPrivateFile } from "../../../storage/src/windows-privacy.ts";
 import { stagedNodeIdentity } from "./command-identity.ts";
 
 interface Selection {
@@ -120,12 +120,18 @@ export async function stageOfflinePeer(selected: Selection, profile: SandboxProf
   ensureWindowsPrivateDirectory(base);
   const root = join(realpathSync.native(base), randomUUID()), cwd = join(root, "work");
   const node = join(root, "node.exe"), peer = join(root, "peer.mjs");
-  const release = async () => { rmSync(root, { recursive: true, force: true }); };
+  const binding = windowsPrivacy();
+  let container: unknown;
+  const release = async () => {
+    try { if (container) binding.closeAcpProfile(container); }
+    finally { rmSync(root, { recursive: true, force: true }); }
+  };
   try {
     ensureWindowsPrivateDirectory(cwd);
     writeWindowsPrivateFile(node, readFileSync(process.execPath));
     writeWindowsPrivateFile(peer, readFileSync(script));
     const identity = await stagedNodeIdentity(selected.command, script, node, peer);
+    container = binding.createAcpProfile(root);
     const writable = (path: string) => profile.writable.some(item => item.kind === "workspace" && isSubpath(item.path, path)) &&
       ![...profile.readOnly, ...profile.denyRead.paths].some(item => isSubpath(item, path));
     return { root, cwd, identity, release, writable };

@@ -4,6 +4,55 @@ struct PackageSid {
   PSID value = nullptr;
   ~PackageSid() { if (value) FreeSid(value); }
 };
+std::wstring acpProfileName(const std::wstring& root) {
+  const auto leaf = root.substr(root.find_last_of(L'\\') + 1);
+  if (leaf.size() != 36 || leaf.find_first_not_of(L"0123456789abcdef-") != std::wstring::npos || root.size() > 230)
+    return {};
+  return L"Mermaide.Acp." + leaf;
+}
+
+// A SID by itself is not a registered AppContainer. Core owns the one-use
+// profile so that killing the guardian cannot leave a reusable profile behind.
+struct AcpProfile {
+  std::wstring name;
+  bool close() {
+    if (name.empty()) return true;
+    if (FAILED(DeleteAppContainerProfile(name.c_str()))) return false;
+    name.clear();
+    return true;
+  }
+  ~AcpProfile() { close(); }
+};
+constexpr napi_type_tag acpProfileTag{0x7843f88328514cf2ULL, 0xa3a7560ae470955dULL};
+napi_value createAcpProfile(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value argv[1]; std::wstring root;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1 ||
+      !wideArg(env, argv[0], root)) return fail(env, "Invalid ACP profile request.");
+  try {
+    auto name = acpProfileName(root);
+    if (name.empty() || !privatePath(root, true, true)) return fail(env, "Invalid ACP profile root.");
+    auto profile = std::make_unique<AcpProfile>();
+    PackageSid sid;
+    const HRESULT status = CreateAppContainerProfile(name.c_str(), L"Mermaide offline ACP",
+        L"Temporary offline ACP process", nullptr, 0, &sid.value);
+    if (FAILED(status)) return fail(env, ("ACP profile registration (Windows error " + std::to_string(HRESULT_CODE(status)) + ")").c_str());
+    profile->name.swap(name);
+    napi_value result;
+    if (napi_create_external(env, profile.get(), [](napi_env, void* data, void*) { delete static_cast<AcpProfile*>(data); },
+        nullptr, &result) != napi_ok) return fail(env, "Could not retain the ACP profile.");
+    profile.release();
+    if (napi_type_tag_object(env, result, &acpProfileTag) != napi_ok) return fail(env, "Could not identify the ACP profile.");
+    return result;
+  } catch (...) { return fail(env, "Could not register the ACP profile."); }
+}
+napi_value closeAcpProfile(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value argv[1]; void* raw = nullptr; bool tagged = false;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1 ||
+      napi_check_object_type_tag(env, argv[0], &acpProfileTag, &tagged) != napi_ok || !tagged ||
+      napi_get_value_external(env, argv[0], &raw) != napi_ok || !raw) return fail(env, "Invalid ACP profile.");
+  if (!static_cast<AcpProfile*>(raw)->close()) return fail(env, "Could not remove the offline ACP profile.");
+  napi_value result; napi_get_undefined(env, &result); return result;
+}
 struct AcpAttributes {
   LPPROC_THREAD_ATTRIBUTE_LIST list = nullptr;
   ~AcpAttributes() { if (list) DeleteProcThreadAttributeList(list); }
@@ -62,16 +111,15 @@ bool verifiedOfflineProcess(HANDLE process, PSID sid, HANDLE job) {
 }
 
 bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnostic) {
-  const auto leaf = root.substr(root.find_last_of(L'\\') + 1);
-  if (leaf.size() != 36 || leaf.find_first_not_of(L"0123456789abcdef-") != std::wstring::npos || root.size() > 230)
-    return refused(diagnostic, "Invalid ACP staging root");
+  const auto name = acpProfileName(root);
+  if (name.empty()) return refused(diagnostic, "Invalid ACP staging root");
   Identity self, parent;
   Handle owner(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, ownerPid));
   if (!owner || !identity(GetCurrentProcess(), self) || !identity(owner.value, parent) || !sameIdentity(self, parent))
     return refused(diagnostic, "ACP guardian owner");
-  // A unique SID without a persistent user profile, shared package, loopback exception or capabilities.
+  // Core refuses pre-existing profiles. No shared SID, loopback exception or capabilities.
   PackageSid package;
-  if (FAILED(DeriveAppContainerSidFromAppContainerName((L"Mermaide.Acp." + leaf).c_str(), &package.value)))
+  if (FAILED(DeriveAppContainerSidFromAppContainerName(name.c_str(), &package.value)))
     return refused(diagnostic, "ACP package SID");
   LPWSTR userText = nullptr, packageText = nullptr;
   if (!ConvertSidToStringSidW(self.sid.data(), &userText)) return refused(diagnostic, "ACP owner SID");
@@ -141,7 +189,12 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   if (WaitForSingleObject(owner.value, 0) != WAIT_TIMEOUT || ResumeThread(thread.value) != 1)
     return refused(diagnostic, "ACP resume", GetLastError());
   HANDLE waits[] = {process.value, owner.value};
-  if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0) return refused(diagnostic, "ACP owner closed");
+  if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0) {
+    job.reset();
+    if (WaitForSingleObject(process.value, 5000) == WAIT_OBJECT_0 && WaitForSingleObject(owner.value, 0) == WAIT_OBJECT_0)
+      DeleteAppContainerProfile(name.c_str());
+    return refused(diagnostic, "ACP owner closed");
+  }
   DWORD code = 0;
   if (!GetExitCodeProcess(process.value, &code) || code) return refused(diagnostic, "ACP process exit", code);
   return true;

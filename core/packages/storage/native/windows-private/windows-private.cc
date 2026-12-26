@@ -551,6 +551,8 @@ napi_value request(napi_env env, napi_callback_info info) {
 
 NAPI_MODULE_INIT() {
   napi_property_descriptor properties[] = {
+    {"createAcpProfile", nullptr, createAcpProfile, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"closeAcpProfile", nullptr, closeAcpProfile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"runOfflineAcp", nullptr, runOfflineAcp, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"verifyPath", nullptr, verify, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"reviewedMode", nullptr, reviewedMode, nullptr, nullptr, nullptr, napi_default, nullptr},

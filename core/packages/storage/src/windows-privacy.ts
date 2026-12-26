@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 
 type NativePrivacy = {
+  createAcpProfile(root: string): unknown;
+  closeAcpProfile(profile: unknown): void;
   verifyPath(path: string, directory: boolean, privateOnly: boolean): void;
   reviewedMode(fd: number): number;
   createReviewedFile(path: string, executable: boolean, content: Buffer): void;

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { Snapshot } from "@mermaide/snapshot";
+import { ensureWindowsPrivateDirectory, windowsPrivacy } from "../../../storage/src/windows-privacy.ts";
 import { commandIdentity } from "../../src/external/command-identity.ts";
 import { importAdditions, offlineCallback, requireOfflineCommand, stageOfflinePeer, startOfflineGuardian } from "../../src/external/windows-offline.ts";
 
@@ -58,6 +59,21 @@ it("rejects an entire batch containing protected, linked, conflicting, ignored o
   }
   await apply();
   expect(readFileSync(join(workspace, "good.txt"), "utf8")).toBe("accepted\n");
+});
+
+it.runIf(process.platform === "win32")("refuses to reuse a registered ACP profile and releases only the one it created", () => {
+  const { root } = fixture(), path = join(root, randomUUID());
+  ensureWindowsPrivateDirectory(path);
+  const binding = windowsPrivacy(), active = binding.createAcpProfile(path);
+  try {
+    expect(() => binding.createAcpProfile(path)).toThrow(/profile registration/);
+    expect(() => binding.closeAcpProfile({})).toThrow(/Invalid ACP profile/);
+  } finally { binding.closeAcpProfile(active); }
+  const second = binding.createAcpProfile(path);
+  try {
+    binding.closeAcpProfile(active);
+    expect(() => binding.createAcpProfile(path)).toThrow(/profile registration/);
+  } finally { binding.closeAcpProfile(second); }
 });
 
 it.runIf(process.platform === "win32")("runs a native offline peer with no host file, process, loopback, broker or credential access", async () => {
