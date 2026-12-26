@@ -11,7 +11,7 @@ import { verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
 const directories: string[] = [];
 afterEach(() => directories.splice(0).forEach(directory => rmSync(directory, { recursive: true, force: true })));
 function fixture(write?: (file: string, content: Buffer) => void) {
-  const directory = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-install-"))); directories.push(directory);
+  const directory = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-install-"))); directories.push(directory);
   const workspace = path.join(directory, "workspace"), home = path.join(directory, "home"), mermaideRoot = path.join(workspace, ".mermaide"), targetRoot = path.join(mermaideRoot, "pearls/kit"); mkdirSync(workspace); mkdirSync(home);
   const gate = new config.SafetyGate({ workspace, home, userConfigDir: path.join(home, ".mermaide"), dataDir: path.join(directory, "private"), workspaceTrusted: true });
   const transactions = new config.ReviewedConfigTransactions({ gate, mermaideRoot, ...(write ? { write } : {}) });
@@ -47,10 +47,10 @@ it.runIf(process.platform === "win32")("grants Windows execute access only to th
     $sid = [System.Security.Principal.SecurityIdentifier]
     $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
     foreach ($file in 'PEARL.md','server.mjs') {
-      $acl = Get-Acl -LiteralPath $file
+      $acl = [System.IO.File]::GetAccessControl([System.IO.Path]::Combine($PWD.Path, $file))
       $rules = $acl.GetAccessRules($true, $true, $sid)
-      if (!$acl.AreAccessRulesProtected -or $acl.GetOwner($sid) -ne $user -or $rules.Count -ne 1 -or
-          $rules[0].IdentityReference -ne $user -or $rules[0].AccessControlType -ne 'Allow' -or $rules[0].IsInherited) { throw 'Unexpected reviewed ACL' }
+      if (!$acl.AreAccessRulesProtected -or $acl.GetOwner($sid).Value -ne $user.Value -or $rules.Count -ne 1 -or
+          $rules[0].IdentityReference.Value -ne $user.Value -or $rules[0].AccessControlType -ne 'Allow' -or $rules[0].IsInherited) { throw 'Unexpected reviewed ACL' }
       [bool]($rules[0].FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::ExecuteFile)
     }`;
   const shell = path.join(process.env.SystemRoot!, "System32/WindowsPowerShell/v1.0/powershell.exe");

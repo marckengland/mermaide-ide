@@ -8,7 +8,7 @@ import { compileCustomAgents } from "../src/custom-agents.ts";
 const directories: string[] = [];
 afterEach(() => directories.splice(0).forEach(directory => rmSync(directory, { recursive: true, force: true })));
 async function fixture(extra = "tools: [read, shell, mcp:local]\nrole: review\nmodel: fake/local\nmcpServers: { local: { command: node, args: [server.mjs] } }\npermissions: [{kind: shell, pattern: 'git diff*', decision: allow}]", body = "Review the supplied changes.") {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "custom-agents-"))); directories.push(root);
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "custom-agents-"))); directories.push(root);
   const workspace = path.join(root, "workspace"), home = path.join(root, "home"), userConfigDir = path.join(home, ".mermaide");
   mkdirSync(path.join(workspace, ".mermaide/agents"), { recursive: true }); mkdirSync(userConfigDir, { recursive: true });
   const file = path.join(workspace, ".mermaide/agents/auditor.md");

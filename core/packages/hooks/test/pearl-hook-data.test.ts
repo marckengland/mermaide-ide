@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { CommandRunner } from "../src/index.ts";
 
 it("keeps the reviewed bundle read-only and grants only its declared separate data root", async () => {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-hook-data-"))), bundle = path.join(root, "bundle"), dataRoot = path.join(root, "data"); mkdirSync(bundle);
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-hook-data-"))), bundle = path.join(root, "bundle"), dataRoot = path.join(root, "data"); mkdirSync(bundle);
   let checked = false;
   const runner = new CommandRunner({ env: {}, secrets: { prepare: async () => { throw new Error("Unexpected secret resolution"); } }, profile: () => ({ writable: [], readOnly: [], denyRead: { home: root, patterns: [], paths: [] }, network: { kind: "none" } }), sandbox: { wrap: async (_target, profile) => { expect(profile.readOnly).toContain(bundle); expect(profile.writable).toContainEqual({ path: dataRoot, kind: "cache" }); checked = true; throw new Error("Captured without execution"); } } });
   try {
@@ -15,7 +15,7 @@ it("keeps the reviewed bundle read-only and grants only its declared separate da
 });
 
 it("does not execute a Pearl hook whose source changed during sandbox preparation", async () => {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "pearl-hook-race-"))), bundle = path.join(root, "bundle"), dataRoot = path.join(root, "data"), marker = path.join(root, "started"); mkdirSync(bundle);
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "pearl-hook-race-"))), bundle = path.join(root, "bundle"), dataRoot = path.join(root, "data"), marker = path.join(root, "started"); mkdirSync(bundle);
   let admitted = true;
   const runner = new CommandRunner({ env: {}, secrets: { prepare: async () => { throw new Error("Unexpected secret resolution"); } }, profile: () => ({ writable: [], readOnly: [], denyRead: { home: root, patterns: [], paths: [] }, network: { kind: "none" } }), sandbox: { wrap: async () => { await Promise.resolve(); admitted = false; return { command: process.execPath, args: ["-e", "require('node:fs').writeFileSync(process.argv[1], 'started')", marker], cwd: root, env: {}, sandboxed: true, release: async () => {} }; } } });
   try {

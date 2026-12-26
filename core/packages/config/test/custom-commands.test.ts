@@ -7,7 +7,7 @@ import * as config from "../src/index.ts";
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
 async function fixture(files: Record<string, string>) {
-  const root = realpathSync(mkdtempSync(path.join(tmpdir(), "custom-commands-"))); roots.push(root);
+  const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "custom-commands-"))); roots.push(root);
   const workspace = path.join(root, "workspace"), home = path.join(root, "home"), userConfigDir = path.join(home, ".mermaide");
   mkdirSync(workspace, { recursive: true }); mkdirSync(userConfigDir, { recursive: true });
   for (const [relative, text] of Object.entries(files)) { const file = path.join(root, relative); mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, text); }
