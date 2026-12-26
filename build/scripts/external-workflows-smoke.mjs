@@ -8,10 +8,14 @@ export async function verifyExternalWorkflows({ workbench, workspace, client, no
   appendFileSync(join(workspace, '.gitignore'), `\n!/${file}\n`);
   const call = async (route, request) => { const result = await client.call(route, request); if (!result.ok) throw new Error(result.error.message); return result.value; };
   const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
+  const windows = process.platform === 'win32';
+  const executable = windows ? "& '" + node.replaceAll("'", "''") + "'" : quote(node);
   const projectFile = join(workspace, '.mermaide/project.json');
   const baseSha256 = existsSync(projectFile) ? createHash('sha256').update(readFileSync(projectFile)).digest('hex') : null;
   const verify = `if(require('node:fs').readFileSync(${JSON.stringify(file)},'utf8')!=='verified\\n')process.exit(1)`;
-  await call('saveProject', { body: { text: JSON.stringify({ version: 1, build: `${quote(node)} --version`, test: `${quote(node)} -e ${quote(verify)}` }) + '\n', baseSha256 } });
+  // Windows PowerShell strips embedded double quotes from native arguments.
+  const test = windows ? `${executable} -e "if(require('node:fs').readFileSync('${file}','utf8')!=='verified\\n')process.exit(1)"` : `${executable} -e ${quote(verify)}`;
+  await call('saveProject', { body: { text: JSON.stringify({ version: 1, build: `${executable} --version`, test }) + '\n', baseSha256 } });
   const folder = join(workspace, '.mermaide/specs', spec); mkdirSync(folder, { recursive: true });
   const documents = { requirements: '# Requirements\n### Requirement 1: Verified value\n1. THE Fixture SHALL retain the verified value.\n', design: '# Design\n## External task (R1.1)\nUse the local peer and review its file.\n', tasks: '# Tasks\n- [ ] 12.2 Packaged external verified workflow\n  - _Requirements: 1.1_\n' };
   for (const [name, text] of Object.entries(documents)) writeFileSync(join(folder, `${name}.md`), text);

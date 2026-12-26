@@ -4,6 +4,7 @@
 #include <windows.h>
 #include <aclapi.h>
 #include <sddl.h>
+#include <userenv.h>
 #include <node_api.h>
 #include <uv.h>
 #include <algorithm>
@@ -341,6 +342,8 @@ bool wideArg(napi_env env, napi_value value, std::wstring& result) {
   result.assign(buffer.begin(), buffer.begin() + size);
   return result.find(L'\0') == std::wstring::npos;
 }
+#include "windows-acp.h"
+
 napi_value verify(napi_env env, napi_callback_info info) {
   size_t argc = 3; napi_value argv[3]; std::wstring path; bool directory = false, privateOnly = true;
   if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 3 ||
@@ -548,6 +551,7 @@ napi_value request(napi_env env, napi_callback_info info) {
 
 NAPI_MODULE_INIT() {
   napi_property_descriptor properties[] = {
+    {"runOfflineAcp", nullptr, runOfflineAcp, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"verifyPath", nullptr, verify, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"reviewedMode", nullptr, reviewedMode, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"createReviewedFile", nullptr, createReviewedFile, nullptr, nullptr, nullptr, napi_default, nullptr},

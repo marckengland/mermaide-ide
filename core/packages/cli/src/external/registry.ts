@@ -79,9 +79,9 @@ export class ExternalRegistry {
     if (!entry || entry.fingerprint !== expected) throw new Error("Agent source changed; inspect and select it again.");
     return entry;
   }
-  async noticeAccepted(id: string, expected: string): Promise<boolean> {
+  async noticeAccepted(id: string, expected: string, stagedIdentity?: string): Promise<boolean> {
     const saved = (await this.#settings()).notices?.[id];
-    return saved?.fingerprint === expected && saved.identity === await this.noticeIdentity(id, expected);
+    return saved?.fingerprint === expected && (stagedIdentity === undefined || saved.identity === stagedIdentity) && saved.identity === await this.noticeIdentity(id, expected);
   }
   async noticeIdentity(id: string, expected: string): Promise<string | null> {
     const entry = await this.resolve(id, expected);

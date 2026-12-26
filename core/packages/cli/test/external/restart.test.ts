@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -15,9 +15,9 @@ import { memoryBackend } from '../../../keychain/test/support/memory.ts';
 import { coreTools } from '../../src/core-tools.ts';
 import { ExternalRuntime } from '../../src/external/runtime.ts';
 it('never replays a launched step-one external turn and recovers its direct edits from the checkpoint', async () => {
-  const root = realpathSync(mkdtempSync(join(process.platform === 'linux' ? homedir() : tmpdir(), 'mermaide-acp-restart-'))), workspace = join(root, 'workspace'), dataDir = join(root, 'data'); mkdirSync(workspace); mkdirSync(dataDir);
+  const root = realpathSync.native(mkdtempSync(join(process.platform === 'linux' ? homedir() : tmpdir(), 'mermaide-acp-restart-'))), workspace = join(root, 'workspace'), dataDir = join(root, 'data'); mkdirSync(workspace); mkdirSync(dataDir);
   const gate = join(root, 'release'), peer = join(root, 'peer.mjs'), starts = join(workspace, 'starts.txt');
-  writeFileSync(peer, `import{createInterface}from'node:readline';import{appendFileSync,existsSync}from'node:fs';import{join}from'node:path';const send=x=>process.stdout.write(JSON.stringify(x)+'\\n');createInterface({input:process.stdin}).on('line',async line=>{const m=JSON.parse(line);if(!m.method)return;let result={};if(m.method==='initialize')result={protocolVersion:1,agentCapabilities:{}};else if(m.method==='session/new')result={sessionId:'remote'};else if(m.method==='session/prompt'){appendFileSync(join(process.cwd(),'starts.txt'),'run\\n');await new Promise(resolve=>{const poll=setInterval(()=>{if(existsSync(process.argv[2])){clearInterval(poll);resolve();}},10);});send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'remote',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'done'}}}});result={stopReason:'end_turn'};}if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});});`);
+  writeFileSync(peer, `import{createInterface}from'node:readline';import{appendFileSync,existsSync,statSync}from'node:fs';import{join}from'node:path';const send=x=>process.stdout.write(JSON.stringify(x)+'\\n');createInterface({input:process.stdin}).on('line',async line=>{const m=JSON.parse(line);if(!m.method)return;let result={};if(m.method==='initialize')result={protocolVersion:1,agentCapabilities:{}};else if(m.method==='session/new')result={sessionId:'remote'};else if(m.method==='session/prompt'){appendFileSync(join(process.cwd(),'starts.txt'),'run\\n');await new Promise(resolve=>{const poll=setInterval(()=>{if(${process.platform === 'win32' ? "statSync('starts.txt').mtimeMs===0" : 'existsSync(process.argv[2])'}){clearInterval(poll);resolve();}},10);});send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'remote',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'done'}}}});result={stopReason:'end_turn'};}if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});});`);
   const cleanups: (() => Promise<void> | void)[] = [];
   async function fixture(path: string, sessionId?: SessionId) {
     const network = new Egress({ auditLog: join(dataDir, 'audit.jsonl'), localOnly: true }), sandbox = await Sandbox.detect({ egress: network }), exclusion = new Exclusion({ workspace });
@@ -32,14 +32,24 @@ it('never replays a launched step-one external turn and recovers its direct edit
     return { h, runtime, close };
   }
   try {
-    const first = await fixture(join(dataDir, 'first.db')); const fixtureAgent = await first.runtime.registry.add({ id: 'restart', name: 'Restart', command: process.execPath, args: [peer, gate], hosts: [] });
+    const first = await fixture(join(dataDir, 'first.db')); const fixtureAgent = await first.runtime.registry.add({ id: 'restart', name: 'Restart', command: process.execPath, args: process.platform === 'win32' ? [peer] : [peer, gate], hosts: [] });
     await first.runtime.registry.acceptNotice(fixtureAgent.id, fixtureAgent.fingerprint);
     const session = first.h.engine.createSession({ model: 'external/restart' }); if (!session.ok) throw new Error(session.error.message);
     const turn = first.h.engine.turns.submit(session.value.id, { prompt: 'Effect before callback', operationKey: 'restart' }); if (!turn.ok) throw new Error(turn.error.message);
-    await expect.poll(() => existsSync(starts) ? readFileSync(starts, 'utf8') : '', { timeout: 10_000 }).toBe('run\n');
+    let marker = starts;
+    const privateRoot = join(dataDir, 'external-agents', 'offline-acp');
+    await expect.poll(() => {
+      if (process.platform === 'win32' && existsSync(privateRoot)) {
+        const lease = readdirSync(privateRoot)[0]; if (lease) marker = join(privateRoot, lease, 'work', 'starts.txt');
+      }
+      return existsSync(marker) ? readFileSync(marker, 'utf8') : '';
+    }, { timeout: 10_000 }).toBe('run\n');
+    if (process.platform === 'win32') expect(existsSync(starts)).toBe(false);
     expect(first.h.store.getTurn(turn.value.id)).toMatchObject({ state: 'calling_model', step: 1 });
     const saved = join(dataDir, 'crash.db'); await first.h.db.backup(saved);
-    writeFileSync(gate, 'continue'); await first.h.engine.turns.whenIdle(); await first.close();
+    if (process.platform === 'win32') utimesSync(marker, new Date(0), new Date(0));
+    else writeFileSync(gate, 'continue');
+    await first.h.engine.turns.whenIdle(); await first.close();
     const recovered = await fixture(saved, session.value.id); recovered.h.engine.turns.recover(); await recovered.h.engine.turns.whenIdle();
     expect(readFileSync(starts, 'utf8')).toBe('run\n');
     expect(recovered.h.engine.turns.get(turn.value.id)).toMatchObject({ ok: true, value: { state: 'interrupted' } });

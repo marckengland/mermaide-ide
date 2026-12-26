@@ -9,16 +9,21 @@ const cleanups: Cleanup[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); });
 
 it('runs an external task through the real Core, review and verifier with attributed usage and no native model call', async () => {
-  const peer = `import{createInterface}from'node:readline';import{mkdirSync,writeFileSync}from'node:fs';const send=x=>process.stdout.write(JSON.stringify(x)+'\\n');createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);let result={};if(m.method==='initialize')result={protocolVersion:1};else if(m.method==='session/new')result={sessionId:'external-task'};else if(m.method==='session/prompt'){const text=JSON.stringify(m.params.prompt);if(!text.includes('Write the external value')){send({jsonrpc:'2.0',id:m.id,error:{code:-32602,message:'Task context missing'}});return;}mkdirSync('src',{recursive:true});writeFileSync('src/value.txt','42\\n');send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'external-task',update:{sessionUpdate:'usage_update',used:12,size:1000,cost:{amount:0.04,currency:'USD'}}}});send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'external-task',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'External task value written'}}}});result={stopReason:'end_turn',usage:{totalTokens:12,inputTokens:10,outputTokens:2,cachedReadTokens:0,cachedWriteTokens:0}};}if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});});`;
+  const windows = process.platform === 'win32';
+  const peer = `import{createInterface}from'node:readline';import{mkdirSync,writeFileSync}from'node:fs';const send=x=>process.stdout.write(JSON.stringify(x)+'\\n');createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);let result={};if(m.method==='initialize')result={protocolVersion:1};else if(m.method==='session/new')result={sessionId:'external-task'};else if(m.method==='session/prompt'){const text=JSON.stringify(m.params.prompt);if(!text.includes('Write the external value')){send({jsonrpc:'2.0',id:m.id,error:{code:-32602,message:'Task context missing'}});return;}${windows ? "writeFileSync('value.txt'," : "mkdirSync('src',{recursive:true});writeFileSync('src/value.txt',"} '42\\n');send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'external-task',update:{sessionUpdate:'usage_update',used:12,size:1000,cost:{amount:0.04,currency:'USD'}}}});send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'external-task',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'External task value written'}}}});result={stopReason:'end_turn',usage:{totalTokens:12,inputTokens:10,outputTokens:2,cachedReadTokens:0,cachedWriteTokens:0}};}if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});});`;
   const core = await startCore(cleanups, { replies: [], files: {
     'peer.mjs': peer,
+    ...(windows ? {
+      'scripts/build.cjs': "if (!require('node:fs').statSync('value.txt').isFile()) process.exit(1);",
+      'scripts/test.cjs': "if (require('node:fs').readFileSync('value.txt', 'utf8') !== '42\\n') process.exit(1);",
+    } : {}),
     'scripts/build.sh': 'test -f src/value.txt\n', 'scripts/test.sh': 'grep -qx 42 src/value.txt\n',
-    '.mermaide/permissions.yaml': "version: 1\nrules:\n  - { kind: shell, pattern: 'sh scripts/*', decision: allow }\n",
+    '.mermaide/permissions.yaml': windows ? "version: 1\nrules:\n  - { kind: shell, pattern: 'node scripts/*', decision: allow }\n" : "version: 1\nrules:\n  - { kind: shell, pattern: 'sh scripts/*', decision: allow }\n",
     '.mermaide/specs/demo/requirements.md': '# Requirements\n', '.mermaide/specs/demo/design.md': '# Design\n',
     '.mermaide/specs/demo/tasks.md': '- [ ] 1. Write the external value\n',
     '.mermaide/specs/demo/spec.json': JSON.stringify({ version: 1, workflow: 'requirements-first', phase: 'executing', approvals: { requirements: null, design: null, tasks: null } }),
   } });
-  const project = await core.bridge.call('saveProject', { body: { text: JSON.stringify({ version: 1, build: 'sh scripts/build.sh', test: 'sh scripts/test.sh' }), baseSha256: null } }); expect(project.ok).toBe(true);
+  const project = await core.bridge.call('saveProject', { body: { text: JSON.stringify({ version: 1, build: windows ? 'node scripts/build.cjs' : 'sh scripts/build.sh', test: windows ? 'node scripts/test.cjs' : 'sh scripts/test.sh' }), baseSha256: null } }); expect(project.ok).toBe(true);
   expect((await core.bridge.call('addExternalAgent', { body: { id: 'task-local', name: 'Local task peer', command: process.execPath, args: [join(core.workspace, 'peer.mjs')], hosts: [] } })).ok).toBe(true);
   const started = await core.bridge.call('runSpecTask', { params: { id: 'demo', task: '1' }, query: { root: '.mermaide/specs' }, body: { model: 'external/task-local', maxAttempts: 1 } });
   if (!started.ok) throw new Error(started.error.message);

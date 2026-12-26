@@ -1,4 +1,5 @@
 import { spawnOwnedAgent } from "./guardian.ts";
+import { importAdditions, offlineCallback, requireOfflineCommand, stageOfflinePeer, startOfflineGuardian } from "./windows-offline.ts";
 import type { ExternalAgentsPort, ExternalInventory } from "@mermaide/protocol";
 import { z } from "zod";
 import { readdirSync } from "node:fs";
@@ -34,11 +35,12 @@ function boundedInput(input: ReadableStream<Uint8Array>): ReadableStream<Uint8Ar
   let line = 0;
   return input.pipeThrough(new TransformStream({ transform(chunk: Uint8Array, controller) { for (const byte of chunk) { line = byte === 10 ? 0 : line + 1; if (line > 4_194_304) throw new Error("ACP message exceeds transport bounds."); } controller.enqueue(chunk); } }));
 }
-async function stop(child: ChildProcess): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return;
+async function stop(child: ChildProcess, closed?: Promise<void>): Promise<void> {
   if (!child.pid) return;
-  const done = child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise<void>(resolve => child.once("close", () => resolve()));
-  try { process.kill(process.platform === "win32" ? child.pid : -child.pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
+  const exited = child.exitCode !== null || child.signalCode !== null;
+  if (exited && !closed) return;
+  const done = closed ?? new Promise<void>(resolve => child.once("close", () => resolve()));
+  if (!exited) try { process.kill(process.platform === "win32" ? child.pid : -child.pid, "SIGKILL"); } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
   await Promise.race([done, new Promise<never>((_resolve, reject) => { const timeout = setTimeout(() => reject(new Error("External process termination could not be confirmed.")), 5000); timeout.unref(); })]);
 }
 export class ExternalRuntime {
@@ -108,9 +110,11 @@ export class ExternalRuntime {
   async #command(model: string) {
     if (!/^external\/[a-z][a-z0-9-]{0,63}$/.test(model)) throw new Error("Invalid external agent selection.");
     const id = model.slice(9), installed = await this.installer.get(id);
+    if (installed && process.platform === "win32") throw new Error("Windows ACP supports only explicit offline commands.");
     if (installed) { const entry = await this.registry.resolve(id, installed.fingerprint); return { command: installed.command, args: installed.args, hosts: await this.registry.approvedHosts(id) ?? installed.hosts, fingerprint: installed.fingerprint, name: entry.name, localServers: entry.localServers === true }; }
     const entry = (await this.registry.list()).agents.find(agent => agent.id === id);
     if (!entry || !("command" in entry)) throw new Error("Install this agent or add its explicit command before starting it.");
+    if (process.platform === "win32") requireOfflineCommand({ ...entry, localServers: entry.localServers === true }, process.execPath);
     return { command: entry.command, args: entry.args, hosts: entry.hosts, fingerprint: entry.fingerprint, name: entry.name, localServers: entry.localServers === true };
   }
   async #choice(request: ModelRequest, signal: AbortSignal, purpose: string, question: string, choices: readonly { id: string; label: string }[]): Promise<string | undefined> {
@@ -163,32 +167,76 @@ export class ExternalRuntime {
       try { input.signal.throwIfAborted(); if (this.#admission(id) !== admission) throw new Error("External admission changed during sandbox startup."); } catch (error) { await wrapped.release(); throw error; }
       return wrapped;
     };
-    const wrapped = await wrap({ file: selected.command, args: selected.args, cwd: options.workspace, env }, profile, { label: `external:${input.request.model!.slice(9)}`, sessionId: input.request.sessionId });
+    const wrapped = process.platform === "win32"
+      ? await stageOfflinePeer(selected, profile, options.directory)
+      : await wrap({ file: selected.command, args: selected.args, cwd: options.workspace, env }, profile, { label: `external:${input.request.model!.slice(9)}`, sessionId: input.request.sessionId });
+    const offline = "identity" in wrapped ? wrapped : undefined;
     const processes = new ProcessManager({ workspace: new Workspace(options.workspace), sandbox: { wrap }, profile: () => profile, secrets: new SecretReferences({ lookups: [], known: { remember: () => {} } }), env, redact: options.redact });
     this.#callbacks.set(input.request.turnId, externalCallbacks({ workspace: options.workspace, tools: options.tools, processes, rememberRead: (session, file, content) => options.edits?.rememberRead(session, file, content), admitted: path => !options.exclusion.excluded(path).excluded && options.policy.evaluate({ kind: "read", target: path }).decision !== "deny" }));
-    input.signal.throwIfAborted();
     const execution = options.journal.toolCallsForTurn(input.request.turnId).filter(call => call.name === "acp_execution").at(-1);
     let child: ReturnType<typeof spawnOwnedAgent>;
+    let guardian: ReturnType<typeof startOfflineGuardian> | undefined, prompted = false;
     try {
       if (!execution) throw new Error("External execution has no durable launch receipt.");
-      if (!await this.registry.noticeAccepted(id, selected.fingerprint)) throw new Error("External command changed before launch; review its notice again.");
-      child = spawnOwnedAgent(wrapped, guardianPid => options.journal.updateToolCall(execution.id, { status: "running", output: JSON.stringify({ ownerPid: process.pid, guardianPid }) }));
+      if (!await this.registry.noticeAccepted(id, selected.fingerprint, offline?.identity)) throw new Error("External command changed before launch; review its notice again.");
+      input.signal.throwIfAborted();
+      if (this.#admission(id) !== admission) throw new Error("External admission changed before launch.");
+      const record = (guardianPid: number) => options.journal.updateToolCall(execution.id, { status: "running", output: JSON.stringify({ ownerPid: process.pid, guardianPid }) });
+      if ("identity" in wrapped) { guardian = startOfflineGuardian(wrapped.root, record); child = guardian.child; }
+      else child = spawnOwnedAgent(wrapped, record);
     } catch (error) { this.#callbacks.delete(input.request.turnId); await processes.close(); await wrapped.release(); throw error; }
     child.stderr.resume(); // No raw vendor stderr, credentials or paths enter Core's logs.
     let cleanup: Promise<void> | undefined;
     const dispose = (): Promise<void> => {
       if (cleanup) return cleanup;
       clearInterval(monitor); this.#callbacks.delete(input.request.turnId);
-      cleanup = (async () => { await stop(child); await processes.close(); await wrapped.release(); })();
+      cleanup = (async () => {
+        await stop(child, guardian?.closed);
+        try {
+          await processes.close();
+          if (offline && prompted && !input.signal.aborted) {
+            await importAdditions(offline.cwd, options.workspace, target =>
+              !input.signal.aborted && this.#admission(id) === admission && offline.writable(target) &&
+              !options.exclusion.excluded(target).excluded &&
+              options.policy.evaluate({ kind: "read", target }).decision !== "deny" &&
+              options.policy.evaluate({ kind: "write", target }).decision !== "deny",
+            async names => {
+              if (!options.snapshot || !await this.registry.noticeAccepted(id, selected.fingerprint, offline.identity))
+                throw new Error("Offline ACP review authority changed.");
+              await options.snapshot.assertVisibleAdditions(names);
+            });
+          }
+        } finally { await wrapped.release(); }
+      })();
       this.#cleanups.add(cleanup); void cleanup.finally(() => this.#cleanups.delete(cleanup!)).catch(() => {}); return cleanup;
     };
-    const client = new AcpClient({ cwd: options.workspace, stream: ndJsonStream(Writable.toWeb(child.stdin), boundedInput(Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>)), update: input.update, authenticate: methods => this.#authenticate(input.request, input.signal, methods), callback: async (method: AcpCallback, params) => { if (this.#admission(id) !== admission) throw new Error("External admission changed."); const result = await input.callback(method, params); if (this.#admission(id) !== admission) throw new Error("External admission changed before returning its callback."); return result; }, dispose: () => { void dispose().catch(() => {}); } });
+    const client = new AcpClient({
+      cwd: offline?.cwd ?? options.workspace, terminal: !offline,
+      stream: ndJsonStream(Writable.toWeb(child.stdin), boundedInput(Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>)),
+      update: input.update, authenticate: methods => this.#authenticate(input.request, input.signal, methods),
+      callback: async (method: AcpCallback, params) => {
+        if (this.#admission(id) !== admission) throw new Error("External admission changed.");
+        const mapped = offline ? offlineCallback(method, params, offline.cwd, options.workspace) : params;
+        if (offline && method === "fs/write_text_file" && !offline.writable(String(mapped.path))) throw new Error("Protected ACP target.");
+        const result = await input.callback(method, mapped);
+        if (this.#admission(id) !== admission) throw new Error("External admission changed before returning its callback.");
+        return result;
+      }, dispose: () => { void dispose().catch(() => {}); },
+    });
     const monitor = setInterval(() => { try { if (this.#admission(id) !== admission) this.model.release(input.request.turnId); } catch { this.model.release(input.request.turnId); } }, 500); monitor.unref();
     child.once("error", () => client.close());
     const abort = () => client.close(); input.signal.addEventListener("abort", abort, { once: true });
     try { await client.initialize(); }
-    catch (error) { await dispose(); throw error; }
-    return { prompt: (content: Parameters<AcpClient["prompt"]>[0], signal: AbortSignal) => client.prompt(content, signal), close: async () => { input.signal.removeEventListener("abort", abort); client.close(); await dispose(); } };
+    catch (error) { await dispose(); if (guardian?.problem()) throw new Error(guardian.problem()); throw error; }
+    return {
+      prompt: (content: Parameters<AcpClient["prompt"]>[0], signal: AbortSignal) => {
+        signal.throwIfAborted();
+        if (offline && this.#admission(id) !== admission) throw new Error("External admission changed before dispatch.");
+        prompted = true;
+        return client.prompt(content, signal);
+      },
+      close: async () => { input.signal.removeEventListener("abort", abort); client.close(); await dispose(); },
+    };
   }
   async #capture(request: ModelRequest, recovering = false): Promise<string[]> {
     const { journal, snapshot } = this.#options, checkpoint = journal.getCheckpoint(request.turnId);

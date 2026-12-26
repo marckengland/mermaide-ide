@@ -11,7 +11,7 @@ import { memoryBackend } from '../../../keychain/test/support/memory.ts';
 import { coreTools } from '../../src/core-tools.ts';
 import { externalCallbacks } from '../../src/external/callbacks.ts';
 it('keeps ACP reads in the native edit proof so a later write cannot overwrite intervening user edits', async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'mermaide-acp-read-proof-'))), ids = defaultIds(Date.now), file = join(root, 'file.txt'); writeFileSync(file, 'before');
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'mermaide-acp-read-proof-'))), ids = defaultIds(Date.now), file = join(root, 'file.txt'); writeFileSync(file, 'before');
   const policy = await PolicyEngine.create({ workspace: root, userConfigDir: join(root, 'user'), layers: [], git: localGitInfo({ git: 'git' }) });
   const tools = coreTools({ workspace: root, permissions: policy, sandbox: await Sandbox.detect(), redactor: new Redactor(), keychain: new Keychain({ backend: memoryBackend() }), logger: pino({ enabled: false }), env: {} });
   const request: ModelRequest = { sessionId: ids.session(), turnId: ids.turn(), step: 1, messages: [], tools: [] }, context: ToolContext = { sessionId: request.sessionId, turnId: request.turnId, callId: ids.toolCall(), idempotencyKey: 'proof', signal: new AbortController().signal };

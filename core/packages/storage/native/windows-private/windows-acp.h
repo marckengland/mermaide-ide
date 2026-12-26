@@ -1,0 +1,160 @@
+// Included in windows-private.cc's anonymous namespace. This synchronous entry
+// runs only in the trusted ACP guardian. Never run vendor code in that process.
+struct PackageSid {
+  PSID value = nullptr;
+  ~PackageSid() { if (value) FreeSid(value); }
+};
+struct AcpAttributes {
+  LPPROC_THREAD_ATTRIBUTE_LIST list = nullptr;
+  ~AcpAttributes() { if (list) DeleteProcThreadAttributeList(list); }
+};
+
+bool acpGrant(const std::wstring& path, bool directory, bool writable, const std::wstring& owner,
+              const std::wstring& package, std::string* diagnostic) {
+  if (!privatePath(path, directory, true, diagnostic)) return false;
+  // No inheritance from the host. Only work permits creating files (no subdirectories,
+  // deletion of work, DACL changes, or writes to the executable or entry point).
+  std::wstring sddl = L"D:P(A;OICI;FA;;;" + owner + L")(A;;FRFX;;;" + package + L")";
+  if (writable) sddl += L"(A;;0x2;;;" + package + L")(A;OIIO;FRFW;;;" + package + L")S:(ML;OICI;NW;;;LW)";
+  PSECURITY_DESCRIPTOR raw = nullptr;
+  if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &raw, nullptr))
+    return refused(diagnostic, "ACP descriptor", GetLastError());
+  Local sd(raw);
+  Handle file(CreateFileW((L"\\\\?\\" + path).c_str(), READ_CONTROL | FILE_READ_ATTRIBUTES | WRITE_DAC | (writable ? WRITE_OWNER : 0),
+      FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+  BY_HANDLE_FILE_INFORMATION info{};
+  if (!file || !GetFileInformationByHandle(file.value, &info) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+      (!directory && info.nNumberOfLinks != 1)) return refused(diagnostic, "ACP object", GetLastError());
+  PACL acl = nullptr, label = nullptr;
+  BOOL present = FALSE, defaulted = FALSE;
+  if (!GetSecurityDescriptorDacl(sd.get(), &present, &acl, &defaulted) || !present || !acl ||
+      (writable && (!GetSecurityDescriptorSacl(sd.get(), &present, &label, &defaulted) || !present || !label)))
+    return refused(diagnostic, "ACP descriptor contents");
+  const DWORD status = SetSecurityInfo(file.value, SE_FILE_OBJECT, DACL_SECURITY_INFORMATION |
+      PROTECTED_DACL_SECURITY_INFORMATION | (writable ? LABEL_SECURITY_INFORMATION : 0), nullptr, nullptr, acl, label);
+  if (status != ERROR_SUCCESS) return refused(diagnostic, "ACP ACL", status);
+  return true;
+}
+
+bool verifiedOfflineProcess(HANDLE process, PSID sid, HANDLE job) {
+  BOOL member = FALSE;
+  if (!IsProcessInJob(process, job, &member) || !member) return false;
+  HANDLE raw = nullptr;
+  if (!OpenProcessToken(process, TOKEN_QUERY, &raw)) return false;
+  Handle token(raw);
+  DWORD size = 0, flag = 0;
+  for (const auto kind : {TokenIsAppContainer, TokenIsLessPrivilegedAppContainer}) {
+    if (!GetTokenInformation(token.value, kind, &flag, sizeof(flag), &size) || flag != 1) return false;
+  }
+  alignas(TOKEN_GROUPS) unsigned char buffer[4096]{};
+  if (!GetTokenInformation(token.value, TokenAppContainerSid, buffer, sizeof(buffer), &size)) return false;
+  PSID actual = reinterpret_cast<TOKEN_APPCONTAINER_INFORMATION*>(buffer)->TokenAppContainer;
+  if (!actual || !EqualSid(actual, sid)) return false;
+  if (!GetTokenInformation(token.value, TokenCapabilities, buffer, sizeof(buffer), &size) ||
+      reinterpret_cast<TOKEN_GROUPS*>(buffer)->GroupCount != 0) return false;
+  if (!GetTokenInformation(token.value, TokenIntegrityLevel, buffer, sizeof(buffer), &size)) return false;
+  PSID integrity = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer)->Label.Sid;
+  if (!integrity || !IsValidSid(integrity) || !*GetSidSubAuthorityCount(integrity) ||
+      *GetSidSubAuthority(integrity, *GetSidSubAuthorityCount(integrity) - 1) > SECURITY_MANDATORY_LOW_RID) return false;
+  PROCESS_MITIGATION_CHILD_PROCESS_POLICY children{};
+  return GetProcessMitigationPolicy(process, ProcessChildProcessPolicy, &children, sizeof(children)) &&
+    children.NoChildProcessCreation && !children.AllowSecureProcessCreation;
+}
+
+bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnostic) {
+  const auto leaf = root.substr(root.find_last_of(L'\\') + 1);
+  if (leaf.size() != 36 || leaf.find_first_not_of(L"0123456789abcdef-") != std::wstring::npos || root.size() > 230)
+    return refused(diagnostic, "Invalid ACP staging root");
+  Identity self, parent;
+  Handle owner(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, ownerPid));
+  if (!owner || !identity(GetCurrentProcess(), self) || !identity(owner.value, parent) || !sameIdentity(self, parent))
+    return refused(diagnostic, "ACP guardian owner");
+  // A unique SID without a persistent user profile, shared package, loopback exception or capabilities.
+  PackageSid package;
+  if (FAILED(DeriveAppContainerSidFromAppContainerName((L"Mermaide.Acp." + leaf).c_str(), &package.value)))
+    return refused(diagnostic, "ACP package SID");
+  LPWSTR userText = nullptr, packageText = nullptr;
+  if (!ConvertSidToStringSidW(self.sid.data(), &userText)) return refused(diagnostic, "ACP owner SID");
+  Local userMemory(userText);
+  if (!ConvertSidToStringSidW(package.value, &packageText)) return refused(diagnostic, "ACP package identity");
+  Local packageMemory(packageText);
+  const auto exe = root + L"\\node.exe", entry = root + L"\\peer.mjs", work = root + L"\\work";
+  if (!acpGrant(exe, false, false, userText, packageText, diagnostic) ||
+      !acpGrant(entry, false, false, userText, packageText, diagnostic) ||
+      !acpGrant(work, true, true, userText, packageText, diagnostic) ||
+      !acpGrant(root, true, false, userText, packageText, diagnostic)) return false;
+
+  Handle job(CreateJobObjectW(nullptr, nullptr));
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+  limits.BasicLimitInformation.ActiveProcessLimit = 1;
+  limits.ProcessMemoryLimit = 512ULL * 1024 * 1024;
+  if (!job || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
+    return refused(diagnostic, "ACP job", GetLastError());
+
+  Handle streams[3]; HANDLE handles[3]{};
+  const DWORD ids[] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
+  for (int i = 0; i < 3; ++i) {
+    HANDLE source = GetStdHandle(ids[i]);
+    if (GetFileType(source) != FILE_TYPE_PIPE ||
+        !DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(), &streams[i].value, 0, TRUE, DUPLICATE_SAME_ACCESS))
+      return refused(diagnostic, "ACP stdio", GetLastError());
+    handles[i] = streams[i].value;
+  }
+  SIZE_T bytes = 0;
+  InitializeProcThreadAttributeList(nullptr, 5, 0, &bytes);
+  std::vector<unsigned char> storage(bytes);
+  AcpAttributes attributes;
+  auto list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+  if (!bytes || !InitializeProcThreadAttributeList(list, 5, 0, &bytes)) return refused(diagnostic, "ACP attributes", GetLastError());
+  attributes.list = list;
+  SECURITY_CAPABILITIES caps{};
+  caps.AppContainerSid = package.value;
+  DWORD optOut = PROCESS_CREATION_ALL_APPLICATION_PACKAGES_OPT_OUT, restricted = PROCESS_CREATION_CHILD_PROCESS_RESTRICTED;
+  if (!UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &caps, sizeof(caps), nullptr, nullptr) ||
+      !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_ALL_APPLICATION_PACKAGES_POLICY, &optOut, sizeof(optOut), nullptr, nullptr) ||
+      !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, &restricted, sizeof(restricted), nullptr, nullptr) ||
+      !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &job.value, sizeof(HANDLE), nullptr, nullptr) ||
+      !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, sizeof(handles), nullptr, nullptr))
+    return refused(diagnostic, "ACP launch policy", GetLastError());
+
+  wchar_t windows[MAX_PATH]{};
+  UINT count = GetSystemWindowsDirectoryW(windows, MAX_PATH);
+  if (!count || count >= MAX_PATH) return refused(diagnostic, "ACP system root");
+  std::wstring env = std::wstring(L"SystemRoot=") + windows + L'\0';
+  std::wstring command = L"\"" + exe + L"\" --permission \"--allow-fs-read=" + entry + L"\" \"--allow-fs-read=" +
+    work + L"\" \"--allow-fs-write=" + work + L"\" \"" + entry + L"\"";
+  STARTUPINFOEXW startup{};
+  startup.StartupInfo.cb = sizeof(startup);
+  startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+  startup.StartupInfo.hStdInput = handles[0];
+  startup.StartupInfo.hStdOutput = handles[1];
+  startup.StartupInfo.hStdError = handles[2];
+  startup.lpAttributeList = list;
+  PROCESS_INFORMATION pi{};
+  if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, TRUE,
+      CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT,
+      env.data(), work.c_str(), &startup.StartupInfo, &pi)) return refused(diagnostic, "ACP process", GetLastError());
+  Handle process(pi.hProcess), thread(pi.hThread);
+  // Atomically job-bound at creation. Every error closes the only job handle.
+  if (!verifiedOfflineProcess(process.value, package.value, job.value)) return refused(diagnostic, "ACP token or child policy", GetLastError());
+  if (WaitForSingleObject(owner.value, 0) != WAIT_TIMEOUT || ResumeThread(thread.value) != 1)
+    return refused(diagnostic, "ACP resume", GetLastError());
+  HANDLE waits[] = {process.value, owner.value};
+  if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0) return refused(diagnostic, "ACP owner closed");
+  DWORD code = 0;
+  if (!GetExitCodeProcess(process.value, &code) || code) return refused(diagnostic, "ACP process exit", code);
+  return true;
+}
+
+napi_value runOfflineAcp(napi_env env, napi_callback_info info) {
+  size_t argc = 2; napi_value argv[2]; std::wstring root; uint32_t pid = 0;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 2 ||
+      !wideArg(env, argv[0], root) || napi_get_value_uint32(env, argv[1], &pid) != napi_ok || !pid)
+    return fail(env, "Invalid offline ACP request.");
+  try {
+    std::string diagnostic;
+    if (!offlineAcp(root, pid, &diagnostic)) return fail(env, diagnostic.c_str());
+  } catch (...) { return fail(env, "Offline ACP launch failed."); }
+  napi_value result; napi_get_undefined(env, &result); return result;
+}

@@ -20,7 +20,7 @@ it('never inherits Core credentials or launcher variables', () => {
 });
 it('runs a real local ACP peer through Core callbacks, captures direct edits and uses no native model', async () => {
   // The peer is outside the workspace and needs to remain visible with Linux's private /tmp.
-  const root = realpathSync(mkdtempSync(join(process.platform === 'linux' ? homedir() : tmpdir(), 'mermaide-acp-client-'))), workspace = join(root, 'workspace'), dataDir = join(root, 'data'); mkdirSync(workspace); mkdirSync(dataDir);
+  const root = realpathSync.native(mkdtempSync(join(process.platform === 'linux' ? homedir() : tmpdir(), 'mermaide-acp-client-'))), workspace = join(root, 'workspace'), dataDir = join(root, 'data'); mkdirSync(workspace); mkdirSync(dataDir);
   writeFileSync(join(workspace, 'read.txt'), 'visible\n'); writeFileSync(join(workspace, '.mermaideignore'), 'hidden.txt\n'); writeFileSync(join(workspace, 'hidden.txt'), 'hidden-canary');
   writeFileSync(join(dataDir, 'snapshot-secret.txt'), 'internal-canary');
   const peer = join(root, 'peer.mjs');
@@ -33,11 +33,12 @@ else if(m.method==='session/prompt'){
 send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'remote',update:{sessionUpdate:'plan',entries:[{content:'Read file',status:'completed',priority:'medium'}]}}});const content=await rpc('fs/read_text_file',{sessionId:'remote',path:join(process.cwd(),'read.txt')});if(content.content!=='visible\\n')throw new Error('wrong read');
 let denied=false;try{await rpc('fs/read_text_file',{sessionId:'remote',path:join(process.cwd(),'hidden.txt')});}catch{denied=true;}if(!denied)throw new Error('exclusion escaped');
 await rpc('fs/write_text_file',{sessionId:'remote',path:join(process.cwd(),'callback.txt'),content:'callback edit\\n'});
-let internalDenied=false;try{readFileSync(process.argv[2]);}catch{internalDenied=true;}if(!internalDenied)throw new Error('Core data escaped');writeFileSync(join(process.cwd(),'direct.txt'),'direct edit\\n');let diskDenied=false;try{readFileSync(join(process.cwd(),'hidden.txt'));}catch{diskDenied=true;}if(!diskDenied)throw new Error('sandbox escaped');
+let internalDenied=false;try{readFileSync(${process.platform === 'win32' ? JSON.stringify(join(dataDir, 'snapshot-secret.txt')) : 'process.argv[2]'});}catch{internalDenied=true;}if(!internalDenied)throw new Error('Core data escaped');writeFileSync(join(process.cwd(),'direct.txt'),'direct edit\\n');let diskDenied=false;try{readFileSync(join(process.cwd(),'hidden.txt'));}catch{diskDenied=true;}if(!diskDenied)throw new Error('sandbox escaped');
 send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'remote',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'ACP complete'}}}});result={stopReason:'end_turn'};
 }if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});}catch{send({jsonrpc:'2.0',id:m.id,error:{code:-32603,message:'Fake peer check failed'}});}});`);
   const network = new Egress({ auditLog: join(dataDir, 'audit.jsonl'), localOnly: true });
-  const sandbox = await Sandbox.detect({ egress: network }); expect(sandbox.status().available).toBe(true);
+  const sandbox = await Sandbox.detect({ egress: network }); if (process.platform === 'win32') expect(sandbox.status()).toMatchObject({ available: false, reason: 'windows' });
+  else expect(sandbox.status().available).toBe(true);
   const exclusion = new Exclusion({ workspace });
   const policy = await PolicyEngine.create({ workspace, userConfigDir: join(root, 'user'), layers: [], git: localGitInfo({ git: 'git' }) });
   const snapshot = new Snapshot({ worktree: workspace, gitdir: join(dataDir, 'snapshot'), git: 'git' });
@@ -46,11 +47,15 @@ send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'remote',update:{s
   const h = harness({ withTodos: true, mode: 'supervised', model: { stream: (request, signal) => runtime!.model.stream(request, signal) }, tools: tools.tools, toolSource: { tools: () => runtime ? [runtime.model.tool] : [] }, policy: policyToolPolicy(policy), exclusion, checkpoints: { snapshot } });
   runtime = new ExternalRuntime({ workspace, dataDir, directory: join(dataDir, 'external-agents'), network, sandbox, exclusion, policy, profile: hosts => profileFromFloors(policy.floors, { excluded: exclusion.excludedPaths(), ...(hosts ? { network: hosts } : {}) }), engine: () => h.engine, journal: h.store, snapshot, tools: tools.tools, todo: todoTool({ store: createTodoStore(h.db), events: h.engine.events, clock: Date.now }), redact: text => text });
   try {
-    const fixtureAgent = await runtime.registry.add({ id: 'fake', name: 'Fake', command: process.execPath, args: [peer, join(dataDir, 'snapshot-secret.txt')], hosts: [] });
+    const fixtureAgent = await runtime.registry.add({ id: 'fake', name: 'Fake', command: process.execPath, args: process.platform === 'win32' ? [peer] : [peer, join(dataDir, 'snapshot-secret.txt')], hosts: [] });
     await runtime.registry.acceptNotice(fixtureAgent.id, fixtureAgent.fingerprint);
     const session = h.engine.createSession({ model: 'external/fake', mode: 'supervised' }); if (!session.ok) throw new Error(session.error.message);
     const turn = h.engine.turns.submit(session.value.id, { prompt: 'Run fixture', operationKey: 'external-fixture' }); if (!turn.ok) throw new Error(turn.error.message);
     await h.engine.turns.whenIdle();
+    if (process.platform === 'win32') {
+      expect(existsSync(join(workspace, 'callback.txt'))).toBe(false);
+      expect(h.engine.turns.listAttention({ session: session.value.id })).toMatchObject({ ok: true, value: expect.arrayContaining([expect.objectContaining({ kind: 'permission', status: 'pending' })]) });
+    }
     // Default writes ask. Answer only this fixture's exact callback through Core.
     for (let count = 0; count < 5; count++) {
       const attention = h.engine.turns.listAttention({ session: session.value.id }); if (!attention.ok) throw new Error(attention.error.message);

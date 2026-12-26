@@ -16,6 +16,13 @@ type NativePrivacy = {
   request(name: string, pid: number, frame: string, cancellation?: unknown): Promise<string>;
 };
 const bindingName = "@mermaide/windows-private/windows-private.node";
+/** The ACP guardian must load the same native module as Core, never resolve from the peer's cwd. */
+export function windowsPrivacyBindingPath(): string {
+  windowsPrivacy();
+  const require = createRequire(typeof __filename === "string" ? __filename : import.meta.url);
+  try { return require.resolve(bindingName); }
+  catch { return require.resolve(join(dirname(process.execPath), "resources", "app", "core", "node_modules", bindingName)); }
+}
 let loaded: NativePrivacy | undefined;
 // Optional test-only startup diagnostics. Each operation still reads the actual ACL.
 const startupTiming = process.platform === "win32" && process.env.MERMAIDE_TEST === "1" && process.env.MERMAIDE_STARTUP_ACL_TRACE === "1"

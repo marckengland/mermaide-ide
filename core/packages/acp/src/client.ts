@@ -7,6 +7,7 @@ export type AcpCallback = "fs/read_text_file" | "fs/write_text_file" | "terminal
 export interface AcpClientOptions {
   readonly stream: AcpStream;
   readonly cwd: string;
+  readonly terminal?: boolean;
   readonly update: (update: AcpUpdate) => void;
   readonly callback: (method: AcpCallback, params: Readonly<Record<string, unknown>>) => Promise<unknown>;
   readonly dispose?: () => void;
@@ -44,7 +45,7 @@ export class AcpClient {
     if (this.#closed || this.#session || this.#initializing) throw new Error("Initialize a fresh ACP connection only once.");
     this.#initializing = true;
     try {
-      const response = await this.#wait(this.#connection.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientInfo: { name: "mermaide", version: "0.0.0" }, clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: true } }));
+      const response = await this.#wait(this.#connection.initialize({ protocolVersion: acp.PROTOCOL_VERSION, clientInfo: { name: "mermaide", version: "0.0.0" }, clientCapabilities: { fs: { readTextFile: true, writeTextFile: true }, terminal: this.#options.terminal ?? true } }));
       if (response.protocolVersion !== acp.PROTOCOL_VERSION) throw new Error("Unsupported ACP protocol version.");
       const create = () => this.#wait(this.#connection.newSession({ cwd: this.#options.cwd, mcpServers: [] }));
       let session: acp.NewSessionResponse;

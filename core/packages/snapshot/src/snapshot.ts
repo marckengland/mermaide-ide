@@ -357,6 +357,15 @@ export class Snapshot {
     });
   }
 
+  /** Before importing staged files, refuse if any target would be invisible to Changes. */
+  assertVisibleAdditions(names: readonly string[]): Promise<void> {
+    return this.#locked(async () => {
+      if (names.some(name => !name || this.#relative(name) !== name)) throw new SnapshotError("invalid staged path");
+      await this.#sync();
+      if ((await this.#ignore(names, true)).size) throw new SnapshotError("ignored staged path");
+    });
+  }
+
   /** Strict, workspace-relative shell comparison. List paths without staging command output. */
   changedPaths(hash: string): Promise<string[]> {
     return this.#locked(async () => {

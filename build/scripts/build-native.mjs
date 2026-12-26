@@ -190,7 +190,7 @@ export function buildNativeArtifacts({ rebuild = false } = {}) {
   if (process.platform === "win32") {
     const source = join(nativeRoot, "windows-private"), original = join(repoRoot, "core", "packages", "storage", "native", "windows-private");
     mkdirSync(source, { recursive: true });
-    for (const name of ["binding.gyp", "windows-private.cc"]) cpSync(join(original, name), join(source, name));
+    for (const name of ["binding.gyp", "windows-private.cc", "windows-acp.h"]) cpSync(join(original, name), join(source, name));
     execFileSync(process.execPath, [nodeGypPath(), "rebuild", "--release", "--nodedir=" + join(nativeRoot, "headers", "node-" + config.node.version)], { cwd: source, env: nativeEnv(), stdio: "inherit" });
     cpSync(join(source, "build", "Release", "windows-private.node"), join(directory, "bin", "windows-private.node"));
     compilationUnits["windows-private"] = readdirSync(join(source, "build")).filter(file => file.endsWith(".vcxproj")).map(file => ({ file, sha256: sha256(readFileSync(join(source, "build", file))) }));

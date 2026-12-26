@@ -3,11 +3,11 @@ import { constants } from "node:fs";
 import { access, open, realpath } from "node:fs/promises";
 import { basename, delimiter, resolve } from "node:path";
 
-async function fileIdentity(path: string): Promise<unknown> {
+async function fileIdentity(path: string, staged?: string): Promise<unknown> {
   let canonical: string;
   try { canonical = await realpath(path); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return { missing: path }; throw new Error("External command identity cannot be inspected."); }
-  const file = await open(canonical, "r");
+  const file = await open(staged ?? canonical, "r");
   try {
     const before = await file.stat();
     if (!before.isFile() || before.size > 536_870_912) throw new Error("External command identity exceeds inspection bounds.");
@@ -17,6 +17,12 @@ async function fileIdentity(path: string): Promise<unknown> {
     if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs || bytes !== before.size) throw new Error("External command changed during inspection.");
     return { path: canonical, sha256: hash.digest("hex") };
   } finally { await file.close(); }
+}
+
+/** Hash the actual staged bytes under the original canonical names from the consent receipt. */
+export async function stagedNodeIdentity(command: string, script: string, stagedNode: string, stagedScript: string): Promise<string> {
+  const program = await fileIdentity(command, stagedNode), entry = await fileIdentity(script, stagedScript);
+  return createHash("sha256").update(JSON.stringify({ program, entry })).digest("hex");
 }
 
 /** Seal executable bytes and an explicit interpreter entry script, without reading arbitrary config arguments. */
