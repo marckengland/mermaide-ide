@@ -78,28 +78,33 @@ struct AcpDesktop {
       return true;
     };
     Local stationSd, desktopSd;
-    // Enumerate/read station attributes and access this station's atoms.
-    // The private desktop permits ordinary window operations, no hooks,
-    // journaling or desktop switching. No host clipboard or screen access.
-    if (!descriptor(L"0x20123", stationSd) || !descriptor(L"0x200c7", desktopSd))
+    // USER32 needs the station read group, local atoms and the station's
+    // clipboard. These exist only on the new invisible station. Never grant
+    // access to WinSta0, exit, hooks, journaling or desktop switching.
+    constexpr DWORD privateStation = READ_CONTROL | WINSTA_ENUMDESKTOPS | WINSTA_ENUMERATE |
+        WINSTA_READATTRIBUTES | WINSTA_READSCREEN | WINSTA_ACCESSGLOBALATOMS | WINSTA_ACCESSCLIPBOARD;
+    constexpr DWORD privateDesktop = READ_CONTROL | DESKTOP_CREATEWINDOW | DESKTOP_CREATEMENU |
+        DESKTOP_ENUMERATE | DESKTOP_READOBJECTS | DESKTOP_WRITEOBJECTS;
+    static_assert(privateStation == 0x20327 && privateDesktop == 0x200c7);
+    if (!descriptor(L"0x20327", stationSd) || !descriptor(L"0x200c7", desktopSd))
       return refused(diagnostic, "ACP desktop descriptor", GetLastError());
     SECURITY_ATTRIBUTES sa{sizeof(SECURITY_ATTRIBUTES), stationSd.get(), FALSE};
     HWINSTA original = GetProcessWindowStation();
     if (!original) return refused(diagnostic, "ACP station identity", GetLastError());
     station = CreateWindowStationW(name.c_str(), CWF_CREATE_ONLY, WINSTA_ALL_ACCESS, &sa);
-    if (!station) return refused(diagnostic, "ACP station creation", GetLastError());
+    if (!station || station == original) return refused(diagnostic, "ACP station creation", GetLastError());
     USEROBJECTFLAGS flags{};
     DWORD bytes = 0;
     if (!GetUserObjectInformationW(station, UOI_FLAGS, &flags, sizeof(flags), &bytes) ||
         flags.fInherit || (flags.dwFlags & WSF_VISIBLE)) return refused(diagnostic, "ACP station visibility");
     if (!SetProcessWindowStation(station)) return refused(diagnostic, "ACP station assignment", GetLastError());
     sa.lpSecurityDescriptor = desktopSd.get();
-    desktop = CreateDesktopW(L"Offline", nullptr, nullptr, 0, DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS |
+    desktop = CreateDesktopW(L"Default", nullptr, nullptr, 0, DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS |
         DESKTOP_WRITEOBJECTS | READ_CONTROL, &sa);
     const DWORD status = GetLastError();
     if (!SetProcessWindowStation(original)) return refused(diagnostic, "ACP station restoration", GetLastError());
     if (!desktop) return refused(diagnostic, "ACP desktop creation", status);
-    path = name + L"\\Offline";
+    path = name + L"\\Default";
     return true;
   }
 };
