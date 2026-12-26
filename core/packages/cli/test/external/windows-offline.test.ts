@@ -122,12 +122,15 @@ it.runIf(process.platform === "win32")("runs a native offline peer with no host 
       const guardian = startOfflineGuardian(stage.root, value => { pid = value; });
       try {
         expect(guardian.child.pid).toBe(pid);
-        let result = "";
-        guardian.child.stderr.resume();
+        let result = "", category = "";
+        // Only classify this authored fixture's failure. Never print paths or raw stderr.
+        guardian.child.stderr.on("data", chunk => {
+          category ||= String(chunk).match(/\b(?:ERR_ACCESS_DENIED|ERR_MODULE_NOT_FOUND|EACCES|EPERM|ENOENT|EINVAL|EPIPE)\b/)?.[0] ?? "";
+        });
         guardian.child.stdout.on("data", chunk => { result += String(chunk); });
         guardian.child.stdin.end(stage.cwd);
         await guardian.closed;
-        expect(guardian.child.exitCode, guardian.problem()).toBe(0);
+        expect(guardian.child.exitCode, [guardian.problem(), category].filter(Boolean).join(" ")).toBe(0);
         expect(JSON.parse(result)).toEqual(Array(8).fill(true));
         expect(connected).toBe(false);
         expect(existsSync(target)).toBe(false);

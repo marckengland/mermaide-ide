@@ -58,6 +58,52 @@ struct AcpAttributes {
   ~AcpAttributes() { if (list) DeleteProcThreadAttributeList(list); }
 };
 
+// USER32 is initialized even by a console-only Node process. A service
+// runner's default desktop is inaccessible to an LPAC. Never open up that
+// desktop or WinSta0: make a unique, invisible station in the guardian.
+struct AcpDesktop {
+  HWINSTA station = nullptr;
+  HDESK desktop = nullptr;
+  std::wstring path;
+  ~AcpDesktop() {
+    if (desktop) CloseDesktop(desktop);
+    if (station) CloseWindowStation(station);
+  }
+  bool create(const std::wstring& name, const std::wstring& owner, const std::wstring& package, std::string* diagnostic) {
+    const auto descriptor = [&](const wchar_t* rights, Local& memory) {
+      const auto sddl = L"D:P(A;;GA;;;" + owner + L")(A;;" + rights + L";;;" + package + L")S:(ML;;NW;;;LW)";
+      PSECURITY_DESCRIPTOR raw = nullptr;
+      if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &raw, nullptr)) return false;
+      memory.reset(raw);
+      return true;
+    };
+    Local stationSd, desktopSd;
+    // Enumerate/read station attributes and access this station's atoms.
+    // The private desktop permits ordinary window operations, no hooks,
+    // journaling or desktop switching. No host clipboard or screen access.
+    if (!descriptor(L"0x20123", stationSd) || !descriptor(L"0x200c7", desktopSd))
+      return refused(diagnostic, "ACP desktop descriptor", GetLastError());
+    SECURITY_ATTRIBUTES sa{sizeof(SECURITY_ATTRIBUTES), stationSd.get(), FALSE};
+    HWINSTA original = GetProcessWindowStation();
+    if (!original) return refused(diagnostic, "ACP station identity", GetLastError());
+    station = CreateWindowStationW(name.c_str(), CWF_CREATE_ONLY, WINSTA_ALL_ACCESS, &sa);
+    if (!station) return refused(diagnostic, "ACP station creation", GetLastError());
+    USEROBJECTFLAGS flags{};
+    DWORD bytes = 0;
+    if (!GetUserObjectInformationW(station, UOI_FLAGS, &flags, sizeof(flags), &bytes) ||
+        flags.fInherit || (flags.dwFlags & WSF_VISIBLE)) return refused(diagnostic, "ACP station visibility");
+    if (!SetProcessWindowStation(station)) return refused(diagnostic, "ACP station assignment", GetLastError());
+    sa.lpSecurityDescriptor = desktopSd.get();
+    desktop = CreateDesktopW(L"Offline", nullptr, nullptr, 0, DESKTOP_CREATEWINDOW | DESKTOP_READOBJECTS |
+        DESKTOP_WRITEOBJECTS | READ_CONTROL, &sa);
+    const DWORD status = GetLastError();
+    if (!SetProcessWindowStation(original)) return refused(diagnostic, "ACP station restoration", GetLastError());
+    if (!desktop) return refused(diagnostic, "ACP desktop creation", status);
+    path = name + L"\\Offline";
+    return true;
+  }
+};
+
 bool acpGrant(const std::wstring& path, bool directory, bool writable, const std::wstring& owner,
               const std::wstring& package, std::string* diagnostic) {
   if (!privatePath(path, directory, true, diagnostic)) return false;
@@ -171,6 +217,8 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
       !acpGrant(work, true, true, userText, packageText, diagnostic) ||
       !acpGrant(root, true, false, userText, packageText, diagnostic)) return false;
 
+  AcpDesktop desktop;
+  if (!desktop.create(name, userText, packageText, diagnostic)) return false;
   Handle job(CreateJobObjectW(nullptr, nullptr));
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
   limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
@@ -228,6 +276,7 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
     work + L"\" \"--allow-fs-write=" + work + L"\" \"" + entry + L"\"";
   STARTUPINFOEXW startup{};
   startup.StartupInfo.cb = sizeof(startup);
+  startup.StartupInfo.lpDesktop = desktop.path.data();
   startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
   startup.StartupInfo.hStdInput = handles[0];
   startup.StartupInfo.hStdOutput = handles[1];
