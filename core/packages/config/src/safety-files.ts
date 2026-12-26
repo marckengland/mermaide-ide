@@ -3,11 +3,15 @@ import path from "node:path";
 import { canonicalPath, relativeInside } from "@mermaide/policy";
 import { sha256, type BaseStore } from "./lock.ts";
 import { writeAtomic } from "./atomic.ts";
-import { replaceWindowsPrivateFile } from "../../storage/src/windows-privacy.ts";
+import { replaceWindowsPrivateFile, replaceWindowsReviewedFile, windowsPrivacy } from "../../storage/src/windows-privacy.ts";
 import { fileKind } from "./validate.ts";
 
 export interface FrozenFile { readonly sha256: string; readonly mode: number }
 export interface FrozenFiles { readonly root: string; readonly exists: boolean; readonly files: Readonly<Record<string, FrozenFile>> }
+/** Read the same permission identity for a Pearl source and its installed snapshot. */
+export function reviewedFileMode(fd: number, mode: number): number {
+  return process.platform === "win32" ? windowsPrivacy().reviewedMode(fd) : mode & 0o777;
+}
 export const fingerprint = (value: unknown): string => sha256(Buffer.from(JSON.stringify(value)));
 export const validRelative = (file: string): boolean => file.length > 0 && file.length <= 4096 && !file.includes("\\") && !file.includes("\0") && !file.includes(":") && !file.startsWith("/") && file.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 export function privateWrite(file: string, content: string): void {
@@ -39,16 +43,18 @@ export function snapshotFiles(input: { root: string; paths?: readonly string[]; 
     try {
       descriptor = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       const before = fstatSync(descriptor);
+      const mode = reviewedFileMode(descriptor, before.mode);
       if (!before.isFile() || before.size !== stat.size || before.size > 1_048_576) throw new Error("Configuration source changed during inspection.");
       const buffer = Buffer.alloc(stat.size + 1); let length = 0;
       while (length < buffer.length) { const size = readSync(descriptor, buffer, length, buffer.length - length, null); if (size === 0) break; length += size; }
       const content = buffer.subarray(0, length);
       const after = fstatSync(descriptor);
+      if (before.mode !== stat.mode || mode !== reviewedFileMode(descriptor, after.mode)) throw new Error("Configuration permissions changed during inspection.");
       if (before.dev !== stat.dev || before.ino !== stat.ino || before.size !== stat.size || content.length !== stat.size || before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs || !contained(input.roots, file)) throw new Error("Configuration source changed during inspection.");
       bytes += content.length;
       const hash = input.base.put(content);
       if (input.base.dir) chmodSync(path.join(input.base.dir, hash), 0o600);
-      Object.defineProperty(files, relative, { value: { sha256: hash, mode: stat.mode & 0o777 }, enumerable: true, writable: true, configurable: true });
+      Object.defineProperty(files, relative, { value: { sha256: hash, mode }, enumerable: true, writable: true, configurable: true });
     } finally { if (descriptor !== undefined) closeSync(descriptor); }
   };
   const walk = (directory: string, prefix: string) => {
@@ -79,7 +85,19 @@ export function restoreFiles(input: { before: FrozenFiles; after: FrozenFiles; b
     const absolute = path.join(input.after.root, file);
     if (!contained(input.roots, absolute) || !validRelative(file)) throw new Error("Restore path leaves its admitted roots.");
     const current = existsSync(absolute) && lstatSync(absolute).isFile() && !lstatSync(absolute).isSymbolicLink() ? readFileSync(absolute) : null;
-    if (current === null || sha256(current) !== input.after.files[file]!.sha256) (input.write ?? writeAtomic)(absolute, content);
-    chmodSync(absolute, input.after.files[file]!.mode);
+    const target = input.after.files[file]!, changed = current === null || sha256(current) !== target.sha256;
+    if (process.platform === "win32" && target.mode !== 0o666 && target.mode !== 0o444) {
+      if (!changed && input.before.files[file]?.mode === target.mode) continue;
+      if (changed && input.write) input.write(absolute, content);
+      else replaceWindowsReviewedFile(absolute, content, target.mode);
+    } else if (process.platform === "win32" && input.before.files[file] && (input.before.files[file]!.mode & 0o077) === 0) {
+      // Undo a managed ACL even when installation changed only the mode.
+      // Refuse to restore through an unsafe inherited ACL.
+      replaceWindowsPrivateFile(absolute, content);
+      chmodSync(absolute, target.mode);
+    } else {
+      if (changed) (input.write ?? writeAtomic)(absolute, content);
+      chmodSync(absolute, target.mode);
+    }
   }
 }

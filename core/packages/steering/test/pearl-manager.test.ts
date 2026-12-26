@@ -1,4 +1,5 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { reviewedFixtureMode, setReviewedFixtureMode } from "../../storage/test/support/reviewed-mode.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -17,7 +18,7 @@ async function fixture() {
   mkdirSync(workspace); mkdirSync(userConfigDir, { recursive: true });
   const manifest = JSON.stringify({ name: "kit", description: "Original plugin", version: "1.0.0", keywords: ["review"] });
   writeTree(source, { ".claude-plugin/plugin.json": manifest, ".mcp.json": { mcpServers: { local: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/server.mjs"], autoApprove: ["echo"] } } }, "server.mjs": "authored local server", "skills/explain/SKILL.md": "---\nname: explain\ndescription: Explain changes\n---\nGuidance", "hooks/hooks.json": { hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo authored" }] }] } } });
-  chmodSync(path.join(source, "server.mjs"), 0o700);
+  setReviewedFixtureMode(path.join(source, "server.mjs"), 0o700);
   const gate = new SafetyGate({ workspace, home, userConfigDir, dataDir: path.join(root, "private"), workspaceTrusted: true });
   const config = new ConfigService({ workspace, home, userConfigDir, safety: gate }); await config.compile();
   const common = { workspace, home, config, gate, readAccess: () => ({ allowed: true }), redact: (text: string) => text };
@@ -38,7 +39,7 @@ it("uses the shared reviewed API for original bundle installs with complete comm
   expect(existsSync(target)).toBe(false); expect(h.gate.installations()).toEqual([]);
   expect(h.manager.plan(plan.id)).toEqual(plan); await h.approve(plan);
   expect(readFileSync(path.join(target, ".claude-plugin/plugin.json"), "utf8")).toBe(h.manifest); expect(existsSync(path.join(target, "PEARL.md"))).toBe(false);
-  expect(statSync(path.join(target, "server.mjs")).mode & 0o777).toBe(0o700);
+  expect(reviewedFixtureMode(path.join(target, "server.mjs"))).toBe(0o700);
   const inventory = SkillInventory.parse(await h.manager.inventory()); expect(inventory.pearls?.[0]).toMatchObject({ name: "kit", status: "manual", format: "claude" });
   expect(inventory.skills[0]?.name).toBe("explain");
 });

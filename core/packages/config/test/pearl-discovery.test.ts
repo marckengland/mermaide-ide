@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { setReviewedFixtureMode } from "../../storage/test/support/reviewed-mode.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -52,5 +53,5 @@ it("applies read exclusions before reading a Pearl resource and binds executable
   denied = false; await service.compile();
   const review = gate.reviews().find(entry => entry.kind === "pearl")!; await gate.approve(review.reviewId, review.reviewHash);
   const item = (await service.compile()).effective.find(entry => entry.kind === "pearl")!;
-  chmodSync(path.join(root, "resource.txt"), 0o700); expect(gate.isApproved(item)).toBe(false);
+  setReviewedFixtureMode(path.join(root, "resource.txt"), 0o700); expect(gate.isApproved(item)).toBe(false);
 });

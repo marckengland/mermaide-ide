@@ -2,6 +2,7 @@ import { constants, closeSync, fstatSync, lstatSync, openSync, readSync, readdir
 import { createHash } from "node:crypto";
 import path from "node:path";
 import type { SkillSource, SkillSourceRequest } from "@mermaide/protocol";
+import { reviewedFileMode } from "@mermaide/config";
 
 export interface PreparedSkillSource { readonly source: SkillSource; readonly files: Record<string, string>; readonly identity: string }
 export interface SkillSourceOptions {
@@ -77,10 +78,12 @@ async function loadSourceTree(request: SkillSourceRequest, options: PearlSourceO
         try {
           fd = openSync(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
           const before = fstatSync(fd), buffer = Buffer.alloc(stat.size + 1); let length = 0;
+          const mode = pearl ? reviewedFileMode(fd, before.mode) : before.mode & 0o777;
           while (length < buffer.length) { const read = readSync(fd, buffer, length, buffer.length - length, null); if (read === 0) break; length += read; }
           const content = buffer.subarray(0, length), after = fstatSync(fd);
           if (before.ino !== stat.ino || before.dev !== stat.dev || before.size !== stat.size || before.mode !== stat.mode || before.mode !== after.mode || before.ctimeMs !== stat.ctimeMs || before.mtimeMs !== stat.mtimeMs || before.ctimeMs !== after.ctimeMs || before.mtimeMs !== after.mtimeMs || content.length !== stat.size || realpathSync(absolute) !== absolute || !options.readAccess(absolute).allowed) throw new Error("The skill source changed during inspection.");
-          add(relative, content, before.mode & 0o777);
+          if (pearl && mode !== reviewedFileMode(fd, after.mode)) throw new Error("The Pearl source permissions changed during inspection.");
+          add(relative, content, mode);
         } finally { if (fd !== undefined) closeSync(fd); }
       }
     };

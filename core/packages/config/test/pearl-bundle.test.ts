@@ -31,6 +31,13 @@ it("reads the portable fixed layout with single-pass variables and literal secre
   expect(nested.servers[0]?.config.args).toEqual([path.join(root, "${PLUGIN_DATA}")]);
 });
 
+it("uses native separators only for known leading path arguments and preserves literal values", () => {
+  const args = ["${PLUGIN_ROOT}/bin/run", "https://example.test/a/b", "${UNKNOWN}/a/b", "--literal=a/b"];
+  const files = { "plugin.json": portableManifest, "mcp.json": portableMcp({ local: { type: "stdio", command: "node", args, env: { LITERAL: "a/b" } } }) };
+  const bundle = config.parsePearlBundle(files, options);
+  expect(bundle.servers[0]?.config).toMatchObject({ args: [path.join(root, "bin/run"), ...args.slice(1)], env: { LITERAL: "a/b" } });
+});
+
 it("keeps valid portable components when separate server entries or future fields are invalid", () => {
   expect(config).toHaveProperty("parsePearlBundle");
   const files = { "plugin.json": JSON.stringify({ $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", name: "portable", version: "not-semver", homepage: "not-a-url", futureField: true }), "mcp.json": portableMcp({ valid: { type: "stdio", command: "node" }, escaping: { type: "stdio", command: "../outside" }, badCwd: { type: "stdio", command: "node", cwd: "${PLUGIN_DATA}/../escape" }, mixed: { type: "stdio", command: "node", url: "https://example.test" }, insecure: { type: "streamable-http", url: "http://example.test/mcp" }, duplicateHeaders: { type: "streamable-http", url: "https://example.test/mcp", headers: { "X-Test": "a", "x-test": "b" } } }), "skills/review/SKILL.md": skill };

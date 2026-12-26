@@ -93,15 +93,17 @@ export function recoverReviewedConfigTransaction(gate: SafetyGate): void {
   }
   const currentLock = lockHash(pending.lockFile);
   if (currentLock !== pending.beforeLockHash && currentLock !== pending.afterLockHash) throw new Error("External lock edits conflict with rollback; items remain quarantined.");
-  restoreFiles({ before: pending.after, after: pending.before, base: gate.base, roots: gate.roots });
+  restoreFiles({ before: current, after: pending.before, base: gate.base, roots: gate.roots });
+  const restored = snapshotFiles({ root: pending.before.root, paths, roots: gate.roots, base: gate.base });
+  if (!same(restored.files, pending.before.files)) throw new Error("Configuration rollback validation failed; items remain quarantined.");
   if (beforeLock) writeAtomic(pending.lockFile, beforeLock); else if (existsSync(pending.lockFile)) unlinkSync(pending.lockFile);
   gate.restoreStateSnapshot(state.toString("utf8")); releaseOwnedLock(pending); unlinkSync(file); if (existsSync(guardFile(gate, pending))) unlinkSync(guardFile(gate, pending)); recoverOrphanGuards(gate);
 }
 
 export class ReviewedConfigTransactions {
-  readonly #gate: SafetyGate; readonly #mermaideRoot: string; readonly #write: (file: string, content: Buffer) => void;
+  readonly #gate: SafetyGate; readonly #mermaideRoot: string; readonly #write: ((file: string, content: Buffer) => void) | undefined;
   constructor(options: { readonly gate: SafetyGate; readonly mermaideRoot: string; readonly write?: (file: string, content: Buffer) => void }) {
-    this.#gate = options.gate; this.#mermaideRoot = canonicalPath(options.mermaideRoot); this.#write = options.write ?? writeAtomic;
+    this.#gate = options.gate; this.#mermaideRoot = canonicalPath(options.mermaideRoot); this.#write = options.write;
     recoverReviewedConfigTransaction(this.#gate);
   }
   get(planId: string): ReviewedConfigPlan {
@@ -128,7 +130,10 @@ export class ReviewedConfigTransactions {
       const value = input.files[file]; if (value === null) continue;
       const content = Buffer.isBuffer(value) ? value : Buffer.from(value!);
       if (content.length > 1_048_576) throw new Error("A configuration file exceeds the staged byte limit.");
-      Object.defineProperty(afterFiles, file, { value: { sha256: this.#gate.base.put(content), mode: input.modes?.[file] ?? before.files[file]?.mode ?? 0o644 }, enumerable: true, writable: true, configurable: true });
+      const requested = input.modes && Object.hasOwn(input.modes, file) ? input.modes[file] : undefined;
+      const mode = requested ?? before.files[file]?.mode ?? (process.platform === "win32" ? 0o600 : 0o644);
+      if (process.platform === "win32" && ![0o400, 0o500, 0o600, 0o700, 0o444, 0o666].includes(mode)) throw new Error("Unsupported Windows reviewed file mode.");
+      Object.defineProperty(afterFiles, file, { value: { sha256: this.#gate.base.put(content), mode }, enumerable: true, writable: true, configurable: true });
     }
     const after: FrozenFiles = { root: targetRoot, exists: true, files: afterFiles };
     if (this.#gate.changes(before, after).length > 500) throw new Error("The configuration diff exceeds the review limit.");
@@ -185,7 +190,7 @@ export class ReviewedConfigTransactions {
       durableWrite(pendingFile(this.#gate.dataDir), pending);
       // Recheck after taking the shared lock, before the first target mutation.
       if (lockHash(lockFile) !== plan.beforeLockHash || !same(this.#gate.freeze(plan.targetRoot, plan.ownedTree ? undefined : [...new Set([...Object.keys(plan.before.files), ...Object.keys(plan.after.files)])]), plan.before)) throw new Error("Configuration inputs changed while acquiring the write guard.");
-      restoreFiles({ before: plan.before, after: plan.after, base: this.#gate.base, roots: this.#gate.roots, write: this.#write });
+      restoreFiles({ before: plan.before, after: plan.after, base: this.#gate.base, roots: this.#gate.roots, ...(this.#write ? { write: this.#write } : {}) });
       writeLockEntries({ mermaideRoot: plan.mermaideRoot, replaces: (entry) => entry.id === `reviewed:${plan.id}`, entries: [planLockEntry(plan)] });
       if (plan.kind === "skill" || plan.kind === "pearl") {
         const at = new Date().toISOString(), versionId = fingerprint({ source: plan.source, activation: plan.activation, snapshot: plan.after });

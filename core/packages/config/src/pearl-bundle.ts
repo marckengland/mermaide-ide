@@ -77,6 +77,13 @@ export function parsePearlBundle(files: Readonly<Record<string, string | Buffer>
   const description = typeof metadata.description === "string" && metadata.description ? metadata.description : `Plugin ${name}`;
   if (description.length > 2000) throw new Error("The Pearl description exceeds the client limit.");
   const variables: Record<string, string> = format === "agent-plugin" ? { PLUGIN_ROOT: root, PLUGIN_DATA: dataRoot } : format === "claude" ? { CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: dataRoot, CLAUDE_PROJECT_DIR: workspace } : {};
+  // Only a leading, known path variable makes an argument a native path.
+  // Leave arbitrary arguments, environment values and unknown variables literal.
+  const expandArgument = (value: string) => {
+    const prefix = /^\$\{([^}]+)\}\//.exec(value);
+    if (path.sep === "\\" && prefix && Object.hasOwn(variables, prefix[1]!)) value = value.replaceAll("/", path.sep);
+    return expand(value, variables);
+  };
   const environment = (value: unknown): Record<string, string> => {
     const supplied = value === undefined ? {} : stringMap(value);
     const reserved = Object.keys(variables), entries = Object.entries(supplied).filter(([key]) => !reserved.some(name => process.platform === "win32" ? name.toLowerCase() === key.toLowerCase() : name === key));
@@ -101,7 +108,7 @@ export function parsePearlBundle(files: Readonly<Record<string, string | Buffer>
           if (!(entry.cwd.startsWith("./") || entry.cwd === "${PLUGIN_ROOT}" || entry.cwd.startsWith("${PLUGIN_ROOT}/") || entry.cwd === "${PLUGIN_DATA}" || entry.cwd.startsWith("${PLUGIN_DATA}/"))) throw new Error(`Invalid cwd form for ${serverName}.`);
           cwd = path.resolve(root, expand(entry.cwd, variables)); if (!inside(base, cwd)) throw new Error(`The cwd for ${serverName} escapes its admitted root.`);
         }
-        config = { command, args: entry.args === undefined ? [] : strings(entry.args).map(value => expand(value, variables)), env: environment(entry.env) };
+        config = { command, args: entry.args === undefined ? [] : strings(entry.args).map(expandArgument), env: environment(entry.env) };
       } else if (entry.type === "streamable-http" || entry.type === "sse") {
         if (Object.keys(entry).some(key => !["type", "url", "headers"].includes(key)) || typeof entry.url !== "string") throw new Error(`Invalid remote fields for ${serverName}.`);
         const url = new URL(entry.url), host = url.hostname.replace(/^\[|\]$/g, "");
@@ -114,8 +121,8 @@ export function parsePearlBundle(files: Readonly<Record<string, string | Buffer>
     } else {
       config = { ...entry };
       if (format === "claude") {
-        if (typeof config.command === "string") config.command = expand(config.command, variables);
-        if (config.args !== undefined) config.args = strings(config.args).map(value => expand(value, variables));
+        if (typeof config.command === "string") config.command = expandArgument(config.command);
+        if (config.args !== undefined) config.args = strings(config.args).map(expandArgument);
         if (config.command !== undefined) config.env = environment(config.env);
         if (config.type === "http" || config.type === "sse") { config.transport = config.type; delete config.type; }
       }

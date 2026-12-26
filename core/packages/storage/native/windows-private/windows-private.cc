@@ -5,6 +5,7 @@
 #include <aclapi.h>
 #include <sddl.h>
 #include <node_api.h>
+#include <uv.h>
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -85,7 +86,7 @@ bool refused(std::string* diagnostic, const char* condition, DWORD error = ERROR
 
 // Storage may inherit the standard profile grants to SYSTEM and Administrators.
 // A named pipe uses a stricter DACL and requires the exact user's owner and grant.
-bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly = true, std::string* diagnostic = nullptr) {
+bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly = true, std::string* diagnostic = nullptr, int* reviewedMode = nullptr) {
   PSID owner = nullptr;
   PACL acl = nullptr;
   PSECURITY_DESCRIPTOR raw = nullptr;
@@ -112,6 +113,13 @@ bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly
     PSID sid = const_cast<DWORD*>(&ace->SidStart);
     if (!IsValidSid(sid)) return refused(diagnostic, "Invalid access entry identity");
     const bool user = equalSid(sid, self);
+    // Only our exact protected, owner-only grant represents reviewed executable
+    // intent. Inherited FullControl on an ordinary checkout is not an opt-in.
+    if (reviewedMode && own && user && (control & SE_DACL_PROTECTED) && acl->AceCount == 1 && header->AceFlags == 0) {
+      constexpr DWORD rw = FILE_GENERIC_READ | FILE_GENERIC_WRITE | DELETE;
+      if (ace->Mask == rw) *reviewedMode = 0600;
+      if (ace->Mask == (rw | FILE_EXECUTE)) *reviewedMode = 0700;
+    }
     const bool inheritOnly = (header->AceFlags & INHERIT_ONLY_ACE) != 0;
     if (pipe && (!user || header->AceFlags != 0)) return refused(diagnostic, "Unexpected pipe access entry");
     const bool trusted = user || (!pipe && (IsWellKnownSid(sid, WinLocalSystemSid) || IsWellKnownSid(sid, WinBuiltinAdministratorsSid) || (inheritOnly && IsWellKnownSid(sid, WinCreatorOwnerSid))));
@@ -344,6 +352,66 @@ napi_value verify(napi_env env, napi_callback_info info) {
   catch (...) { return fail(env, "Windows storage ACL verification failed."); }
   napi_value result; napi_get_undefined(env, &result); return result;
 }
+// Read permissions from the descriptor used to read the bytes. Do not reopen
+// by name or close the handle borrowed from Node.
+napi_value reviewedMode(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value argv[1]; int32_t fd = -1;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1 ||
+      napi_get_value_int32(env, argv[0], &fd) != napi_ok || fd < 0) return fail(env, "Invalid reviewed file descriptor.");
+  try {
+    HANDLE file = uv_get_osfhandle(fd);
+    BY_HANDLE_FILE_INFORMATION details{};
+    DWORD flags = 0;
+    Identity self;
+    int mode = 0666; // Ordinary, unmanaged Windows file.
+    if (file == INVALID_HANDLE_VALUE || GetFileType(file) != FILE_TYPE_DISK ||
+        !GetFileInformationByHandle(file, &details) || details.nNumberOfLinks != 1 ||
+        (details.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+        !GetVolumeInformationByHandleW(file, nullptr, 0, nullptr, nullptr, &flags, nullptr, 0) ||
+        !(flags & FILE_PERSISTENT_ACLS) || !identity(GetCurrentProcess(), self) ||
+        !privateAcl(file, self, false, false, nullptr, &mode)) return fail(env, "Unsafe reviewed file identity or ACL.");
+    if (details.dwFileAttributes & FILE_ATTRIBUTE_READONLY) mode &= ~0222;
+    napi_value result; napi_create_int32(env, mode, &result); return result;
+  } catch (...) { return fail(env, "Could not inspect the reviewed file ACL."); }
+}
+
+// A new sibling gets its final protected ACL at creation, before any reviewed
+// bytes are written. Never edit the permissions of an existing destination.
+napi_value createReviewedFile(napi_env env, napi_callback_info info) {
+  size_t argc = 3; napi_value argv[3]; std::wstring path; bool executable = false;
+  void* bytes = nullptr; size_t length = 0;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 3 ||
+      !wideArg(env, argv[0], path) || napi_get_value_bool(env, argv[1], &executable) != napi_ok ||
+      napi_get_buffer_info(env, argv[2], &bytes, &length) != napi_ok || length > 1048576) return fail(env, "Invalid reviewed file.");
+  try {
+    const auto separator = path.find_last_of(L'\\');
+    if (separator == std::wstring::npos || separator < 3 || path.find(L':', 2) != std::wstring::npos ||
+        !privatePath(path.substr(0, separator), true, false)) return fail(env, "Unsafe reviewed file parent.");
+    Identity self;
+    LPWSTR sid = nullptr;
+    if (!identity(GetCurrentProcess(), self) || !ConvertSidToStringSidW(self.sid.data(), &sid)) return fail(env, "Could not identify the reviewed file owner.");
+    Local sidMemory(sid);
+    const std::wstring sddl = std::wstring(L"O:") + sid + L"D:P(A;;FRFWSD" + (executable ? L"FX" : L"") + L";;;" + sid + L")";
+    PSECURITY_DESCRIPTOR raw = nullptr;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &raw, nullptr)) return fail(env, "Could not create the reviewed file ACL.");
+    Local descriptor(raw);
+    SECURITY_ATTRIBUTES attributes{sizeof(SECURITY_ATTRIBUTES), raw, FALSE};
+    Handle file(CreateFileW((L"\\\\?\\" + path).c_str(), GENERIC_WRITE | READ_CONTROL | DELETE, 0,
+        &attributes, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!file) return fail(env, "Could not create the reviewed file.");
+    int mode = 0;
+    DWORD written = 0;
+    if (!privateAcl(file.value, self, false, true, nullptr, &mode) || mode != (executable ? 0700 : 0600) ||
+        (length && (!WriteFile(file.value, bytes, static_cast<DWORD>(length), &written, nullptr) || written != length)) ||
+        !FlushFileBuffers(file.value)) {
+      FILE_DISPOSITION_INFO remove{TRUE};
+      SetFileInformationByHandle(file.value, FileDispositionInfo, &remove, sizeof(remove));
+      return fail(env, "Could not verify or write the reviewed file.");
+    }
+  } catch (...) { return fail(env, "Could not write the reviewed file."); }
+  napi_value result; napi_get_undefined(env, &result); return result;
+}
+
 // New directories receive a protected inheritable DACL rather than relying on
 // the default token DACL. The caller verifies every existing parent before use.
 napi_value createDirectory(napi_env env, napi_callback_info info) {
@@ -481,6 +549,8 @@ napi_value request(napi_env env, napi_callback_info info) {
 NAPI_MODULE_INIT() {
   napi_property_descriptor properties[] = {
     {"verifyPath", nullptr, verify, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"reviewedMode", nullptr, reviewedMode, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"createReviewedFile", nullptr, createReviewedFile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"createDirectory", nullptr, createDirectory, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"replaceReadonlyFile", nullptr, replaceReadonlyFile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"startBroker", nullptr, start, nullptr, nullptr, nullptr, napi_default, nullptr},

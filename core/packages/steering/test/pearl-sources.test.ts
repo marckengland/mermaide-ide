@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { setReviewedFixtureMode } from "../../storage/test/support/reviewed-mode.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -13,7 +14,7 @@ const options = { readAccess: () => ({ allowed: true }) };
 it.each(["PEARL.md", "plugin.json", ".claude-plugin/plugin.json"])("freezes original %s resources and executable intent without writing or running them", async (manifest) => {
   const dir = root(); mkdirSync(path.dirname(path.join(dir, manifest)), { recursive: true });
   writeFileSync(path.join(dir, manifest), "original manifest");
-  writeFileSync(path.join(dir, "server"), Buffer.from([0, 255, 128, 1])); chmodSync(path.join(dir, "server"), 0o751);
+  writeFileSync(path.join(dir, "server"), Buffer.from([0, 255, 128, 1])); setReviewedFixtureMode(path.join(dir, "server"), 0o751);
   writeFileSync(path.join(dir, "__proto__"), "ordinary resource");
   const before = readdirSync(dir), request = { kind: "folder" as const, location: dir };
   const first = await loadPearlSource(request, options);
@@ -21,7 +22,7 @@ it.each(["PEARL.md", "plugin.json", ".claude-plugin/plugin.json"])("freezes orig
   expect(first.files.server).toEqual(Buffer.from([0, 255, 128, 1]));
   expect(first.modes.server).toBe(0o700); expect(first.modes[manifest]).toBe(0o600);
   expect(readFileSync(path.join(dir, manifest), "utf8")).toBe("original manifest"); expect(readdirSync(dir)).toEqual(before);
-  chmodSync(path.join(dir, "server"), 0o600);
+  setReviewedFixtureMode(path.join(dir, "server"), 0o600);
   expect((await loadPearlSource(request, options)).identity).not.toBe(first.identity);
   writeFileSync(path.join(dir, "server"), "changed");
   expect((await loadPearlSource(request, options)).source.sha256).not.toBe(first.source.sha256);

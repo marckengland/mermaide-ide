@@ -1,8 +1,12 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { reviewedFixtureMode, setReviewedFixtureMode } from "../../storage/test/support/reviewed-mode.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, it } from "vitest";
 import * as config from "../src/index.ts";
+import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "../../storage/test/support/windows-acl.ts";
+import { verifyWindowsPrivatePath } from "../../storage/src/windows-privacy.ts";
 
 const directories: string[] = [];
 afterEach(() => directories.splice(0).forEach(directory => rmSync(directory, { recursive: true, force: true })));
@@ -33,6 +37,46 @@ it.each(["__proto__", "constructor"])("binds the %s resource to preview, deletio
 const native = "---\nname: kit\ndescription: Test helpers\nkeywords: [test]\n---\nUse owned helpers.";
 const script = "process.stdin.resume();\n";
 
+it.runIf(process.platform === "win32")("grants Windows execute access only to the reviewed script and only for its owner", async () => {
+  const h = fixture();
+  const plan = await h.transactions.prepare({ ...h.request, files: { "PEARL.md": native, "server.mjs": script }, modes: { "PEARL.md": 0o600, "server.mjs": 0o700 } });
+  await h.apply(plan);
+  // Inspect the OS grants independently of the native binding's mode decoder.
+  const inspect = `
+    $ErrorActionPreference = 'Stop'
+    $sid = [System.Security.Principal.SecurityIdentifier]
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+    foreach ($file in 'PEARL.md','server.mjs') {
+      $acl = Get-Acl -LiteralPath $file
+      $rules = $acl.GetAccessRules($true, $true, $sid)
+      if (!$acl.AreAccessRulesProtected -or $acl.GetOwner($sid) -ne $user -or $rules.Count -ne 1 -or
+          $rules[0].IdentityReference -ne $user -or $rules[0].AccessControlType -ne 'Allow' -or $rules[0].IsInherited) { throw 'Unexpected reviewed ACL' }
+      [bool]($rules[0].FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::ExecuteFile)
+    }`;
+  const shell = path.join(process.env.SystemRoot!, "System32/WindowsPowerShell/v1.0/powershell.exe");
+  const actual = execFileSync(shell, ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(inspect, "utf16le").toString("base64")], { cwd: h.targetRoot, encoding: "utf8", windowsHide: true, timeout: 2000 });
+  expect(actual.trim().split(/\r?\n/)).toEqual(["False", "True"]);
+});
+
+it.runIf(process.platform === "win32")("withdraws Windows Pearl approval and refuses stale apply when only the protected ACL changes", async () => {
+  const h = fixture(), file = path.join(h.targetRoot, "PEARL.md");
+  const plan = await h.transactions.prepare({ ...h.request, files: { "PEARL.md": native } });
+  expect(plan.after.files["PEARL.md"]?.mode).toBe(0o600);
+  await h.apply(plan);
+  const item: config.ConfigItem = { kind: "pearl", id: "pearl:kit", scope: "workspace", source: { connector: "mermaide", path: file }, data: {} };
+  verifyWindowsPrivatePath(file, false);
+  expect(h.gate.isApproved(item)).toBe(true);
+  const update = await h.transactions.prepare({ ...h.request, operation: "update", files: { "PEARL.md": native + "\nUpdated." } });
+  grantWindowsReadToEveryone(file);
+  try {
+    expect(() => verifyWindowsPrivatePath(file, false)).toThrow(/ACL/);
+    expect(h.gate.isApproved(item)).toBe(false);
+    await expect(h.apply(update)).rejects.toThrow(/changed after review/);
+    expect(readFileSync(file, "utf8")).toBe(native);
+  } finally { revokeWindowsReadFromEveryone(file); }
+  expect(h.gate.isApproved(item)).toBe(true);
+});
+
 it("admits an existing multi-file skill regardless of filesystem enumeration order", async () => {
   const h = fixture(), targetRoot = path.join(h.mermaideRoot, "skills/review");
   const plan = await h.transactions.prepare({ ...h.request, id: "skill:review", kind: "skill", targetRoot, files: { "SKILL.md": "---\nname: review\ndescription: Review work.\n---\nRead references.", "references/guide.md": "Owned reference." } });
@@ -49,12 +93,12 @@ it("reviews safe executable intent before writing and restores the approved file
   expect(plan.after.files["bin/server.mjs"]?.mode).toBe(0o700);
   expect(plan.changes.find(change => change.path === "bin/server.mjs")).toMatchObject({ beforeMode: null, afterMode: 0o700 });
   const installed = await h.apply(plan); expect(installed.installation).not.toBeNull();
-  expect(statSync(path.join(h.targetRoot, "bin/server.mjs")).mode & 0o777).toBe(0o700);
+  expect(reviewedFixtureMode(path.join(h.targetRoot, "bin/server.mjs"))).toBe(0o700);
   const versionId = installed.installation!.versionId;
-  chmodSync(path.join(h.targetRoot, "bin/server.mjs"), 0o600);
+  setReviewedFixtureMode(path.join(h.targetRoot, "bin/server.mjs"), 0o600);
   const restore = await h.transactions.prepareRestore({ id: h.request.id, versionId });
   expect(restore.changes.find(change => change.path === "bin/server.mjs")).toMatchObject({ beforeMode: 0o600, afterMode: 0o700 });
-  await h.apply(restore); expect(readFileSync(path.join(h.targetRoot, "bin/server.mjs"), "utf8")).toBe(script); expect(statSync(path.join(h.targetRoot, "bin/server.mjs")).mode & 0o777).toBe(0o700);
+  await h.apply(restore); expect(readFileSync(path.join(h.targetRoot, "bin/server.mjs"), "utf8")).toBe(script); expect(reviewedFixtureMode(path.join(h.targetRoot, "bin/server.mjs"))).toBe(0o700);
 });
 
 it("installs and admits an original nested Claude manifest and cached resources without adding PEARL.md", async () => {
@@ -91,5 +135,37 @@ it("retains the old tree and executable modes when a later update write fails", 
   const broken = new config.ReviewedConfigTransactions({ gate: h.gate, mermaideRoot: h.mermaideRoot, write: (file, content) => { if (fail && file.endsWith("server.mjs")) { fail = false; throw new Error("Injected update failure"); } mkdirSync(path.dirname(file), { recursive: true }); writeFileSync(file, content); } });
   const update = await broken.prepare({ ...h.request, operation: "update", sourceIdentity: "source-r2", files: { "PEARL.md": native + "\nUpdated.", "bin/server.mjs": "process.exit(0);\n" }, modes: { "PEARL.md": 0o600, "bin/server.mjs": 0o600 } });
   await expect(broken.apply({ planId: update.planId, approvalHash: update.approvalHash, currentSourceIdentity: update.sourceIdentity, reviewed: true })).rejects.toThrow(/Injected update failure/);
-  expect(readFileSync(path.join(h.targetRoot, "PEARL.md"), "utf8")).toBe(native); expect(readFileSync(path.join(h.targetRoot, "bin/server.mjs"), "utf8")).toBe(script); expect(statSync(path.join(h.targetRoot, "bin/server.mjs")).mode & 0o777).toBe(0o700);
+  expect(readFileSync(path.join(h.targetRoot, "PEARL.md"), "utf8")).toBe(native); expect(readFileSync(path.join(h.targetRoot, "bin/server.mjs"), "utf8")).toBe(script); expect(reviewedFixtureMode(path.join(h.targetRoot, "bin/server.mjs"))).toBe(0o700);
+});
+
+it("keeps a conflicting edit quarantined if it races reviewed Pearl rollback", async () => {
+  const h = fixture(), main = path.join(h.targetRoot, "PEARL.md");
+  const initial = await h.transactions.prepare({ ...h.request, files: { "PEARL.md": native, "server.mjs": script } });
+  await h.apply(initial);
+  const lock = readFileSync(path.join(h.mermaideRoot, "lock.json"));
+  const broken = new config.ReviewedConfigTransactions({ gate: h.gate, mermaideRoot: h.mermaideRoot, write: (file, content) => {
+    if (file.endsWith("server.mjs")) { writeFileSync(main, "Concurrent manual edit"); throw new Error("Late failure"); }
+    writeFileSync(file, content);
+  } });
+  const update = await broken.prepare({ ...h.request, operation: "update", sourceIdentity: "source-r2", files: { "PEARL.md": native + "\nUpdated.", "server.mjs": "process.exit(0);" } });
+  await expect(broken.apply({ planId: update.planId, approvalHash: update.approvalHash, currentSourceIdentity: update.sourceIdentity, reviewed: true })).rejects.toThrow(/rollback requires review/);
+  expect(h.gate.canMutate()).toBe(false);
+  expect(() => config.recoverReviewedConfigTransaction(h.gate)).toThrow(/external configuration edits/i);
+  expect(readFileSync(main, "utf8")).toBe("Concurrent manual edit");
+  expect(readFileSync(path.join(h.mermaideRoot, "lock.json"))).toEqual(lock);
+});
+
+it.runIf(process.platform === "win32")("rolls back a Windows ACL-only adoption before clearing the pending checkpoint", async () => {
+  const h = fixture(() => { throw new Error("Failed second write"); });
+  mkdirSync(h.targetRoot, { recursive: true });
+  const main = path.join(h.targetRoot, "PEARL.md");
+  writeFileSync(main, native);
+  const before = h.gate.freeze(h.targetRoot);
+  const plan = await h.transactions.prepare({ ...h.request, replaceManual: true, files: { "PEARL.md": native, "server.mjs": script }, modes: { "PEARL.md": 0o600, "server.mjs": 0o700 } });
+  expect(plan.changes.find(change => change.path === "PEARL.md")).toMatchObject({ beforeMode: 0o666, afterMode: 0o600 });
+  await expect(h.apply(plan)).rejects.toThrow(/Failed second write/);
+  expect(h.gate.freeze(h.targetRoot)).toEqual(before);
+  expect(readFileSync(main, "utf8")).toBe(native);
+  expect(h.gate.canMutate()).toBe(true);
+  expect(existsSync(path.join(h.gate.dataDir, "pending-transaction.json"))).toBe(false);
 });

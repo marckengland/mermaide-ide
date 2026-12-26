@@ -1,10 +1,12 @@
 import { createRequire } from "node:module";
-import { closeSync, lstatSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 
 type NativePrivacy = {
   verifyPath(path: string, directory: boolean, privateOnly: boolean): void;
+  reviewedMode(fd: number): number;
+  createReviewedFile(path: string, executable: boolean, content: Buffer): void;
   createDirectory(path: string): void;
   replaceReadonlyFile(source: string, target: string): void;
   startBroker(name: string, requestSuffix: string, replySuffix: string): unknown;
@@ -110,5 +112,28 @@ export function replaceWindowsPrivateFile(path: string, content: Buffer | string
   try {
     renameSync(temporary, path);
     verifyWindowsPrivatePath(path, false);
+  } finally { rmSync(temporary, { force: true }); }
+}
+
+/** Ordinary Windows files retain their native writable/read-only state.
+ * Reviewed installs use a distinct owner-only ACL with explicit execute intent. */
+export function replaceWindowsReviewedFile(file: string, content: Buffer, mode: number): void {
+  if (![0o400, 0o500, 0o600, 0o700].includes(mode)) throw new Error("Unsupported Windows reviewed file mode.");
+  const target = resolve(file), temporary = `${target}.${randomUUID()}.tmp`;
+  mkdirSync(dirname(target), { recursive: true });
+  const binding = windowsPrivacy();
+  binding.createReviewedFile(temporary, Boolean(mode & 0o100), content);
+  try {
+    if (!(mode & 0o200)) chmodSync(temporary, 0o400);
+    const fd = openSync(temporary, "r");
+    try {
+      if (binding.reviewedMode(fd) !== mode) throw new Error("Windows reviewed file permissions changed before replacement.");
+    } finally { closeSync(fd); }
+    let existing;
+    try { existing = lstatSync(target); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    if (existing) verifyWindowsPrivatePath(target, false, false);
+    if (existing && !(existing.mode & 0o200)) binding.replaceReadonlyFile(temporary, target);
+    else renameSync(temporary, target);
   } finally { rmSync(temporary, { force: true }); }
 }

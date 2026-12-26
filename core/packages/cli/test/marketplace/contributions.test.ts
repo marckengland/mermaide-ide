@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { PromptTemplate } from "@mermaide/protocol";
 import { inspectPackage } from "../../src/packages/format.ts";
@@ -33,7 +34,7 @@ it("projects a Pearl with declared skills and local themes without external reso
  try {
   const original = inspectPackage(h.bytes), pearl = { ...original, manifest: { ...original.manifest, type: "pearl" as const } };
   const result = packageContributions(pearl, "/managed", "/workspace", "/data");
-  expect(result.items.map(item => item.kind)).toEqual(["pearl", "skill"]); expect(result.items[1]?.pearl?.manifest).toBe("/managed/registered/PEARL.md");
+  expect(result.items.map(item => item.kind)).toEqual(["pearl", "skill"]); expect(result.items[1]?.pearl?.manifest).toBe(join("/managed", "registered", "PEARL.md"));
   const theme = { ...original, manifest: { ...original.manifest, type: "theme" as const, contributes: { themes: ["theme.json"] } }, files: [{ path: "theme.json", executable: false, bytes: Buffer.from('{"type":"dark","colors":{"editor.background":"#112233"}}') }] };
   expect(packageContributions(theme, "/managed", "/workspace", "/data").themes).toMatchObject([{ name: "theme" }]);
   theme.files[0]!.bytes = Buffer.from('{"include":"/private/key"}'); expect(() => packageContributions(theme, "/managed", "/workspace", "/data")).toThrow();

@@ -19,6 +19,7 @@ export * from "./model.ts";
 export * from "./modes.ts";
 export * from "./service.ts";
 export * from "./safety-scanner.ts";
+export { reviewedFileMode } from "./safety-files.ts";
 export * from "./safety.ts";
 export * from "./reviewed-transactions.ts";
 export * from "./osv.ts";
