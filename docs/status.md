@@ -1,6 +1,6 @@
 # Development status
 
-Snapshot: **2026-12-25**. Mermaide is pre-v1 and experimental. [v0.1.0-alpha.4](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.4) ships verified unsigned archives for macOS arm64, Linux x64 and Windows x64. Beta readiness remains in progress.
+As of **2026-12-26**, Mermaide is pre-v1 and experimental. [v0.1.0-alpha.4](https://github.com/marckengland/mermaide-ide/releases/tag/v0.1.0-alpha.4) ships verified unsigned archives for macOS arm64, Linux x64 and Windows x64. Beta readiness remains in progress.
 
 The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It keeps dependencies, per-task check results and platform gaps. This page summarizes that record; it does not replace it or turn historical checks into new evidence.
 
@@ -38,6 +38,12 @@ The [task log](../.kiro/specs/mermaide-ide/tasks.md) is the delivery record. It 
 Use the [release blockers](../.kiro/specs/mermaide-ide/tasks.md#release-blockers-and-priority-conflicts) and task prerequisites to choose implementation order. The registry's signed Git index is delivered under task 20.4; the later hosted Marketplace service in group 21 is still planned.
 
 ## Recorded implementation verification
+
+The **shell review fix** at [`025d4a4`](https://github.com/marckengland/mermaide-ide/commit/025d4a4dde4c1cf3fe1707f29d8c2ae1ac887c3d) recovers edits missed by the file watcher, stops queued commands if comparison fails and preserves the original turn checkpoint for undo. The full macOS rerun passed all 20 stages in 35m 28s with 4,526 Core passes (25 skipped), 196 script tests, 1,143 webview assertions, 487 packaged assertions and zero OS keychain loads. The first attempt had one source startup handshake failure. The unchanged test passed in isolation, in normal pre-push and in the full rerun.
+
+The [Windows x64 privacy run](https://github.com/marckengland/mermaide-ide/actions/runs/51889121574) on that revision passed 169 tests and skipped two. Its only failure was bundled startup at 2,270.5 ms against a 2,000 ms budget. The same startup check passed in the [full Windows x64 Core run](https://github.com/marckengland/mermaide-ide/actions/runs/51889128790), which recorded 4,134 passes, 137 failures and 279 skips. Windows Git hooks remain disabled.
+
+The [first Windows packaged run](https://github.com/marckengland/mermaide-ide/actions/runs/51889136081/attempts/1) passed 207 assertions and failed four. Both CLI export checks passed on the [unchanged retry](https://github.com/marckengland/mermaide-ide/actions/runs/51889136081/attempts/2), bringing it to 209 passes and two failures. Both runs passed Quick Fix, private pipe authentication and the hook and plugin refusal checks. Both failed reviewed Pearl installation and activation. No archive was produced.
 
 The **2026-12-25 public alpha.3 release** verified `0b9bb40e41faac25481dc1b4d47d5d3e75224469`. The full macOS gate passed 20/20 steps, 4,511 Core tests (16 existing skips), 193 script tests and 487 packaged assertions. The [native Linux x64 run](https://github.com/marckengland/mermaide-ide/actions/runs/51727886427) passed 477 full packaged assertions including daemon lifecycle, crash recovery and SSH reconnect. The [Windows x64 run](https://github.com/marckengland/mermaide-ide/actions/runs/51727886410) passed 14 startup assertions including Core restart, extension installation and network checks. All three unsigned archives passed the packaging edit gate, independent SHA-256, architecture, bundled payload and license-notice verification. The uploaded files matched the verified digests. See the [public alpha.3 evidence in the task log](../.kiro/specs/mermaide-ide/tasks.md#public-alpha3-evidence-2026-12-25).
 
