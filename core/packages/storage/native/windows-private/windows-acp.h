@@ -85,29 +85,68 @@ bool acpGrant(const std::wstring& path, bool directory, bool writable, const std
   return true;
 }
 
-bool verifiedOfflineProcess(HANDLE process, PSID sid, HANDLE job) {
+// Query the suspended child's effective access. Each descriptor grants the
+// same bit to Everyone on the user side. Only the package-side grant changes.
+// An API error must never count as a successful denial.
+bool acpAccess(HANDLE token, const std::wstring& principal, bool expected) {
+  const std::wstring sddl = L"O:SYG:SYD:P(A;;0x1;;;WD)(A;;0x1;;;" + principal + L")";
+  PSECURITY_DESCRIPTOR raw = nullptr;
+  if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &raw, nullptr)) return false;
+  Local descriptor(raw);
+  GENERIC_MAPPING mapping{FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_GENERIC_EXECUTE, FILE_ALL_ACCESS};
+  alignas(PRIVILEGE_SET) unsigned char buffer[4096]{};
+  DWORD bytes = sizeof(buffer), granted = 0;
+  BOOL allowed = FALSE;
+  if (!AccessCheck(raw, token, FILE_READ_DATA, &mapping, reinterpret_cast<PRIVILEGE_SET*>(buffer),
+                   &bytes, &granted, &allowed)) return false;
+  return expected ? allowed && granted == FILE_READ_DATA : !allowed && granted == 0;
+}
+
+bool verifyPackageAccess(HANDLE token, const std::wstring& package, std::string* diagnostic) {
+  // Some Windows builds reject token class 46 in user mode. Never accept
+  // an explicit negative result or infer isolation from that error. Require
+  // independent positive and negative controls against the real token on every build.
+  DWORD size = 0, flag = 0;
+  if (GetTokenInformation(token, TokenIsLessPrivilegedAppContainer, &flag, sizeof(flag), &size)) {
+    if (size != sizeof(flag) || flag != 1) return refused(diagnostic, "ACP container opt out");
+  } else if (GetLastError() != ERROR_INVALID_PARAMETER) return refused(diagnostic, "ACP container query", GetLastError());
+  HANDLE copy = nullptr;
+  if (!DuplicateToken(token, SecurityIdentification, &copy)) return refused(diagnostic, "ACP token copy", GetLastError());
+  Handle inspection(copy);
+  if (!acpAccess(copy, package, true)) return refused(diagnostic, "ACP private grant");
+  if (!acpAccess(copy, L"S-1-15-2-2", true)) return refused(diagnostic, "ACP restricted grant");
+  if (!acpAccess(copy, L"S-1-15-2-1", false)) return refused(diagnostic, "ACP broad grant");
+  return true;
+}
+
+bool verifiedOfflineProcess(HANDLE process, PSID sid, const std::wstring& package, HANDLE job, std::string* diagnostic) {
   BOOL member = FALSE;
-  if (!IsProcessInJob(process, job, &member) || !member) return false;
+  if (!IsProcessInJob(process, job, &member) || !member) return refused(diagnostic, "ACP job membership");
   HANDLE raw = nullptr;
-  if (!OpenProcessToken(process, TOKEN_QUERY, &raw)) return false;
+  if (!OpenProcessToken(process, TOKEN_QUERY | TOKEN_DUPLICATE, &raw)) return refused(diagnostic, "ACP token", GetLastError());
   Handle token(raw);
   DWORD size = 0, flag = 0;
-  for (const auto kind : {TokenIsAppContainer, TokenIsLessPrivilegedAppContainer}) {
-    if (!GetTokenInformation(token.value, kind, &flag, sizeof(flag), &size) || flag != 1) return false;
-  }
+  if (!GetTokenInformation(token.value, TokenIsAppContainer, &flag, sizeof(flag), &size) || flag != 1)
+    return refused(diagnostic, "ACP app container");
   alignas(TOKEN_GROUPS) unsigned char buffer[4096]{};
-  if (!GetTokenInformation(token.value, TokenAppContainerSid, buffer, sizeof(buffer), &size)) return false;
+  if (!GetTokenInformation(token.value, TokenAppContainerSid, buffer, sizeof(buffer), &size))
+    return refused(diagnostic, "ACP package query", GetLastError());
   PSID actual = reinterpret_cast<TOKEN_APPCONTAINER_INFORMATION*>(buffer)->TokenAppContainer;
-  if (!actual || !EqualSid(actual, sid)) return false;
+  if (!actual || !EqualSid(actual, sid)) return refused(diagnostic, "ACP package mismatch");
   if (!GetTokenInformation(token.value, TokenCapabilities, buffer, sizeof(buffer), &size) ||
-      reinterpret_cast<TOKEN_GROUPS*>(buffer)->GroupCount != 0) return false;
-  if (!GetTokenInformation(token.value, TokenIntegrityLevel, buffer, sizeof(buffer), &size)) return false;
+      reinterpret_cast<TOKEN_GROUPS*>(buffer)->GroupCount != 0) return refused(diagnostic, "ACP capabilities");
+  if (!GetTokenInformation(token.value, TokenIntegrityLevel, buffer, sizeof(buffer), &size))
+    return refused(diagnostic, "ACP integrity query", GetLastError());
   PSID integrity = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer)->Label.Sid;
   if (!integrity || !IsValidSid(integrity) || !*GetSidSubAuthorityCount(integrity) ||
-      *GetSidSubAuthority(integrity, *GetSidSubAuthorityCount(integrity) - 1) > SECURITY_MANDATORY_LOW_RID) return false;
+      *GetSidSubAuthority(integrity, *GetSidSubAuthorityCount(integrity) - 1) > SECURITY_MANDATORY_LOW_RID)
+    return refused(diagnostic, "ACP integrity");
+  if (!verifyPackageAccess(token.value, package, diagnostic)) return false;
   PROCESS_MITIGATION_CHILD_PROCESS_POLICY children{};
-  return GetProcessMitigationPolicy(process, ProcessChildProcessPolicy, &children, sizeof(children)) &&
-    children.NoChildProcessCreation && !children.AllowSecureProcessCreation;
+  if (!GetProcessMitigationPolicy(process, ProcessChildProcessPolicy, &children, sizeof(children)))
+    return refused(diagnostic, "ACP child query", GetLastError());
+  if (!children.NoChildProcessCreation || children.AllowSecureProcessCreation) return refused(diagnostic, "ACP child policy");
+  return true;
 }
 
 bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnostic) {
@@ -200,7 +239,7 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
       env.data(), work.c_str(), &startup.StartupInfo, &pi)) return refused(diagnostic, "ACP process", GetLastError());
   Handle process(pi.hProcess), thread(pi.hThread);
   // Atomically job-bound at creation. Every error closes the only job handle.
-  if (!verifiedOfflineProcess(process.value, package.value, job.value)) return refused(diagnostic, "ACP token or child policy", GetLastError());
+  if (!verifiedOfflineProcess(process.value, package.value, packageText, job.value, diagnostic)) return false;
   if (WaitForSingleObject(owner.value, 0) != WAIT_TIMEOUT || ResumeThread(thread.value) != 1)
     return refused(diagnostic, "ACP resume", GetLastError());
   HANDLE waits[] = {process.value, owner.value};
