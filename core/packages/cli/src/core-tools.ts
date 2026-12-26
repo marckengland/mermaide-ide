@@ -60,6 +60,7 @@ export function coreTools(input: CoreToolsInput): CoreTools {
   if (exclusion) watcher.onChange(() => exclusion.invalidate());
   // Search leaves out files the policy wouldn't let the agent read (`.env*`, keys; R10.3).
   const readDenied = (file: string) => input.permissions.evaluate({ kind: "read", target: file }).decision === "deny";
+  const canReportEdit = (file: string) => !exclusion?.excluded(file).excluded && !readDenied(file);
   const timeout = Number.parseInt(env.MERMAIDE_SHELL_TIMEOUT_SEC ?? "", 10);
 
   const launch: LaunchServer = async (config, root) => {
@@ -100,7 +101,7 @@ export function coreTools(input: CoreToolsInput): CoreTools {
     lsTool({ workspace, readDenied, ...(exclusion ? { exclusion } : {}) }),
     globTool({ workspace, readDenied, ...(exclusion ? { exclusion } : {}) }),
     grepTool({ workspace, readDenied, ...(exclusion ? { exclusion } : {}) }),
-    shellTool({ workspace, sandbox: input.sandbox, profile, secrets, watcher, env, shellArgs, ...(shell ? { shell } : {}), ...(Number.isFinite(timeout) && timeout > 0 ? { defaultTimeoutSec: timeout } : {}) }),
+    shellTool({ workspace, sandbox: input.sandbox, profile, secrets, watcher, canReportEdit, env, shellArgs, ...(shell ? { shell } : {}), ...(Number.isFinite(timeout) && timeout > 0 ? { defaultTimeoutSec: timeout } : {}) }),
     lspTool({ workspace, hub: diagnostics, lsp }),
     ...(input.extra ?? []),
   ];

@@ -4,8 +4,8 @@
 //
 // Its first job: a shell command can change any file, and review only sees the files a tool
 // call reports (task 3.5). The shell tool opens a `ChangeWindow` before the command starts and
-// finishes it after the command exits; the files that changed in between are the call's
-// `editedFiles`, so Supervised review and the Changes view cover shell edits too. Events arrive a
+// finishes it after the command exits. Shell review combines those events with a comparison
+// against the command's shadow Git baseline, since deliveries can be incomplete. Events arrive a
 // little after the write (FSEvents' latency, parcel's debounce), so `finish` waits until the
 // workspace has been quiet for `quietMs`, at most `maxWaitMs`. Other writers in the same window
 // (the user's editor, another session) are counted too; review diffs against the checkpoint, so
@@ -15,7 +15,7 @@
 //
 // Later users: hooks' PostFile* triggers for agent edits (4.5) and the write guard (R26.3)
 // subscribe with `onChange`.
-import { lstat } from "node:fs/promises";
+import { lstat, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { pathBelow } from "@mermaide/policy";
 
@@ -105,7 +105,7 @@ export class FileWatcher {
         ),
       )
       .catch((error: unknown) => {
-        this.#log("the file watcher couldn't start, so shell edits aren't reported for review", { err: error instanceof Error ? error.message : String(error), root: this.root });
+        this.#log("the file watcher couldn't start, so shell review has no watcher events", { err: error instanceof Error ? error.message : String(error), root: this.root });
         return undefined;
       });
     return this.#subscription.then((subscription) => subscription !== undefined);
@@ -117,11 +117,39 @@ export class FileWatcher {
     return () => this.#listeners.delete(listener);
   }
 
+  // Standalone commands can have no shadow Git checkpoint. FSEvents can lose
+  // entire batches even then. Compare metadata at the two boundaries only,
+  // without reading file contents, following links or polling while idle.
+  async #metadata(root: string): Promise<Map<string, string>> {
+    const files = new Map<string, string>();
+    const dirs = [""];
+    while (dirs.length) {
+      const dir = dirs.pop()!;
+      const folder = path.join(root, dir);
+      if (await realpath(folder) !== folder) throw new Error("Workspace folder changed during shell review.");
+      for (const entry of await readdir(folder, { withFileTypes: true })) {
+        const rel = dir ? `${dir}/${entry.name}` : entry.name;
+        if (entry.name === ".git" || this.#ignore.some((pattern) => path.matchesGlob(rel, pattern))) continue;
+        const absolute = path.join(root, rel);
+        if (this.#isArtifact(absolute)) continue;
+        if (entry.isDirectory()) {
+          dirs.push(rel);
+          continue;
+        }
+        const stat = await lstat(absolute, { bigint: true });
+        files.set(rel, [stat.dev, stat.ino, stat.mode, stat.size, stat.mtimeNs, stat.ctimeNs].join(":"));
+      }
+    }
+    return files;
+  }
+
   /** Open a window: the files that change until `finish`. Starts the watcher if needed. */
-  async open(): Promise<ChangeWindow> {
+  async open(options: { readonly standaloneShell?: boolean } = {}): Promise<ChangeWindow> {
     const watching = await this.start();
+    const root = options.standaloneShell && process.platform === "darwin" ? await realpath(this.root) : undefined;
+    const before = root && await this.#metadata(root);
     const window: OpenWindow = { files: new Set() };
-    if (watching && !this.#closed) this.#windows.add(window);
+    if ((watching || before) && !this.#closed) this.#windows.add(window);
     return {
       finish: async () => {
         if (!this.#windows.has(window)) return [...window.files].sort();
@@ -132,6 +160,16 @@ export class FileWatcher {
           await new Promise((resolve) => setTimeout(resolve, Math.max(10, this.#quietMs - quietFor)));
         }
         this.#windows.delete(window);
+        if (root && before) {
+          const after = await this.#metadata(root);
+          for (const [file, stamp] of after) {
+            // A delayed batch can contain earlier commands' edits. Only remove
+            // events with identical identity and timestamps at both boundaries.
+            if (before.get(file) === stamp) window.files.delete(file);
+            else window.files.add(file);
+          }
+          for (const file of before.keys()) if (!after.has(file)) window.files.add(file);
+        }
         // Folders aren't reviewable: the files in them have their own events.
         const files = await Promise.all([...window.files].map(async (file) => ((await lstat(path.join(this.root, file)).catch(() => undefined))?.isDirectory() ? null : file)));
         return files.filter((file): file is string => file !== null).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));

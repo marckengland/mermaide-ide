@@ -17,6 +17,11 @@ export interface ToolContext {
   readonly idempotencyKey: string;
   /** Aborted when the turn is aborted or the tool's timeout passes. */
   readonly signal: AbortSignal;
+  /** Only the native shell gets a per-call checkpoint comparison inside its execution gate. */
+  readonly shellReview?: {
+    begin(): Promise<() => Promise<readonly string[]>>;
+    block(): void;
+  };
   /** The agent the turn runs as (the `task` tool keeps a read-only agent's subagents read-only). */
   readonly agent?: string;
   /** The model the turn asked for, or null for the default role (subagents inherit it). */

@@ -9,8 +9,8 @@
 // 2. `Sandbox.wrap` puts the command under Seatbelt or bubblewrap + seccomp with the workspace's
 //    profile (`profileFromFloors`). Where there's no sandbox it runs as is, and the result says
 //    "Sandbox: off". `release()` runs once the process has exited, whatever happens.
-// 3. A change window on the file watcher records the files the command changed, reported as
-//    `editedFiles`, so review covers shell edits.
+// 3. A change window and the per-call shadow Git comparison jointly report
+//    `editedFiles`, even if the watcher delivers a partial batch or none at all.
 // 4. The command gets its timeout (default 120 s, the model may ask for up to the cap); a
 //    timed-out or aborted command's process group is killed. Exit codes follow Codex: 124 for a
 //    timeout, 128+n for signal n. Output keeps its head and tail past the cap (Codex's
@@ -34,12 +34,14 @@ const TAIL_BYTES = 24 * 1024;
 
 export interface ShellToolOptions {
   readonly workspace: Workspace;
-  readonly sandbox: Pick<Sandbox, "wrap">;
+  readonly sandbox: Pick<Sandbox, "wrap"> & Partial<Pick<Sandbox, "isHostArtifact">>;
   /** The sandbox profile, built from the policy's floor context when the call starts. */
   readonly profile: () => SandboxProfile;
   readonly secrets: Pick<SecretReferences, "prepare">;
-  /** Reports the files a command changed. Without it, shell edits aren't reported for review. */
+  /** Reports workspace events, including files outside the snapshot's coverage. */
   readonly watcher?: Pick<FileWatcher, "open">;
+  /** Restricts filenames in model output only. Review keeps the full list. */
+  readonly canReportEdit?: (absolute: string) => boolean;
   /** The user's shell (R36.5). Default: `defaultShell` (PowerShell on Windows; $SHELL, else /bin/sh). */
   readonly shell?: string;
   /** Arguments from the user-selected terminal profile, before the command flag. */
@@ -171,11 +173,33 @@ export function shellTool(options: ShellToolOptions): Tool {
       }
       let window: ChangeWindow | undefined;
       try {
-        window = await options.watcher?.open();
+        let changedPaths: (() => Promise<readonly string[]>) | undefined;
+        try {
+          changedPaths = await context.shellReview?.begin();
+        } catch {
+          context.shellReview?.block();
+          return { output: "Not run: couldn't capture the workspace for shell review.", isError: true };
+        }
+        context.signal.throwIfAborted();
+        window = await options.watcher?.open({ standaloneShell: !changedPaths });
         const outcome = await runInPty({ wrapped, timeoutSec, signal: context.signal });
-        const editedFiles = (await window?.finish()) ?? [];
+        const observed = (await window?.finish()) ?? [];
         window = undefined;
-        return result({ outcome, timeoutSec, sandboxed: wrapped.sandboxed, editedFiles });
+        let editedFiles = observed;
+        if (changedPaths) {
+          try {
+            // The sandbox's temporary mount targets aren't edits. A real file
+            // replacing a target still counts, just as it does for the watcher.
+            const changed = (await changedPaths()).filter((file) => !options.sandbox.isHostArtifact?.(workspace.resolve(file)));
+            editedFiles = [...new Set([...observed, ...changed])].sort();
+          } catch {
+            context.shellReview?.block();
+            return { output: "Shell edit comparison failed. Inspect the workspace before continuing.", isError: true, editedFiles: observed };
+          }
+        }
+        const canReport = options.canReportEdit;
+        const visible = canReport ? editedFiles.filter((file) => canReport(workspace.resolve(file))) : editedFiles;
+        return result({ outcome, timeoutSec, sandboxed: wrapped.sandboxed, editedFiles, visible });
       } finally {
         window?.cancel();
         await wrapped.release();
@@ -186,7 +210,7 @@ export function shellTool(options: ShellToolOptions): Tool {
 
 type PtyOutcome = { readonly kind: "exited"; readonly output: string; readonly exitCode: number; readonly signal: number } | { readonly kind: "timeout" | "aborted"; readonly output: string } | { readonly kind: "failed"; readonly message: string };
 
-function result(input: { readonly outcome: PtyOutcome; readonly timeoutSec: number; readonly sandboxed: boolean; readonly editedFiles: readonly string[] }): ToolOutput {
+function result(input: { readonly outcome: PtyOutcome; readonly timeoutSec: number; readonly sandboxed: boolean; readonly editedFiles: readonly string[]; readonly visible: readonly string[] }): ToolOutput {
   const { outcome } = input;
   const notes: string[] = [];
   let isError = true;
@@ -212,7 +236,7 @@ function result(input: { readonly outcome: PtyOutcome; readonly timeoutSec: numb
     }
   }
   if (!input.sandboxed) notes.push("Sandbox: off (the OS sandbox isn't available here, so the command ran unsandboxed).");
-  if (input.editedFiles.length > 0) notes.push(`Changed files: ${input.editedFiles.slice(0, 20).join(", ")}${input.editedFiles.length > 20 ? `, and ${input.editedFiles.length - 20} more` : ""}`);
+  if (input.visible.length > 0) notes.push(`Changed files: ${input.visible.slice(0, 20).join(", ")}${input.visible.length > 20 ? `, and ${input.visible.length - 20} more` : ""}`);
   const text = plainText(outcome.output).replace(/\n+$/, "");
   return { output: `${text === "" ? "(no output)" : text}\n\n${notes.join("\n")}`, isError, ...(input.editedFiles.length > 0 ? { editedFiles: input.editedFiles } : {}) };
 }

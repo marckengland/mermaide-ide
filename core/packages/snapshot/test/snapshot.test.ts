@@ -166,6 +166,26 @@ describe("Snapshot (ported from opencode)", () => {
     await snapshot.revert([{ hash: "dummy", files: [] }]);
   });
 
+  it("distinguishes an unchanged shell workspace from a missing baseline", async () => {
+    const { snapshot } = await bootstrap({ git: false });
+    const hash = await snapshot.track({ strict: true });
+    await expect(snapshot.changedPaths(hash)).resolves.toEqual([]);
+    await expect(snapshot.changedPaths("0".repeat(hash.length))).rejects.toThrow(SnapshotError);
+  });
+
+  it("compares both rename paths and new files without staging shell output", async () => {
+    const { snapshot, path: dir } = await bootstrap({ git: false });
+    await write(path.join(dir, ".gitignore"), "ignored.txt\n");
+    const hash = await snapshot.track({ strict: true });
+    await fs.rename(path.join(dir, "a.txt"), path.join(dir, "moved file.txt"));
+    await write(path.join(dir, "new.txt"), "new");
+    await write(path.join(dir, "ignored.txt"), "ignored");
+    const files = ["a.txt", "moved file.txt", "new.txt"];
+    expect(await snapshot.changedPaths(hash)).toEqual(files);
+    expect(git(dir, "--git-dir", snapshot.gitdir, "--work-tree", dir, "write-tree").toString().trim()).toBe(hash);
+    expect(await snapshot.changedPaths(hash)).toEqual(files);
+  });
+
   it("patch with invalid hash", async () => {
     const { path: dir, snapshot } = await tracked();
     await write(`${dir}/test.txt`, "TEST");

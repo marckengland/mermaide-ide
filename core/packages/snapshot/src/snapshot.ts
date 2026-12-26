@@ -203,18 +203,22 @@ export class Snapshot {
     return rel === "" ? undefined : rel;
   }
 
-  async #ignore(files: readonly string[]): Promise<Set<string>> {
+  async #ignore(files: readonly string[], strict = false): Promise<Set<string>> {
     if (!files.length) return new Set<string>();
     // check-ignore treats a leading colon as pathspec magic but accepts and echoes a protective ./ prefix.
     const checkIgnorePaths = files.map((item) => (item.startsWith(":") ? `./${item}` : item));
     const check = await this.#run([...quote, ...this.#args(["check-ignore", "--no-index", "--stdin", "-z"])], { stdin: encodeNulTerminatedPaths(checkIgnorePaths) });
-    if (check.code !== 0 && check.code !== 1) return new Set<string>();
+    if (check.code !== 0 && check.code !== 1) {
+      if (strict) throw new SnapshotError("git couldn't check snapshot ignore rules", check.stderr);
+      return new Set<string>();
+    }
     return new Set(nulSplit(check.text).map((item) => (item.startsWith("./:") ? item.slice(2) : item)));
   }
 
-  async #drop(files: readonly string[]): Promise<void> {
+  async #drop(files: readonly string[], strict = false): Promise<void> {
     if (!files.length) return;
-    await this.#run([...cfg, ...this.#args(["rm", "--cached", "-f", "--ignore-unmatch", "--quiet", "--pathspec-from-file=-", "--pathspec-file-nul"])], { stdin: encodeTopLevelLiteralPathspecs(files) });
+    const result = await this.#run([...cfg, ...this.#args(["rm", "--cached", "-f", "--ignore-unmatch", "--quiet", "--pathspec-from-file=-", "--pathspec-file-nul"])], { stdin: encodeTopLevelLiteralPathspecs(files) });
+    if (strict && result.code !== 0) throw new SnapshotError("git couldn't remove ignored snapshot files", result.stderr);
   }
 
   async #stage(files: readonly string[]): Promise<boolean> {
@@ -260,7 +264,7 @@ export class Snapshot {
   }
 
   /** Stage everything changed or new in the worktree, minus ignored and large new files. Returns false when git failed. */
-  async #add(): Promise<boolean> {
+  async #add(strict = false): Promise<boolean> {
     await this.#sync();
     const [diff, other] = await Promise.all([
       this.#run([...quote, ...this.#args(["diff-files", "--name-only", "-z", "--", "."])]),
@@ -277,11 +281,11 @@ export class Snapshot {
 
     // Resolve ignore rules against the exact candidate set.
     // --no-index keeps this pattern-based even when a path is already tracked.
-    const ignored = await this.#ignore(all);
+    const ignored = await this.#ignore(all, strict);
     // Remove newly-ignored files from snapshot index to prevent re-adding
     if (ignored.size > 0) {
       this.#log("info", "removing gitignored files from snapshot", { count: ignored.size });
-      await this.#drop(Array.from(ignored));
+      await this.#drop(Array.from(ignored), strict);
     }
     const allow = all.filter((item) => !ignored.has(item));
     if (!allow.length) return true;
@@ -341,15 +345,36 @@ export class Snapshot {
   }
 
   /** Snapshot the workspace as it is now. Throws a SnapshotError when git can't. */
-  track(): Promise<string> {
+  track(options: { readonly strict?: boolean } = {}): Promise<string> {
     return this.#locked(async () => {
       await this.#init();
-      if (!(await this.#add())) throw new SnapshotError("git couldn't stage the workspace's files");
+      if (!(await this.#add(options.strict))) throw new SnapshotError("git couldn't stage the workspace's files");
       const result = await this.#run(this.#args(["write-tree"]));
       const hash = result.text.trim();
       if (result.code !== 0 || !HASH.test(hash)) throw new SnapshotError("git couldn't write the checkpoint", result.stderr);
       this.#log("info", "tracking", { hash, git: this.gitdir });
       return hash;
+    });
+  }
+
+  /** Strict, workspace-relative shell comparison. List paths without staging command output. */
+  changedPaths(hash: string): Promise<string[]> {
+    return this.#locked(async () => {
+      if (!HASH.test(hash)) throw new SnapshotError("invalid shell checkpoint");
+      await this.#sync();
+      // Include both sides of a rename. A plain diff would omit new untracked files.
+      const [diff, other] = await Promise.all([
+        this.#run([...quote, ...this.#args(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z", hash, "--", "."])]),
+        this.#run([...quote, ...this.#args(["ls-files", "--full-name", "--others", "--exclude-standard", "-z", "--", "."])]),
+      ]);
+      for (const result of [diff, other]) {
+        if (result.code !== 0 || result.stderr.trim()) throw new SnapshotError("git couldn't reconcile the workspace's edits", result.stderr);
+      }
+      const untracked = nulSplit(other.text);
+      const large = await this.#large(untracked);
+      const files = [...new Set([...nulSplit(diff.text), ...untracked.filter((item) => !large.has(item))])];
+      const ignored = await this.#ignore(files, true);
+      return files.filter((item) => !ignored.has(item)).sort();
     });
   }
 

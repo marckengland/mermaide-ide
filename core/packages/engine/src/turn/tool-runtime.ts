@@ -169,7 +169,10 @@ export class ToolCallRuntime {
       .then(() => tool.run(invocation.args, { ...invocation.context, signal: own.signal }))
       .then(
         (result): CallOutcome => ({ kind: "completed", output: result.output, isError: result.isError ?? false, editedFiles: result.editedFiles ?? [], ...(result.sourcePath === undefined ? {} : { sourcePath: result.sourcePath }) }),
-        (error: unknown): CallOutcome => ({ kind: "completed", output: error instanceof Error ? error.message : String(error), isError: true, editedFiles: [] }),
+        (error: unknown): CallOutcome => {
+          invocation.context.shellReview?.block();
+          return { kind: "completed", output: error instanceof Error ? error.message : String(error), isError: true, editedFiles: [] };
+        },
       );
     // The gate and the process slot are held until the tool really stops, not just until we
     // stop waiting for it, so a tool that ignores cancellation can't break the process cap or
@@ -194,6 +197,7 @@ export class ToolCallRuntime {
       return first.value;
     }
     if (first.kind === "timeout") {
+      invocation.context.shellReview?.block();
       own.abort(new Error(timeoutMessage(tool.timeoutMs)));
       orphan();
       return { kind: "completed", output: timeoutMessage(tool.timeoutMs), isError: true, editedFiles: [] };

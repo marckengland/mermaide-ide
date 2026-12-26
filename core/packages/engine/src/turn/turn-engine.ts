@@ -2808,11 +2808,21 @@ export class TurnEngine {
     if (call.status === "running") throw new Error(`Tool call ${call.id} is marked running outside a live runtime; run recover() first`);
     try {
       const admissionIdentity = this.#captureToolOutput && call.name !== "read" && call.name !== "output_query" ? this.#toolOutputAdmission?.() : undefined;
+      const checkpoints = this.#checkpoints;
+      const begin = call.name === "shell" ? checkpoints?.beginShellReview?.bind(checkpoints) : undefined;
+      const shellReview = begin && {
+        begin,
+        // Set this before the runtime releases its write gate. Queued calls must
+        // stop at admission if we cannot establish what the shell changed.
+        block: () => {
+          pass.blocked ??= "Mermaide couldn't verify shell edits against the checkpoint. Inspect the workspace before continuing.";
+        },
+      };
       const outcome = await runtime.run({
         tool: this.#tools.get(call.name),
         name: call.name,
         args: call.args,
-        context: { sessionId: turn.sessionId, turnId: turn.id, callId: call.id, idempotencyKey: call.idempotencyKey, agent: turn.agent, agentDefinition: this.#agentForTurn(turn), model: turn.model },
+        context: { sessionId: turn.sessionId, turnId: turn.id, callId: call.id, idempotencyKey: call.idempotencyKey, agent: turn.agent, agentDefinition: this.#agentForTurn(turn), model: turn.model, ...(shellReview ? { shellReview } : {}) },
       });
       // A durable delegation remains a wait across shutdown, even if its waiter exits gracefully.
       if (signal.aborted && !isUserAbort(signal) && call.name === "task" && this.#jobs?.delegation(call.id)) return;

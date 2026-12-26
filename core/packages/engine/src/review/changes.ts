@@ -45,6 +45,8 @@ export interface ReviewHost {
 /** What the turn engine calls before a turn's first edit (the pipeline's "snapshot and journal" step). */
 export interface TurnCheckpoints {
   beforeEdit(input: { readonly sessionId: SessionId; readonly turnId: TurnId }): Promise<Result<void, EngineError>>;
+  /** Per-command baseline. The turn's original checkpoint remains the undo target. */
+  beginShellReview?(): Promise<() => Promise<readonly string[]>>;
   /** Whether the session's files are being restored, so no turn may start. */
   restoring(sessionId: SessionId): boolean;
 }
@@ -162,6 +164,13 @@ export class ChangeReview implements ReviewGate, TurnCheckpoints {
 
   restoring(sessionId: SessionId): boolean {
     return this.#reverting.has(sessionId);
+  }
+
+  async beginShellReview(): Promise<() => Promise<readonly string[]>> {
+    const snapshot = this.#snapshot;
+    if (!snapshot) throw new Error("Shell review needs an available checkpoint.");
+    const before = await snapshot.track({ strict: true });
+    return () => snapshot.changedPaths(before);
   }
 
   /** Snapshot the workspace before the turn's first edit. Once per turn; a resumed turn keeps its first checkpoint. */
