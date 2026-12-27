@@ -342,8 +342,11 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   startup.StartupInfo.hStdError = handles[2];
   startup.lpAttributeList = list;
   PROCESS_INFORMATION pi{};
+  // CREATE_NO_WINDOW still initializes a console on Windows service runners.
+  // A stdio-only ACP peer needs no console. DETACHED_PROCESS leaves the three
+  // explicit pipes intact and does not detach the peer from the enclosing job.
   if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, TRUE,
-      CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT,
+      CREATE_SUSPENDED | DETACHED_PROCESS | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT,
       env.data(), work.c_str(), &startup.StartupInfo, &pi)) return refused(diagnostic, "ACP process", GetLastError());
   Handle process(pi.hProcess), thread(pi.hThread);
   // Atomically job-bound at creation. Every error closes the only job handle.

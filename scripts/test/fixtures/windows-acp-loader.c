@@ -17,6 +17,8 @@ void entry(void) {
         L"dbghelp.dll", L"version.dll", L"ucrtbase.dll"
     };
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    // Neither subsystem should acquire a console from the host.
+    check(GetConsoleCP() == 0 && GetConsoleWindow() == NULL, 18);
     for (DWORD i = 0; i < ARRAYSIZE(modules); ++i) {
         check(LoadLibraryExW(modules[i], NULL, LOAD_LIBRARY_SEARCH_SYSTEM32) != NULL, i + 1);
     }
