@@ -6,6 +6,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import * as artifacts from "../../build/scripts/notice-artifacts.mjs";
 
+test("the compressed offline Windows interpreter requires its own native review", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "offline-node-notices-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const binary = "node_modules/@mermaide/windows-private/offline-node.exe.zst";
+  mkdirSync(path.dirname(path.join(directory, binary)), { recursive: true });
+  writeFileSync(path.join(directory, binary), "offline runtime");
+  const entries = [{ identity: "runtime", license: "MIT", documents: [{ name: "LICENSE", text: "Embedded notices" }] }];
+  artifacts.writeNoticeArtifact({ directory, entries });
+  assert.throws(() => artifacts.assertNoticeArtifactReleasable(directory), /native.*review.*incomplete/i);
+});
+
 test("a wrapper license cannot authorize an unreviewed embedded native dependency closure", (t) => {
   const directory = mkdtempSync(path.join(tmpdir(), "native-notice-gate-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

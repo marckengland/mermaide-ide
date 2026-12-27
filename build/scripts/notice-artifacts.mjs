@@ -37,7 +37,7 @@ function validateEntries(entries) {
   }
 }
 
-const isNativePayload = (file) => /(?:\.node|\.dll|\.so|\.dylib|\.exe)$|(?:^|\/)(?:rg|spawn-helper)$/.test(file) && file.startsWith("node_modules/");
+const isNativePayload = (file) => /(?:\.node|\.dll|\.so|\.dylib|\.exe(?:\.zst)?)$|(?:^|\/)(?:rg|spawn-helper)$/.test(file) && file.startsWith("node_modules/");
 
 /** Write stable texts and bind them to the files built from the recorded package inputs. */
 export function writeNoticeArtifact({ directory, entries, excludeSourceMaps = false, nativeReviews = {} }) {

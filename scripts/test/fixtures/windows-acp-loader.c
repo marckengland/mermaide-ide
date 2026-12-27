@@ -40,7 +40,7 @@ void entry(void) {
     check(cleanup != NULL, 19);
     static WSADATA data;
     int status = start(MAKEWORD(2, 2), &data);
-    if (status != 0) ExitProcess((20 << 16) | (status & 0xffff));
-    cleanup();
+    if (status == 0) cleanup();
+    if (status != WSASYSCALLFAILURE) ExitProcess((20 << 16) | (status & 0xffff));
     ExitProcess(0);
 }

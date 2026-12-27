@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 
 type NativePrivacy = {
+  readonly offlineNodeSha256: string;
+  readonly offlineArchiveSha256: string;
   createAcpProfile(root: string): unknown;
   closeAcpProfile(profile: unknown): void;
   verifyPath(path: string, directory: boolean, privateOnly: boolean): void;

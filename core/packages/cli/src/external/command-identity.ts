@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { constants } from "node:fs";
 import { access, open, realpath } from "node:fs/promises";
 import { basename, delimiter, resolve } from "node:path";
+import { windowsPrivacy } from "../../../storage/src/windows-privacy.ts";
 
 async function fileIdentity(path: string, staged?: string): Promise<unknown> {
   let canonical: string;
@@ -19,10 +20,21 @@ async function fileIdentity(path: string, staged?: string): Promise<unknown> {
   } finally { await file.close(); }
 }
 
-/** Hash the actual staged bytes under the original canonical names from the consent receipt. */
+function offlineDigest(): string {
+  const pin = windowsPrivacy().offlineNodeSha256;
+  if (process.arch !== "x64" || typeof pin !== "string" || !/^[0-9a-f]{64}$/.test(pin))
+    throw new Error("The verified offline Windows ACP runtime is unavailable.");
+  return pin;
+}
+
+/** Bind the permitted Core executable, actual offline interpreter and staged peer to consent. */
 export async function stagedNodeIdentity(command: string, script: string, stagedNode: string, stagedScript: string): Promise<string> {
-  const program = await fileIdentity(command, stagedNode), entry = await fileIdentity(script, stagedScript);
-  return createHash("sha256").update(JSON.stringify({ program, entry })).digest("hex");
+  const runtime = await fileIdentity(stagedNode);
+  const offline = offlineDigest();
+  if (!runtime || typeof runtime !== "object" || !("sha256" in runtime) || runtime.sha256 !== offline)
+    throw new Error("The staged offline Windows ACP runtime changed.");
+  const program = await fileIdentity(command), entry = await fileIdentity(script, stagedScript);
+  return createHash("sha256").update(JSON.stringify({ program, entry, offline })).digest("hex");
 }
 
 /** Seal executable bytes and an explicit interpreter entry script, without reading arbitrary config arguments. */
@@ -42,5 +54,7 @@ export async function commandIdentity(command: string, args: readonly string[], 
   const inline = args.some(arg => ["-e", "--eval", "-p", "--print", "-c", "-m"].includes(arg));
   const script = interpreter && !inline ? args.find(arg => !arg.startsWith("-")) : undefined;
   const entry = script ? await fileIdentity(resolve(cwd, script)) : null;
-  return createHash("sha256").update(JSON.stringify({ program, entry })).digest("hex");
+  const offline = process.platform === "win32" && command.toLowerCase() === process.execPath.toLowerCase() &&
+    args.length === 1 && script && /\.mjs$/i.test(script) ? offlineDigest() : undefined;
+  return createHash("sha256").update(JSON.stringify({ program, entry, offline })).digest("hex");
 }

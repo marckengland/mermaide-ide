@@ -1,7 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { zstdDecompressSync } from "node:zlib";
 import { closeSync, existsSync, fstatSync, lstatSync, openSync, opendirSync, readFileSync, readSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join, win32 } from "node:path";
+import { dirname, join, win32 } from "node:path";
 import { canonicalPath, isSubpath } from "@mermaide/policy";
 import type { SandboxProfile } from "@mermaide/sandbox";
 import { ensureWindowsPrivateDirectory, verifyWindowsPrivatePath, windowsPrivacy, windowsPrivacyBindingPath, writeWindowsPrivateFile } from "../../../storage/src/windows-privacy.ts";
@@ -128,7 +129,14 @@ export async function stageOfflinePeer(selected: Selection, profile: SandboxProf
   };
   try {
     ensureWindowsPrivateDirectory(cwd);
-    writeWindowsPrivateFile(node, readFileSync(process.execPath));
+    const runtime = join(dirname(windowsPrivacyBindingPath()), "offline-node.exe.zst");
+    const info = lstatSync(runtime);
+    if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || !info.size || info.size > 64 * 1024 * 1024)
+      throw new Error("Invalid offline Windows ACP runtime.");
+    const compressed = readFileSync(runtime);
+    if (createHash("sha256").update(compressed).digest("hex") !== binding.offlineArchiveSha256)
+      throw new Error("Offline Windows ACP archive changed.");
+    writeWindowsPrivateFile(node, zstdDecompressSync(compressed, { maxOutputLength: 128 * 1024 * 1024 }));
     writeWindowsPrivateFile(peer, readFileSync(script));
     const identity = await stagedNodeIdentity(selected.command, script, node, peer);
     container = binding.createAcpProfile(root);

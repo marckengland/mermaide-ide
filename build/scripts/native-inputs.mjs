@@ -7,6 +7,7 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep 
 import { fileURLToPath } from "node:url";
 import { repoRoot } from "./lib.mjs";
 import { sha256 } from "./native-record.mjs";
+import { offlineNode } from "./windows-acp-node.mjs";
 import { reviewedLicenseText } from "../../core/bundled-notices.mjs";
 import { cargoNoticePackages } from "./native-licenses.mjs";
 
@@ -121,6 +122,12 @@ export function validateNativePreparation() {
   for (const pin of [...config.rust.notices, config.node.license, ...Object.values(overrides)]) reviewedLicenseText(repoRoot, pin);
   const paths = ["build/scripts/native-inputs.mjs", "build/scripts/native-licenses.mjs", "build/scripts/native-record.mjs", "build/scripts/build-native.mjs", "build/native/license-overrides.json", "build/native/embedded-licenses.json", "core/bundled-notices.mjs", "scripts/check-licenses.mjs", "scripts/lib/spdx.mjs", "scripts/license-policy.json"];
   if (process.platform === "win32") paths.push("core/packages/storage/native/windows-private/binding.gyp", "core/packages/storage/native/windows-private/windows-private.cc", "core/packages/storage/native/windows-private/windows-acp.h", "LICENSE");
+  if (target === "win32-x64") {
+    paths.push("build/scripts/windows-acp-node.mjs");
+    const source = join(nativeRoot, "archives", offlineNode.archive);
+    if (config.node.version !== offlineNode.version || !existsSync(source) || sha256(readFileSync(source)) !== offlineNode.sha256)
+      throw new Error("Missing or changed offline ACP Node source. Review the source pin and run npm run native:prepare.");
+  }
   const builderFiles = paths.map((name) => ({ name, sha256: sha256(readFileSync(join(repoRoot, name))) }));
   const gyp = nodeGypPath(), gypVersion = JSON.parse(readFileSync(join(dirname(gyp), "..", "package.json"), "utf8")).version;
   let compiler;
@@ -192,6 +199,7 @@ export async function prepareNativeInputs() {
   if (!triple) throw new Error("Unsupported native build host.");
   mkdirSync(join(nativeRoot, "archives"), { recursive: true });
   const target = `${process.platform}-${process.arch}`, prefix = toolchainRoot();
+  if (target === "win32-x64") await archive(offlineNode, offlineNode.archive);
   for (const [component, pin] of Object.entries(config.rust.components[triple])) {
     const file = await archive(pin, `${component}-${triple}.tar.xz`), unpacked = join(nativeRoot, "install", component);
     extractNativeArchive(file, unpacked);

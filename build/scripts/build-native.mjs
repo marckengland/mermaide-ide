@@ -6,7 +6,8 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repoRoot } from "./lib.mjs";
 import { collectBundledNoticeEntries, reviewedLicenseText } from "../../core/bundled-notices.mjs";
-import { cargoMetadata, cargoPath, nativeEnv, nativeRoot, nodeGypPath, rustTarget, validateNativePreparation, verifyTreeSnapshot } from "./native-inputs.mjs";
+import { cargoMetadata, cargoPath, extractNativeArchive, nativeEnv, nativeRoot, nodeGypPath, rustTarget, validateNativePreparation, verifyTreeSnapshot } from "./native-inputs.mjs";
+import { buildOfflineNode, offlineNode } from "./windows-acp-node.mjs";
 import { cargoNoticeEntries, cargoNoticePackages, nativeLicenseDocuments, nativeCopyrightComments } from "./native-licenses.mjs";
 import { assertKeyringBindingLoads, assertNativeArchitecture, readNativeBuildRecord, sha256, writeNativeBuildRecord } from "./native-record.mjs";
 
@@ -100,6 +101,11 @@ function nativeRecipes(config) {
   if (platform === "win32") {
     const privacy = { identity: "Mermaide Windows private storage and attachment", license: "Apache-2.0", documents: [{ name: "LICENSE (Mermaide)", text: readFileSync(join(repoRoot, "LICENSE"), "utf8") }] };
     entries.push(privacy);
+    if (arch === "x64") {
+      const runtime = { ...node, identity: "Node.js offline ACP runtime@" + config.node.version, license: "MIT AND bundled third-party notices" };
+      entries.push(runtime);
+      binaries.push({ name: "offline-node", file: "bin/offline-node.exe.zst", destination: "node_modules/@mermaide/windows-private/offline-node.exe.zst", components: [privacy.identity, runtime.identity] });
+    }
     binaries.push({ name: "windows-private", file: "bin/windows-private.node", destination: "node_modules/@mermaide/windows-private/windows-private.node", components: [privacy.identity, node.identity] });
   }
   return { entries: uniqueEntries(entries), binaries, cargoGraphs };
@@ -130,12 +136,16 @@ export function buildWithWinptyVersionHeader(source, expectedSnapshot, compile) 
 // Source-mode Core and extension tests load the same verified binary as the package.
 function stageWindowsPrivateBinding(directory, record) {
   if (process.platform !== "win32") return;
-  const binary = record.binaries.find(entry => entry.file === "bin/windows-private.node");
-  if (!binary) throw new Error("The Windows privacy binding is missing from the native record.");
-  const destination = join(repoRoot, binary.destination);
-  mkdirSync(dirname(destination), { recursive: true });
-  cpSync(join(directory, binary.file), destination);
-  if (sha256(readFileSync(destination)) !== binary.sha256) throw new Error("The staged Windows privacy binding changed.");
+  const files = ["bin/windows-private.node"];
+  if (process.arch === "x64") files.push("bin/offline-node.exe.zst");
+  for (const file of files) {
+    const binary = record.binaries.find(entry => entry.file === file);
+    if (!binary) throw new Error("Missing Windows native output " + file);
+    const destination = join(repoRoot, binary.destination);
+    mkdirSync(dirname(destination), { recursive: true });
+    cpSync(join(directory, binary.file), destination);
+    if (sha256(readFileSync(destination)) !== binary.sha256) throw new Error("Changed Windows native output " + file);
+  }
 }
 
 /** Builds consume prepared archives, locks, and caches without license or dependency downloads. */
@@ -191,11 +201,27 @@ export function buildNativeArtifacts({ rebuild = false } = {}) {
     const source = join(nativeRoot, "windows-private"), original = join(repoRoot, "core", "packages", "storage", "native", "windows-private");
     mkdirSync(source, { recursive: true });
     for (const name of ["binding.gyp", "windows-private.cc", "windows-acp.h"]) cpSync(join(original, name), join(source, name));
+    let digest = "", archiveDigest = "";
+    if (target === "win32-x64") {
+      const runtime = buildOfflineNode({ pin: config.node, archive: join(nativeRoot, "archives", offlineNode.archive),
+        extract: extractNativeArchive, env: nativeEnv(), output: join(directory, "bin", "offline-node.exe.zst") });
+      compilationUnits["offline-node"] = runtime;
+      digest = runtime.executableSha256;
+      archiveDigest = runtime.archiveSha256;
+    }
+    // Bind the reviewed executable to the native guardian, not an adjacent editable manifest.
+    writeFileSync(join(source, "offline-node.h"), '#define ACP_NODE_SHA256 "' + digest + '"\n#define ACP_ARCHIVE_SHA256 "' + archiveDigest + '"\n');
     execFileSync(process.execPath, [nodeGypPath(), "rebuild", "--release", "--nodedir=" + join(nativeRoot, "headers", "node-" + config.node.version)], { cwd: source, env: nativeEnv(), stdio: "inherit" });
     cpSync(join(source, "build", "Release", "windows-private.node"), join(directory, "bin", "windows-private.node"));
     compilationUnits["windows-private"] = readdirSync(join(source, "build")).filter(file => file.endsWith(".vcxproj")).map(file => ({ file, sha256: sha256(readFileSync(join(source, "build", file))) }));
   }
   for (const binary of recipes.binaries) {
+    if (binary.name === "offline-node") {
+      // buildOfflineNode checked the PE architecture before compression.
+      if (sha256(readFileSync(join(directory, binary.file))) !== compilationUnits["offline-node"].archiveSha256)
+        throw new Error("Offline interpreter archive changed during the native build.");
+      continue;
+    }
     assertNativeArchitecture(join(directory, binary.file), process.arch);
     if (binary.name === "keyring") assertKeyringBindingLoads(join(directory, binary.file));
     if (!binary.file.endsWith(".node")) chmodSync(join(directory, binary.file), 0o755);

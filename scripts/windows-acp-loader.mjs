@@ -31,7 +31,7 @@ try {
   for (const subsystem of ["console", "windows"]) {
     try {
       await probe(subsystem, source);
-      console.log(subsystem + " ACP system DLL initialization and scratch write passed.");
+      console.log(subsystem + " ACP DLL initialization, scratch write and Winsock refusal (10107) passed.");
     } catch (error) {
       console.error(subsystem + " ACP loader failed", error.message);
       process.exitCode = 1;

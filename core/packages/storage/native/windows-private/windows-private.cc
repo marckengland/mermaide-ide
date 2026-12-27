@@ -7,6 +7,7 @@
 #include <userenv.h>
 #include <shlobj.h>
 #include <node_api.h>
+#include "offline-node.h"
 #include <uv.h>
 #include <algorithm>
 #include <array>
@@ -551,7 +552,12 @@ napi_value request(napi_env env, napi_callback_info info) {
 }  // namespace
 
 NAPI_MODULE_INIT() {
+  napi_value digest, archiveDigest;
+  if (napi_create_string_utf8(env, ACP_NODE_SHA256, NAPI_AUTO_LENGTH, &digest) != napi_ok) return nullptr;
+  if (napi_create_string_utf8(env, ACP_ARCHIVE_SHA256, NAPI_AUTO_LENGTH, &archiveDigest) != napi_ok) return nullptr;
   napi_property_descriptor properties[] = {
+    {"offlineNodeSha256", nullptr, nullptr, nullptr, nullptr, digest, napi_default, nullptr},
+    {"offlineArchiveSha256", nullptr, nullptr, nullptr, nullptr, archiveDigest, napi_default, nullptr},
     {"createAcpProfile", nullptr, createAcpProfile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"closeAcpProfile", nullptr, closeAcpProfile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"runOfflineAcp", nullptr, runOfflineAcp, nullptr, nullptr, nullptr, napi_default, nullptr},

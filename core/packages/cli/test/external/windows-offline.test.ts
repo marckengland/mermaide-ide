@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { Snapshot } from "@mermaide/snapshot";
 import { ensureWindowsPrivateDirectory, windowsPrivacy } from "../../../storage/src/windows-privacy.ts";
-import { commandIdentity } from "../../src/external/command-identity.ts";
+import { commandIdentity, stagedNodeIdentity } from "../../src/external/command-identity.ts";
 import { importAdditions, offlineCallback, requireOfflineCommand, stageOfflinePeer, startOfflineGuardian } from "../../src/external/windows-offline.ts";
 
 const roots: string[] = [];
@@ -74,6 +74,38 @@ it.runIf(process.platform === "win32")("refuses to reuse a registered ACP profil
     binding.closeAcpProfile(active);
     expect(() => binding.createAcpProfile(path)).toThrow(/profile registration/);
   } finally { binding.closeAcpProfile(second); }
+});
+
+it.runIf(process.platform === "win32")("binds consent to the separate offline interpreter and round-trips stdio without Winsock", async () => {
+  const { root, workspace } = fixture();
+  const script = join(root, "stdio.mjs");
+  writeFileSync(script, 'let data = ""; for await (const part of process.stdin) data += part; process.stdout.write(process.version + ":" + data);');
+  const selected = { command: process.execPath, args: [script], hosts: [], localServers: false };
+  const stage = await stageOfflinePeer(selected, { writable: [{ kind: "workspace", path: workspace }], readOnly: [], denyRead: { home: root, paths: [], patterns: [] }, network: { kind: "none" } }, root);
+  try {
+    expect(stage.identity).toBe(await commandIdentity(selected.command, selected.args, workspace));
+    const guardian = startOfflineGuardian(stage.root, () => {});
+    try {
+      let receipt = "";
+      guardian.child.stderr.resume();
+      guardian.child.stdout.on("data", part => { receipt += part; });
+      guardian.child.stdin.end("offline");
+      await guardian.closed;
+      expect(guardian.child.exitCode, guardian.problem()).toBe(0);
+      expect(receipt).toBe(process.version + ":offline");
+    } finally { guardian.child.kill(); }
+  } finally { await stage.release(); }
+});
+
+it.runIf(process.platform === "win32")("refuses missing, substituted and stock interpreters before offline peer dispatch", async () => {
+  const { root } = fixture();
+  const script = join(root, "peer.mjs"), runtime = join(root, "node.exe");
+  writeFileSync(script, "throw Error('must not run')");
+  const identify = (file: string) => stagedNodeIdentity(process.execPath, script, file, script);
+  await expect(identify(runtime)).rejects.toThrow(/runtime changed/);
+  writeFileSync(runtime, "tamper");
+  await expect(identify(runtime)).rejects.toThrow(/runtime changed/);
+  await expect(identify(process.execPath)).rejects.toThrow(/runtime changed/);
 });
 
 it.runIf(process.platform === "win32")("runs a native offline peer with no host file, process, loopback, broker or credential access", async () => {
