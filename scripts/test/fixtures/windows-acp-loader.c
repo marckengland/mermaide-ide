@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+// Test fixture only. Import just Kernel32 so the entry point runs before
+// USER32 initializes. Each status encodes a fixed stage and a Win32 error.
+// Do not emit paths, caller environment, arguments or arbitrary DLL names.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+static void check(BOOL ok, DWORD stage) {
+    if (!ok) ExitProcess((stage << 16) | (GetLastError() & 0xffff));
+}
+
+void entry(void) {
+    static const WCHAR *const modules[] = {
+        L"advapi32.dll", L"bcrypt.dll", L"ws2_32.dll", L"userenv.dll",
+        L"user32.dll", L"gdi32.dll", L"ole32.dll", L"shell32.dll",
+        L"crypt32.dll", L"psapi.dll", L"winmm.dll", L"iphlpapi.dll",
+        L"dbghelp.dll", L"version.dll", L"ucrtbase.dll"
+    };
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    for (DWORD i = 0; i < ARRAYSIZE(modules); ++i) {
+        check(LoadLibraryExW(modules[i], NULL, LOAD_LIBRARY_SEARCH_SYSTEM32) != NULL, i + 1);
+    }
+    HANDLE out = CreateFileW(L"loader.txt", GENERIC_WRITE, 0, NULL, CREATE_NEW,
+                             FILE_ATTRIBUTE_NORMAL, NULL);
+    check(out != INVALID_HANDLE_VALUE, 16);
+    DWORD written = 0;
+    check(WriteFile(out, "ok", 2, &written, NULL) && written == 2, 17);
+    CloseHandle(out);
+    ExitProcess(0);
+}
