@@ -65,9 +65,13 @@ struct AcpDesktop {
   HWINSTA original = nullptr;
   HWINSTA station = nullptr;
   HDESK desktop = nullptr;
+  HWINSTA peerStation = nullptr;
+  HDESK peerDesktop = nullptr;
   std::wstring path;
   ~AcpDesktop() {
     if (original && station) SetProcessWindowStation(original);
+    if (peerDesktop) CloseDesktop(peerDesktop);
+    if (peerStation) CloseWindowStation(peerStation);
     if (desktop) CloseDesktop(desktop);
     if (station) CloseWindowStation(station);
   }
@@ -140,6 +144,20 @@ struct AcpDesktop {
         DESKTOP_WRITEOBJECTS | READ_CONTROL | WRITE_DAC | WRITE_OWNER, &sa);
     if (!desktop) return refused(diagnostic, "ACP desktop creation", GetLastError());
     if (!protect(desktop, desktopSd.get(), diagnostic)) return false;
+    // USER32 selects inherited objects before resolving lpDesktop by name.
+    // Reopen only our two private objects at the exact package rights above,
+    // without the guardian's WRITE_DAC/WRITE_OWNER handles. The explicit
+    // handle list excludes the original station, IPC channel and job.
+    peerStation = OpenWindowStationW(name.c_str(), TRUE, privateStation);
+    if (!peerStation || peerStation == original || peerStation == station ||
+        !GetUserObjectInformationW(peerStation, UOI_FLAGS, &flags, sizeof(flags), &bytes) ||
+        !flags.fInherit || (flags.dwFlags & WSF_VISIBLE)) return refused(diagnostic, "ACP private station handle", GetLastError());
+    if (GetProcessWindowStation() != station) return refused(diagnostic, "ACP station changed");
+    peerDesktop = OpenDesktopW(L"Default", 0, TRUE, privateDesktop);
+    if (!peerDesktop || peerDesktop == desktop ||
+        !GetUserObjectInformationW(peerDesktop, UOI_FLAGS, &flags, sizeof(flags), &bytes) ||
+        !flags.fInherit || flags.dwFlags != 0)
+      return refused(diagnostic, "ACP private desktop handle", GetLastError());
     path = name + L"\\Default";
     return true;
   }
@@ -268,7 +286,7 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   if (!job || !SetInformationJobObject(job.value, JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
     return refused(diagnostic, "ACP job", GetLastError());
 
-  Handle streams[3]; HANDLE handles[3]{};
+  Handle streams[3]; HANDLE handles[5]{nullptr, nullptr, nullptr, desktop.peerStation, desktop.peerDesktop};
   const DWORD ids[] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
   for (int i = 0; i < 3; ++i) {
     HANDLE source = GetStdHandle(ids[i]);
