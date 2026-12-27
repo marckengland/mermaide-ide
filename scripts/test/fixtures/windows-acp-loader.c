@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <windows.h>
+#include <bcrypt.h>
 
 static void check(BOOL ok, DWORD stage) {
     if (!ok) ExitProcess((stage << 16) | (GetLastError() & 0xffff));
@@ -42,5 +43,14 @@ void entry(void) {
     int status = start(MAKEWORD(2, 2), &data);
     if (status == 0) cleanup();
     if (status != WSASYSCALLFAILURE) ExitProcess((20 << 16) | (status & 0xffff));
+    HMODULE crypto = GetModuleHandleW(L"BCRYPT");
+    check(crypto != NULL, 21);
+    NTSTATUS (WINAPI *randomBytes)(BCRYPT_ALG_HANDLE, PUCHAR, ULONG, ULONG) =
+        (NTSTATUS (WINAPI *)(BCRYPT_ALG_HANDLE, PUCHAR, ULONG, ULONG))GetProcAddress(crypto, "BCryptGenRandom");
+    check(randomBytes != NULL, 21);
+    static unsigned char sample[32];
+    NTSTATUS generated = randomBytes(NULL, sample, sizeof(sample), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    if (generated != 0) ExitProcess((22 << 16) | (generated & 0xffff));
+    SecureZeroMemory(sample, sizeof(sample));
     ExitProcess(0);
 }

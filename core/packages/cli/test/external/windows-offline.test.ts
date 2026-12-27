@@ -79,7 +79,7 @@ it.runIf(process.platform === "win32")("refuses to reuse a registered ACP profil
 it.runIf(process.platform === "win32")("binds consent to the separate offline interpreter and round-trips stdio without Winsock", async () => {
   const { root, workspace } = fixture();
   const script = join(root, "stdio.mjs");
-  writeFileSync(script, 'let data = ""; for await (const part of process.stdin) data += part; process.stdout.write(process.version + ":" + data);');
+  writeFileSync(script, 'import { randomBytes } from "node:crypto"; if (randomBytes(32).length !== 32) process.exit(1); let data = ""; for await (const part of process.stdin) data += part; process.stdout.write(process.version + ":" + data);');
   const selected = { command: process.execPath, args: [script], hosts: [], localServers: false };
   const stage = await stageOfflinePeer(selected, { writable: [{ kind: "workspace", path: workspace }], readOnly: [], denyRead: { home: root, paths: [], patterns: [] }, network: { kind: "none" } }, root);
   try {

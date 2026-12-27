@@ -31,7 +31,7 @@ try {
   for (const subsystem of ["console", "windows"]) {
     try {
       await probe(subsystem, source);
-      console.log(subsystem + " ACP DLL initialization, scratch write and Winsock refusal (10107) passed.");
+      console.log(subsystem + " ACP DLL initialization, scratch write, Winsock refusal (10107) and system RNG passed.");
     } catch (error) {
       console.error(subsystem + " ACP loader failed", error.message);
       process.exitCode = 1;
@@ -55,7 +55,7 @@ async function probe(subsystem, source) {
       const detail = guardian.problem() ?? "ACP guardian exited";
       const code = Number(detail.match(/^ACP process exit \(Windows error (\d+)\)$/)?.[1]);
       const stages = [...readFileSync(source, "utf8").matchAll(/L"([a-z0-9_]+\.dll)"/g)].map(match => match[1]);
-      stages.push("scratch creation", "scratch write", "unexpected console attachment", "Winsock export", "WSAStartup");
+      stages.push("scratch creation", "scratch write", "unexpected console attachment", "Winsock export", "WSAStartup", "BCrypt export", "BCryptGenRandom");
       const stage = stages[(code >>> 16) - 1];
       if (!stage) throw new Error(detail);
       throw new Error("Offline ACP loader failed at " + stage + " (Windows error " + (code & 65535) + ")");

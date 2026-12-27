@@ -14,6 +14,7 @@ export const offlineNode = {
   sha256: "622424efb5dc0c26c93fbb619ff10737ee289c605b837c88778e186925d82777",
   winsock: "f9621966b332d29926ac6471b0aa08ef4f46be0b58cde852155592dc4de88590",
   patched: "bb9edec6b6c37dc1385d8c6a6f3651ca20c0a206b69367f3f0287f8eaeadf9e2",
+  entropySource: "3735ea8b46a826522e9a99d9977a5d86f6f1ae61d90d091b297d403b60de4e6a",
   archive: "windows-acp-node.tar.gz",
 };
 
@@ -28,6 +29,24 @@ export function offlineLibuv(source) {
   return patched;
 }
 
+export function windowsEntropySource(source) {
+  if (sha256(source) !== offlineNode.entropySource) throw new Error("Unreviewed Windows entropy source.");
+  // OpenSSL's internal/e_os.h defaults to the XP target when none is set.
+  // Select the stock system-preferred BCryptGenRandom implementation in this
+  // translation unit only. Do not alter seed handling or Node's CSPRNG check.
+  return [
+    "/* Mermaide offline ACP targets Windows 10 or later. */",
+    "#ifndef _WIN32_WINNT",
+    "#define _WIN32_WINNT 0x0A00",
+    "#endif",
+    source.toString("utf8"),
+    "#ifndef USE_BCRYPTGENRANDOM",
+    '#error "Offline ACP requires the Windows system RNG"',
+    "#endif",
+    "",
+  ].join("\n");
+}
+
 export function buildOfflineNode({ pin, archive, extract, env, output }) {
   if (process.platform !== "win32" || process.arch !== "x64" || pin.version !== offlineNode.version ||
       sha256(readFileSync(archive)) !== offlineNode.sha256) throw new Error("Offline ACP requires the pinned Windows x64 Node source.");
@@ -39,6 +58,9 @@ export function buildOfflineNode({ pin, archive, extract, env, output }) {
     const file = join(source, "deps", "uv", "src", "win", "winsock.c");
     const patched = offlineLibuv(readFileSync(file));
     writeFileSync(file, patched);
+    const rand = join(source, "deps", "openssl", "openssl", "providers", "implementations", "rands", "seeding", "rand_win.c");
+    const entropy = windowsEntropySource(readFileSync(rand));
+    writeFileSync(rand, entropy);
     // vcbuild defaults to Release. Use only the bundled ICU data and OpenSSL sources.
     const flags = ["x64", "nonpm", "nocorepack", "no-NODE-OPTIONS", "openssl-no-asm", "small-icu"];
     console.log("Building pinned Windows x64 offline ACP Node " + pin.version);
@@ -58,6 +80,6 @@ export function buildOfflineNode({ pin, archive, extract, env, output }) {
     if (bytes.length > 128 * 1024 * 1024) throw new Error("Offline interpreter exceeds its extraction limit.");
     const compressed = zstdCompressSync(bytes);
     writeFileSync(output, compressed);
-    return { ...offlineNode, flags, executableSha256: sha256(bytes), archiveSha256: sha256(compressed) };
+    return { ...offlineNode, flags, configuredEntropySha256: sha256(entropy), executableSha256: sha256(bytes), archiveSha256: sha256(compressed) };
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 }

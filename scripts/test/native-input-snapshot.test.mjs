@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildWithWinptyVersionHeader } from "../../build/scripts/build-native.mjs";
-import { offlineLibuv, offlineNode } from "../../build/scripts/windows-acp-node.mjs";
+import { offlineLibuv, offlineNode, windowsEntropySource } from "../../build/scripts/windows-acp-node.mjs";
 import { extractNativeArchive, treeSnapshot, verifyTreeSnapshot } from "../../build/scripts/native-inputs.mjs";
 
 test("offline ACP pins Core's Node source version and refuses unknown libuv input", () => {
@@ -15,6 +15,7 @@ test("offline ACP pins Core's Node source version and refuses unknown libuv inpu
   for (const hash of [offlineNode.sha256, offlineNode.winsock, offlineNode.patched]) assert.match(hash, /^[0-9a-f]{64}$/);
   assert.notEqual(offlineNode.winsock, offlineNode.patched);
   assert.throws(() => offlineLibuv(Buffer.from("void uv__winsock_init(void) {}")), /Unreviewed/);
+  assert.throws(() => windowsEntropySource(Buffer.from("unknown entropy source")), /Unreviewed/);
 });
 
 test("standalone Node finds node-gyp next to the Windows Node executable", (t) => {
