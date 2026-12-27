@@ -3,6 +3,7 @@
 // USER32 initializes. Each status encodes a fixed stage and a Win32 error.
 // Do not emit paths, caller environment, arguments or arbitrary DLL names.
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
 #include <windows.h>
 
 static void check(BOOL ok, DWORD stage) {
@@ -28,5 +29,18 @@ void entry(void) {
     DWORD written = 0;
     check(WriteFile(out, "ok", 2, &written, NULL) && written == 2, 17);
     CloseHandle(out);
+    // libuv initializes Winsock even for stdio-only programs. Check that
+    // initialization independently, without creating or connecting a socket.
+    HMODULE winsock = GetModuleHandleW(L"WS2_32");
+    check(winsock != NULL, 19);
+    int (WSAAPI *start)(WORD, LPWSADATA) =
+        (int (WSAAPI *)(WORD, LPWSADATA))GetProcAddress(winsock, "WSAStartup");
+    check(start != NULL, 19);
+    int (WSAAPI *cleanup)(void) = (int (WSAAPI *)(void))GetProcAddress(winsock, "WSACleanup");
+    check(cleanup != NULL, 19);
+    static WSADATA data;
+    int status = start(MAKEWORD(2, 2), &data);
+    if (status != 0) ExitProcess((20 << 16) | (status & 0xffff));
+    cleanup();
     ExitProcess(0);
 }

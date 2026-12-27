@@ -125,7 +125,9 @@ it.runIf(process.platform === "win32")("runs a native offline peer with no host 
         let result = "", category = "";
         // Only classify this authored fixture's failure. Never print paths or raw stderr.
         guardian.child.stderr.on("data", chunk => {
-          category ||= String(chunk).match(/\b(?:ERR_ACCESS_DENIED|ERR_MODULE_NOT_FOUND|EACCES|EPERM|ENOENT|EINVAL|EPIPE)\b/)?.[0] ?? "";
+          const line = String(chunk);
+          category ||= line.match(/\b(?:WSAStartup|CreateIoCompletionPort|PostQueuedCompletionStatus|CreateEvent|GetQueuedCompletionStatusEx|GetModuleHandleW|GetProcAddress|QueryPerformanceFrequency|QueryPerformanceCounter|DuplicateHandle|CreateJobObjectW|SetInformationJobObject|AssignProcessToJobObject|QueueUserWorkItem|uv__malloc): \(\d{1,10}\)/)?.[0]
+            ?? line.match(/\b(?:ERR_ACCESS_DENIED|ERR_MODULE_NOT_FOUND|EACCES|EPERM|ENOENT|EINVAL|EPIPE|CSPRNG|Fatal error|Assertion failed|out of memory|Check failed)\b/i)?.[0] ?? "";
         });
         guardian.child.stdout.on("data", chunk => { result += String(chunk); });
         guardian.child.stdin.end(stage.cwd);

@@ -55,7 +55,7 @@ async function probe(subsystem, source) {
       const detail = guardian.problem() ?? "ACP guardian exited";
       const code = Number(detail.match(/^ACP process exit \(Windows error (\d+)\)$/)?.[1]);
       const stages = [...readFileSync(source, "utf8").matchAll(/L"([a-z0-9_]+\.dll)"/g)].map(match => match[1]);
-      stages.push("scratch creation", "scratch write", "unexpected console attachment");
+      stages.push("scratch creation", "scratch write", "unexpected console attachment", "Winsock export", "WSAStartup");
       const stage = stages[(code >>> 16) - 1];
       if (!stage) throw new Error(detail);
       throw new Error("Offline ACP loader failed at " + stage + " (Windows error " + (code & 65535) + ")");
