@@ -86,12 +86,18 @@ it.runIf(process.platform === "win32")("binds consent to the separate offline in
     expect(stage.identity).toBe(await commandIdentity(selected.command, selected.args, workspace));
     const guardian = startOfflineGuardian(stage.root, () => {});
     try {
-      let receipt = "";
-      guardian.child.stderr.resume();
+      let receipt = "", startup = "";
+      // This is a fixed, credential-free stdio fixture. Report only the Node
+      // source basename and line preceding an assertion, never stderr or paths.
+      guardian.child.stderr.on("data", chunk => {
+        if (startup.length < 4096) startup += String(chunk).slice(0, 4096 - startup.length);
+      });
       guardian.child.stdout.on("data", part => { receipt += part; });
       guardian.child.stdin.end("offline");
       await guardian.closed;
-      expect(guardian.child.exitCode, guardian.problem()).toBe(0);
+      const location = startup.match(/\b([a-z0-9_-]{1,64}\.(?:cc|h|inl):\d{1,6})\r?\n\s*#\s+Assertion failed:/i)?.[1];
+      const category = startup.match(/\b(?:CSPRNG|ERR_ACCESS_DENIED|ERR_MODULE_NOT_FOUND|EACCES|EPERM|ENOENT|EINVAL|EPIPE|Assertion failed)\b/)?.[0];
+      expect(guardian.child.exitCode, [guardian.problem(), location, category].filter(Boolean).join(" ")).toBe(0);
       expect(receipt).toBe(process.version + ":offline");
     } finally { guardian.child.kill(); }
   } finally { await stage.release(); }
