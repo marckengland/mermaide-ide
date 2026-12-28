@@ -56,8 +56,16 @@ export async function verifyExternalAgents({ workbench, workspace, dataDir, node
     await chat.evaluate(`(() => {const input=document.querySelector('textarea.composer-input');if(!input)throw new Error('Composer unavailable');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'Run packaged ACP fixture');input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));})()`);
     check(Boolean(await waitFor(() => chat.evaluate('Boolean([...document.querySelectorAll(".attention-card")].find(card=>card.textContent.includes("subscription")))'), 15000)), "packaged ACP first use shows the subscription notice before agent execution");
     await chat.evaluate('(() => {const card=[...document.querySelectorAll(".attention-card")].find(card=>card.textContent.includes("subscription"));const button=[...card.querySelectorAll("button,vscode-button")].find(button=>button.textContent.trim()==="Continue");if(!button)throw new Error("Notice Continue unavailable");button.click();})()');
-    check(Boolean(await waitFor(() => chat.evaluate('Boolean(document.querySelector(".chat-body")?.textContent.includes("Packaged external ACP reply"))'), 30000)), "packaged ACP reply streams through the existing chat");
-    check(existsSync(join(workspace, file)) && readFileSync(join(workspace, file), "utf8") === "packaged ACP edit\n", "packaged sandboxed ACP peer makes its direct fixture edit");
+    // The Windows peer streams from a private directory. Core imports its
+    // staged edit after exit. Both observations share the original deadline.
+    const edited = () => existsSync(join(workspace, file)) && readFileSync(join(workspace, file), "utf8") === "packaged ACP edit\n";
+    let streamed = false;
+    const ready = await waitFor(async () => {
+      streamed ||= await chat.evaluate('Boolean(document.querySelector(".chat-body")?.textContent.includes("Packaged external ACP reply"))');
+      return streamed && (platform !== "win32" || edited());
+    }, 30000);
+    check(Boolean(streamed), "packaged ACP reply streams through the existing chat");
+    check((platform !== "win32" || Boolean(ready)) && edited(), "packaged sandboxed ACP peer makes its direct fixture edit");
     await runCommand(workbench, "Mermaide: Focus on Changes View");
     check(Boolean(await waitFor(() => workbench.evaluate(`Boolean([...document.querySelectorAll('.monaco-list-row')].find(row=>row.getAttribute('aria-label')?.startsWith(${JSON.stringify(file + ",")})))`), 15000)), "packaged ACP direct edit appears in the existing Changes view");
     check(modelCalls() === before, "packaged ACP discovery, session, response and review use zero native provider calls");
