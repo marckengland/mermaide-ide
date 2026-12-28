@@ -1,5 +1,6 @@
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { ensureWindowsPrivateDirectory, verifyWindowsPrivatePath } from "../../core/packages/storage/src/windows-privacy.ts";
 import { createClient } from "@mermaide/protocol";
 import { requestAttachCredentials } from "../../core/packages/cli/src/attach-broker.ts";
 import { readRunFile, runFilePath, workspaceHash } from "../../core/packages/cli/src/runfile.ts";
@@ -7,6 +8,12 @@ import { verifyExternalWorkflows } from "./external-workflows-smoke.mjs";
 
 /** Native agent selection and the shared chat/Changes flow use an authored local peer, never a vendor. */
 export async function verifyExternalAgents({ workbench, workspace, dataDir, node, artifacts, platform, check, waitFor, runCommand, connectWebview, mouseClick, modelCalls }) {
+  if (platform === "win32") {
+    // Keep both executable fixtures out of the shared build output tree.
+    // The sandbox is disposable and Core still checks their original ACLs.
+    artifacts = join(realpathSync.native(dirname(dataDir)), "acp-peers");
+    ensureWindowsPrivateDirectory(artifacts);
+  }
   const before = modelCalls(), id = "packaged-acp", file = "acp-packaged.txt", peer = join(artifacts, "acp-client-peer.mjs");
   const run = readRunFile(runFilePath(dataDir, workspaceHash(workspace)));
   if (!run) throw new Error("Packaged external workflow has no owned Core run.");
@@ -36,6 +43,7 @@ export async function verifyExternalAgents({ workbench, workspace, dataDir, node
     const row = `(() => {const root=document.querySelector('.quick-input-widget');if(!root||root.offsetParent===null)return null;const rows=[...root.querySelectorAll('.monaco-list-row')].filter(row=>row.querySelector('.label-name')?.textContent===${JSON.stringify(text)});return rows.length===1?rows[0]:null;})()`;
     if (!await waitFor(() => workbench.evaluate(`Boolean(${row})`), 15000) || !await mouseClick(workbench, row)) throw new Error("External-agent choice unavailable: " + text);
   };
+  if (platform === "win32") verifyWindowsPrivatePath(peer, false);
   await runCommand(workbench, "Mermaide: External ACP Agents");
   await choose("Add ACP Agent by Command…");
   await input("ACP Agent ID", id); await input("ACP Executable", node); await input("ACP Arguments", JSON.stringify([peer])); await input("Allowed Agent Hosts", "");

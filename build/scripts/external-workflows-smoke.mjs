@@ -1,6 +1,23 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { verifyWindowsPrivatePath } from '../../core/packages/storage/src/windows-privacy.ts';
+
+// Never log a session, command, credential, path or peer error. Report only
+// fixed stage names from the authored fixture if login was never offered.
+async function loginFailureStage(call, session) {
+  try {
+    const { content } = await call('exportSession', { params: { id: session }, query: { format: 'json' } });
+    const known = [
+      'ACP canonical path', 'ACP guardian', 'ACP process exit', 'ACP process', 'ACP launch', 'ACP token', 'ACP stdio',
+      'ACP private', 'ACP desktop', 'ACP profile', 'ACP job', 'Windows storage requires', 'offline Windows ACP',
+      'Windows ACP requires', 'Unsupported Windows ACP', 'External admission', 'External source changed',
+      'External command changed', 'External authority', 'External agent exclusion', 'External turn checkpoint',
+      'EACCES', 'EPERM', 'ENOENT', 'MODULE_NOT_FOUND', 'timed out', 'acp_execution',
+    ];
+    return known.find(stage => content.includes(stage)) ?? 'unclassified';
+  } catch { return 'export unavailable'; }
+}
 
 /** Native Run with, fixed-choice login, supervised review and actual verifier commands against the packaged Core. */
 export async function verifyExternalWorkflows({ workbench, workspace, client, node, artifacts, check, waitFor, runCommand, connectWebview, choose, input, modelCalls }) {
@@ -22,6 +39,7 @@ export async function verifyExternalWorkflows({ workbench, workspace, client, no
   writeFileSync(join(folder, 'spec.json'), JSON.stringify({ version: 1, workflow: 'requirements-first', phase: 'executing', approvals: Object.fromEntries(Object.entries(documents).map(([name, text]) => [name, { at: new Date().toISOString(), sha256: createHash('sha256').update(text).digest('hex') }])) }) + '\n');
   const peer = join(artifacts, 'acp-workflow-peer.mjs');
   writeFileSync(peer, `import{createInterface}from'node:readline';import{writeFileSync}from'node:fs';let auth=false;const send=m=>process.stdout.write(JSON.stringify(m)+'\\n');createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);let result={};if(m.method==='initialize')result={protocolVersion:1,authMethods:[{id:'fixture',name:'Fixture Login'}]};else if(m.method==='session/new'){if(!auth){send({jsonrpc:'2.0',id:m.id,error:{code:-32000,message:'Authentication required'}});return;}result={sessionId:'packaged-workflow'};}else if(m.method==='authenticate'){auth=true;result={_meta:{canary:'PACKAGED_AUTH_CANARY'}};}else if(m.method==='session/prompt'){if(!JSON.stringify(m.params.prompt).includes('Packaged external verified workflow')){send({jsonrpc:'2.0',id:m.id,error:{code:-32602,message:'Missing approved task context'}});return;}writeFileSync(${JSON.stringify(file)},'verified\\n');send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'packaged-workflow',update:{sessionUpdate:'usage_update',used:14,size:1000,cost:{amount:0.03,currency:'USD'}}}});send({jsonrpc:'2.0',method:'session/update',params:{sessionId:'packaged-workflow',update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'Packaged external task done'}}}});result={stopReason:'end_turn',usage:{totalTokens:14,inputTokens:10,outputTokens:4,cachedReadTokens:0,cachedWriteTokens:0}};}if(m.id!==undefined)send({jsonrpc:'2.0',id:m.id,result});});`);
+  if (windows) verifyWindowsPrivatePath(peer, false);
   await runCommand(workbench, 'Mermaide: External ACP Agents'); await choose('Add ACP Agent by Command…');
   await input('ACP Agent ID', id); await input('ACP Executable', node); await input('ACP Arguments', JSON.stringify([peer])); await input('Allowed Agent Hosts', '');
   if (!await waitFor(() => workbench.evaluate('document.querySelector(".quick-input-widget")?.style.display==="none"'), 10000)) throw new Error('External workflow registration did not close.');
@@ -43,7 +61,8 @@ export async function verifyExternalWorkflows({ workbench, workspace, client, no
     check(Boolean(await waitFor(() => chat.evaluate(`document.querySelector('.composer-pickers .picker:nth-child(2) vscode-single-select')?.value===${JSON.stringify('external/' + id)}`), 15000)), 'packaged Run with opens the external task session in shared chat');
     const notice = await waitFor(async () => { const card = await pending(); return card?.summary.includes('subscription') ? card : false; }, 15000); if (!notice) throw new Error('External task notice unavailable.');
     await answer(notice, 'Continue');
-    const authentication = await waitFor(async () => { const card = await pending(); return card?.kind === 'question' && card.id !== notice.id && card.options.some(option => option.id === 'method-0') ? card : false; }, 15000); if (!authentication) throw new Error('External task authentication choice unavailable.');
+    const authentication = await waitFor(async () => { const card = await pending(); return card?.kind === 'question' && card.id !== notice.id && card.options.some(option => option.id === 'method-0') ? card : false; }, 15000);
+    if (!authentication) throw new Error('External task authentication choice unavailable.' + (windows ? ' Stage ' + await loginFailureStage(call, session) : ''));
     check(!authentication.allowText && !existsSync(join(workspace, file)), 'packaged external authentication offers fixed choices before any agent prompt');
     await answer(authentication, 'Fixture Login');
     const review = await waitFor(async () => { const card = await pending(); return card?.kind === 'review' ? card : false; }, 30000); if (!review) throw new Error('External task review unavailable.');
