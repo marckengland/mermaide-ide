@@ -97,7 +97,9 @@ it.runIf(process.platform === "win32")("binds consent to the separate offline in
       await guardian.closed;
       const location = startup.match(/\b([a-z0-9_-]{1,64}\.(?:cc|h|inl):\d{1,6})\r?\n\s*#\s+Assertion failed:/i)?.[1];
       const category = startup.match(/\b(?:CSPRNG|ERR_ACCESS_DENIED|ERR_MODULE_NOT_FOUND|EACCES|EPERM|ENOENT|EINVAL|EPIPE|Assertion failed)\b/)?.[0];
-      expect(guardian.child.exitCode, [guardian.problem(), location, category].filter(Boolean).join(" ")).toBe(0);
+      const syscall = startup.match(/\b(?:lstat|stat|realpath|readlink|open|read|write|uv_pipe_open|uv_cwd|scandir|access|connect|uv_os_get_passwd)\b/)?.[0];
+      const frame = startup.match(/\bnode:(?:internal\/)?[a-z_/]+:\d+(?::\d+)?/)?.[0];
+      expect(guardian.child.exitCode, [guardian.problem(), location, category, syscall, frame].filter(Boolean).join(" ")).toBe(0);
       expect(receipt).toBe(process.version + ":offline");
     } finally { guardian.child.kill(); }
   } finally { await stage.release(); }

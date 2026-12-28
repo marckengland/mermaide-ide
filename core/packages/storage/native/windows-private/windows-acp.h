@@ -179,6 +179,13 @@ bool acpGrant(const std::wstring& path, bool directory, bool writable, const std
   BY_HANDLE_FILE_INFORMATION info{};
   if (!file || !GetFileInformationByHandle(file.value, &info) || (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
       (!directory && info.nNumberOfLinks != 1)) return refused(diagnostic, "ACP object", GetLastError());
+  // Resolve the final name as the guardian, before granting the package access.
+  // The child cannot inspect the user's private ancestor directories.
+  const std::wstring expected = L"\\\\?\\" + path;
+  std::vector<wchar_t> actual(expected.size() + 1);
+  if (GetFinalPathNameByHandleW(file.value, actual.data(), static_cast<DWORD>(actual.size()),
+      FILE_NAME_NORMALIZED | VOLUME_NAME_DOS) != expected.size() || expected != actual.data())
+    return refused(diagnostic, "ACP canonical path");
   PACL acl = nullptr, label = nullptr;
   BOOL present = FALSE, defaulted = FALSE;
   if (!GetSecurityDescriptorDacl(sd.get(), &present, &acl, &defaulted) || !present || !acl ||
@@ -331,7 +338,9 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
     env.append(value);
     env.push_back(L'\0');
   }
-  std::wstring command = L"\"" + exe + L"\" --permission \"--allow-fs-read=" + entry + L"\" \"--allow-fs-read=" +
+  // Only the fixed, unlinked and handle-verified main module uses its literal
+  // path. Node's JS realpath walks inaccessible ancestors even on a direct file.
+  std::wstring command = L"\"" + exe + L"\" --permission --preserve-symlinks-main \"--allow-fs-read=" + entry + L"\" \"--allow-fs-read=" +
     work + L"\" \"--allow-fs-write=" + work + L"\" \"" + entry + L"\"";
   STARTUPINFOEXW startup{};
   startup.StartupInfo.cb = sizeof(startup);
