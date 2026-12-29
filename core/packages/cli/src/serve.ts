@@ -208,6 +208,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
   let companion: CompanionService | undefined;
   let messaging: MessagingService | undefined;
   let worktrees: WorktreeManager | undefined;
+  let worktreeStart: ReturnType<typeof WorktreeManager.prepareOpen> | undefined;
   let crew:CrewRuntime|undefined;
   let board: TaskBoard | undefined;
   let audit:ActionAuditRuntime|undefined;
@@ -267,6 +268,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     await runAdmissions.idle();
   })();
   const shutDown = async () => {
+    worktreeStart?.close();
     runAdmissions.seal();
     closing.abort();
     await app?.close();
@@ -291,6 +293,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     const persistedNetwork = options.daemon ? readDaemonNetwork(join(options.dataDir, "daemon", hash + ".network.json")) : undefined;
     egress = new Egress({ auditLog: join(options.dataDir, "audit", "egress.jsonl"), ...networkFromEnv(process.env), ...persistedNetwork });
     if (egress.localOnly) options.logger.info("local-only mode: only loopback and allowlisted hosts are reachable");
+    if (process.platform === "win32") worktreeStart = WorktreeManager.prepareOpen();
     db = openDatabase(workspaceDbPath(options.dataDir, hash));
     phase("database");
     audit = new ActionAuditRuntime(new ActionAuditLog({directory:join(realpathSync(options.dataDir),"audit"),readonly:!!options.diagnosticsOnly}),hash);
@@ -309,6 +312,9 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
 
     // The OS keychain, unless MERMAIDE_KEYCHAIN=memory (tests) picks a per-process store, which is logged.
     phase("migrations");
+    // A version probe reads no workspace contents. Only start it after the
+    // workspace claim, audit intent and migration checks have completed.
+    const gitStart = process.platform === "win32" && !options.runConfig ? beginGitProbe(closing.signal) : undefined;
     const keychain = new Keychain({ warn: (message) => options.logger.warn(message) });
     let workspaceRouting: () => unknown = () => undefined;
     catalog = new CatalogService({
@@ -477,7 +483,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
       const cleaned=redactor.redact(text);return { text:cleaned.text, model:selected, redacted:cleaned.findings.length>0 };
       } finally { auxiliaryActive--; }
     };
-    const checkpoints = await checkpointSource({ dataDir: options.dataDir, workspace, workspaceHash: hash, logger: options.logger, retainedTrees: () => (db!.prepare("SELECT tree FROM checkpoints UNION SELECT safety_tree AS tree FROM session_reverts").all() as { tree: string }[]).map(row => row.tree) });
+    const checkpoints = await finishCheckpointSource({ dataDir: options.dataDir, workspace, workspaceHash: hash, logger: options.logger, retainedTrees: () => (db!.prepare("SELECT tree FROM checkpoints UNION SELECT safety_tree AS tree FROM session_reverts").all() as { tree: string }[]).map(row => row.tree) }, gitStart ?? beginGitProbe());
     // The OS sandbox (R10.4). The shell tool (and language servers that ask for it) start
     // through `sandbox.wrap(target, profileFromFloors(permissions.floors), …)`, as do command
     // hooks (4.5); 4.7's MCP servers will too.
@@ -1077,7 +1083,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
       approvedTasks: sha => boardText(join(options.dataDir, "specs", hash, "approved", sha), false).catch(() => null),
     });
     try {
-      worktrees = await WorktreeManager.open({
+      worktrees = await (worktreeStart ?? WorktreeManager).open({
         workspace, dataDir: options.dataDir, readAllowed: file => specReadAccess(file).allowed,
         projectPorts: () => {
           if (!specReadAccess(join(workspace, ".mermaide", "project.json")).allowed) return {};
@@ -1555,8 +1561,17 @@ function sampleIntervalMs(env: NodeJS.ProcessEnv): number {
  * working git, the Core still starts, and turns that would edit files are blocked with the reason.
  */
 export async function checkpointSource(input: { readonly dataDir: string; readonly workspace: string; readonly workspaceHash: string; readonly logger: Logger; readonly retainedTrees?: () => readonly string[] }): Promise<CheckpointSource> {
+  return finishCheckpointSource(input, beginGitProbe());
+}
+
+function beginGitProbe(signal?: AbortSignal) {
   const git = process.env.MERMAIDE_GIT || "git";
-  const probe = await probeGit(git);
+  const pending = probeGit(git, signal).catch(() => ({ ok: false as const, message: "Git version probe failed." }));
+  return { git, pending };
+}
+
+async function finishCheckpointSource(input: Parameters<typeof checkpointSource>[0], { git, pending }: ReturnType<typeof beginGitProbe>): Promise<CheckpointSource> {
+  const probe = await pending;
   if (!probe.ok) {
     input.logger.warn({ git, reason: probe.message }, "git isn't available, so turns can't be checkpointed and edits are blocked");
     return { unavailable: `Checkpoints need git, and ${git === "git" ? "git wasn't found on PATH" : `${git} couldn't run`} (${probe.message}). Install git, then restart the Agent Core.` };

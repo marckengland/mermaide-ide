@@ -90,6 +90,11 @@ export class WindowsDirectoryAcl {
   #reply: ((status: string) => void) | undefined;
   #tail: Promise<void> = Promise.resolve();
 
+  /** Launch only the fixed verifier. No path or ACL result is prefetched. */
+  preload(): void {
+    if (!this.#child) this.#start();
+  }
+
   verify(files: readonly string[]): Promise<void> {
     const result = this.#tail.then(() => this.#verify(files));
     // A failed check cannot satisfy a later request. Each request reads its own current ACL.

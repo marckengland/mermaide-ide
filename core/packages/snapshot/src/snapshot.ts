@@ -95,7 +95,7 @@ function gitEnv(extra: Record<string, string> = {}, readGlobalConfig = false): N
   return { ...env, ...extra, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_SYSTEM: empty, GIT_CONFIG_GLOBAL: empty };
 }
 
-function runGit(git: string, args: readonly string[], options: { readonly cwd: string; readonly stdin?: string; readonly env?: Record<string, string>; readonly readGlobalConfig?: boolean }): Promise<GitResult> {
+function runGit(git: string, args: readonly string[], options: { readonly cwd: string; readonly stdin?: string; readonly env?: Record<string, string>; readonly readGlobalConfig?: boolean; readonly signal?: AbortSignal }): Promise<GitResult> {
   return new Promise((resolve) => {
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -107,7 +107,7 @@ function runGit(git: string, args: readonly string[], options: { readonly cwd: s
     };
     let child;
     try {
-      child = spawn(git, args, { cwd: options.cwd, env: gitEnv(options.env, options.readGlobalConfig), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      child = spawn(git, args, { cwd: options.cwd, env: gitEnv(options.env, options.readGlobalConfig), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, ...(options.signal ? { signal: options.signal } : {}) });
     } catch (error) {
       finish({ code: -1, stdout: Buffer.alloc(0), text: "", stderr: error instanceof Error ? error.message : String(error) });
       return;
@@ -125,8 +125,8 @@ function runGit(git: string, args: readonly string[], options: { readonly cwd: s
 }
 
 /** Whether git can run, and its version. */
-export async function probeGit(git = "git"): Promise<{ readonly ok: true; readonly version: string } | { readonly ok: false; readonly message: string }> {
-  const result = await runGit(git, ["--version"], { cwd: process.cwd() });
+export async function probeGit(git = "git", signal?: AbortSignal): Promise<{ readonly ok: true; readonly version: string } | { readonly ok: false; readonly message: string }> {
+  const result = await runGit(git, ["--version"], { cwd: process.cwd(), ...(signal ? { signal } : {}) });
   if (result.code === 0) return { ok: true, version: result.text.trim() };
   return { ok: false, message: result.stderr.trim() || `${git} exited with ${result.code}` };
 }

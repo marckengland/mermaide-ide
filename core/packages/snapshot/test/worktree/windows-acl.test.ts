@@ -10,6 +10,27 @@ const execute = promisify(execFile);
 const everyone = "*S-1-1-0";
 const icacls = (file: string, ...args: string[]) => execute(path.join(process.env.SystemRoot!, "System32", "icacls.exe"), [file, ...args], { windowsHide: true });
 
+it.runIf(process.platform === "win32")("checks fresh ACLs after verifier preload and closes unused startup helpers", async () => {
+  const h = await fixture();
+  const worktrees = path.join(h.dataDir, "worktrees");
+  const pending = WorktreeManager.prepareOpen();
+  const unused = WorktreeManager.prepareOpen();
+  try {
+    unused.close();
+    await icacls(worktrees, "/grant", `${everyone}:(OI)(CI)(IO)W`);
+    try {
+      await expect(pending.open(h.input).then(manager => manager.close())).rejects.toMatchObject({
+        code: "unsafe", message: expect.stringContaining("grants access to another Windows principal"),
+      });
+    } finally { await icacls(worktrees, "/remove:g", everyone); }
+    await expect(h.manager.list()).resolves.toEqual([]);
+  } finally {
+    unused.close();
+    pending.close();
+    await h.dispose();
+  }
+});
+
 it.runIf(process.platform === "win32")("rechecks the Windows ACL and refuses a new grant to other users", async () => {
   const h = await fixture();
   const worktrees = path.join(h.dataDir, "worktrees");

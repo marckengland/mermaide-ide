@@ -59,11 +59,31 @@ export class WorktreeManager {
     this.#state = { version: 1, workspace, settings: DEFAULTS, records: [] };
   }
 
-  static async open(options: WorktreeOptions): Promise<WorktreeManager> {
+  /** Overlap Windows PowerShell startup with Core initialization. Only an
+   * actual open can take ownership, and it still verifies every directory. */
+  static prepareOpen() {
+    let acl = process.platform === "win32" ? new WindowsDirectoryAcl() : undefined;
+    try { acl?.preload(); } catch { acl?.close(); acl = undefined; }
+    return {
+      async open(options: WorktreeOptions) {
+        const pending = acl;
+        acl = undefined;
+        try { return await WorktreeManager.#open(options, pending); }
+        catch (error) { pending?.close(); throw error; }
+      },
+      close() { acl?.close(); acl = undefined; },
+    };
+  }
+
+  static open(options: WorktreeOptions): Promise<WorktreeManager> {
+    return WorktreeManager.#open(options);
+  }
+
+  static async #open(options: WorktreeOptions, acl?: WindowsDirectoryAcl): Promise<WorktreeManager> {
     const workspace = await realpath(options.workspace);
     await mkdir(options.dataDir, { recursive: true, mode: 0o700 });
     const data = await realpath(options.dataDir), root = path.join(data, "worktrees");
-    const manager = new WorktreeManager(options, workspace, root);
+    const manager = new WorktreeManager(options, workspace, root, acl);
     try {
       await manager.#acl?.verify([data]);
       await directory(root, manager.#acl);
