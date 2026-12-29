@@ -92,7 +92,7 @@ import { describeLayers, profileFromFloors, Sandbox } from "@mermaide/sandbox";
 import { Keychain } from "@mermaide/keychain";
 import { DefaultModelClient, LocalModelService, ProviderDirectory, ProviderFactory } from "@mermaide/providers";
 import { createServer, listenLoopback, sha256Hex, TOKEN_PATTERN } from "@mermaide/server";
-import { createJobStore, createRoutingScorecardStore, createCompanionReader, createPermissionReviewStore, createCompactionStore, createRoutingStore, createSessionStore, createTodoStore, createTurnStore, DatabaseTooNewError, migrate, openDatabase, StoreError, type Db } from "@mermaide/storage";
+import { createJobStore, createRoutingScorecardStore, createCompanionReader, createPermissionReviewStore, createCompactionStore, createRoutingStore, createSessionStore, createTodoStore, createTurnStore, DatabaseTooNewError, initializeWorkspaceDatabase, migrate, openDatabase, StoreError, type Db } from "@mermaide/storage";
 import { DogfoodRecorder, openBudgetStore, openDecisionStore, openTelemetryStore, priceCall, unavailableTelemetryStore, type BudgetStore, type DecisionStore, type LlmCall, type TelemetryStore } from "@mermaide/telemetry";
 import pino, { type Logger } from "pino";
 import type { FastifyInstance } from "fastify";
@@ -303,7 +303,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     phase("audit");
     let report: ReturnType<typeof migrate>;
     try {
-      report = migrate(db);
+      report = process.platform === "win32" ? initializeWorkspaceDatabase(db) : migrate(db);
     } catch (error) {
       if (error instanceof DatabaseTooNewError) options.logger.error({ path: error.path, version: error.version, supported: error.supported }, error.message);
       throw error;

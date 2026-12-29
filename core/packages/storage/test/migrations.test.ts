@@ -9,7 +9,7 @@ import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { verifyWindowsPrivatePath } from "../src/windows-privacy.ts";
 import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "./support/windows-acl.ts";
-import { coreMigrations, databaseBackupPath, DatabaseTooNewError, DEFAULT_BACKUPS_KEPT, migrate, openDatabase, type Migration } from "../src/index.ts";
+import { coreMigrations, databaseBackupPath, DatabaseTooNewError, DEFAULT_BACKUPS_KEPT, initializeWorkspaceDatabase, migrate, openDatabase, type Migration } from "../src/index.ts";
 
 const dirs: string[] = [];
 const tempDb = () => {
@@ -50,6 +50,42 @@ function fixtureAt(n: number): string {
   db.close();
   return file;
 }
+
+describe("first workspace startup", () => {
+  it("rolls back a partially installed schema on disk exhaustion and retries durably", () => {
+    const file = tempDb();
+    const limited = openDatabase(file);
+    try {
+      limited.pragma("max_page_count = 16");
+      expect(() => initializeWorkspaceDatabase(limited)).toThrow(expect.objectContaining({ code: "SQLITE_FULL" }));
+      expect(limited.inTransaction).toBe(false);
+    } finally { limited.close(); }
+
+    const retry = openDatabase(file);
+    try {
+      expect(retry.prepare("SELECT name FROM sqlite_schema").all()).toEqual([]);
+      expect(retry.pragma("synchronous", { simple: true })).toBe(2);
+      expect(initializeWorkspaceDatabase(retry)).toEqual({ current: LATEST, applied: coreMigrations.map(step => step.version) });
+      expect(retry.pragma("synchronous", { simple: true })).toBe(2);
+    } finally { retry.close(); }
+    expect(versionOf(file)).toBe(LATEST);
+    const reopened = openDatabase(file);
+    try { expect(initializeWorkspaceDatabase(reopened)).toEqual({ current: LATEST, applied: [] }); }
+    finally { reopened.close(); }
+  });
+
+  it("keeps the backup and version checks when a schema already exists", () => {
+    const file = fixtureAt(3);
+    const db = openDatabase(file);
+    try {
+      const report = initializeWorkspaceDatabase(db);
+      expect(report.backup).toBe(databaseBackupPath(file, 3));
+      expect(versionOf(report.backup!)).toBe(3);
+      db.prepare("INSERT INTO schema_migrations VALUES (?, 'future', ?)").run(LATEST + 1, at);
+      expect(() => initializeWorkspaceDatabase(db)).toThrow(DatabaseTooNewError);
+    } finally { db.close(); }
+  });
+});
 
 describe("upgrading core.db from every earlier version", () => {
   for (let n = 1; n < LATEST; n += 1) {
