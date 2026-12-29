@@ -9,6 +9,7 @@ type NativePrivacy = {
   createAcpProfile(root: string): unknown;
   closeAcpProfile(profile: unknown): void;
   verifyPath(path: string, directory: boolean, privateOnly: boolean): void;
+  worktreeDirectory(path: string): "ok" | "access" | "account" | "owner" | "descriptor";
   reviewedMode(fd: number): number;
   createReviewedFile(path: string, executable: boolean, content: Buffer): void;
   createDirectory(path: string): void;
@@ -28,6 +29,13 @@ export function windowsPrivacyBindingPath(): string {
   catch { return require.resolve(join(dirname(process.execPath), "resources", "app", "core", "node_modules", bindingName)); }
 }
 let loaded: NativePrivacy | undefined;
+
+/** The standalone worktree preflight runs before native preparation. Core
+ * already loaded the verified binding when it claimed its private run file. */
+export function loadedWorktreeVerifier() {
+  const binding = loaded;
+  return binding ? (directory: string) => binding.worktreeDirectory(directory) : undefined;
+}
 // Optional test-only startup diagnostics. Each operation still reads the actual ACL.
 const startupTiming = process.platform === "win32" && process.env.MERMAIDE_TEST === "1" && process.env.MERMAIDE_STARTUP_ACL_TRACE === "1"
   ? { verifiedPaths: 0, verificationMs: 0, createdDirectories: 0, creationMs: 0, phasesMs: {} as Record<string, number> } : undefined;

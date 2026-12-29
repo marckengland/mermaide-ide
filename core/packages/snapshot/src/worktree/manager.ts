@@ -59,7 +59,7 @@ export class WorktreeManager {
     this.#state = { version: 1, workspace, settings: DEFAULTS, records: [] };
   }
 
-  /** Overlap Windows PowerShell startup with Core initialization. Only an
+  /** Preflight the Windows data root during Core initialization. Only an
    * actual open can take ownership, and it still verifies every directory. */
   static prepareOpen(dataDir: string) {
     let acl = process.platform === "win32" ? new WindowsDirectoryAcl() : undefined;

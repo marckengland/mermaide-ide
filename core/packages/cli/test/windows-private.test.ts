@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { linkSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
@@ -11,6 +11,7 @@ import { grantWindowsReadToEveryone, revokeWindowsReadFromEveryone } from "../..
 import { attachLocation, requestAttachCredentials, startAttachBroker, type AttachBroker } from "../src/attach-broker.ts";
 import { readAttachRunFile } from "../src/discovery.ts";
 import { runFilePath, workspaceHash, writeRunFile } from "../src/runfile.ts";
+import { WindowsDirectoryAcl } from "../../snapshot/src/worktree/windows-acl.ts";
 
 const roots: string[] = [], brokers: AttachBroker[] = [];
 afterEach(async () => {
@@ -26,6 +27,24 @@ function fixture() {
   return { root, workspace, dataDir, token, run };
 }
 const windows = process.platform === "win32";
+it.skipIf(!windows)("rechecks the native worktree ACL after access changes and refuses junctions", async () => {
+  const { root, dataDir } = fixture();
+  const acl = new WindowsDirectoryAcl(), native = windowsPrivacy();
+  const alias = join(root, "redirected");
+  symlinkSync(dataDir, alias, "junction");
+  try {
+    expect(native.worktreeDirectory(dataDir)).toBe("ok");
+    await expect(acl.verify([dataDir])).resolves.toBeUndefined();
+    expect(native.worktreeDirectory(alias)).not.toBe("ok");
+    await expect(acl.verify([alias])).rejects.toMatchObject({ code: "unsafe" });
+    execFileSync(join(process.env.SystemRoot!, "System32", "icacls.exe"), [dataDir, "/grant", "*S-1-1-0:(OI)(CI)(IO)W"], { stdio: "pipe", timeout: 2000, windowsHide: true });
+    try {
+      expect(native.worktreeDirectory(dataDir)).toBe("access");
+      await expect(acl.verify([dataDir])).rejects.toMatchObject({ code: "unsafe", message: expect.stringContaining("grants access to another Windows principal") });
+    } finally { revokeWindowsReadFromEveryone(dataDir); }
+    await expect(acl.verify([dataDir])).resolves.toBeUndefined();
+  } finally { acl.close(); }
+});
 it.skipIf(!windows)("verifies inherited private storage, rejects foreign ACL grants and linked entries before reading a Core launch", () => {
   const input = fixture(), file = runFilePath(input.dataDir, input.run.workspaceHash);
   writeRunFile(file, input.run);

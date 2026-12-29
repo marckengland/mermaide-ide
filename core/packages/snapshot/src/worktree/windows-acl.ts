@@ -4,6 +4,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { WorktreeError } from "./types.ts";
+import { loadedWorktreeVerifier } from "../../../storage/src/windows-privacy.ts";
 
 // Windows PowerShell ships with Windows. Use the .NET Framework ACL API directly so no
 // provider, user profile, localized account name, or shell interpolation is involved.
@@ -84,8 +85,10 @@ async function identity(file: string) {
   throw unsafe("path");
 }
 
-/** A manager reuses the OS process, but every check reads the current owner and DACL. */
+/** Select the verifier once. Both read the owner and DACL on every request.
+ * A native refusal or error never retries through PowerShell. */
 export class WindowsDirectoryAcl {
+  readonly #native = loadedWorktreeVerifier();
   #child: ChildProcessByStdio<Writable, Readable, null> | undefined;
   #reply: ((status: string) => void) | undefined;
   #tail: Promise<void> = Promise.resolve();
@@ -137,6 +140,15 @@ export class WindowsDirectoryAcl {
   async #inspect(files: readonly string[]): Promise<string> {
     // Even when Git reads overlap, the helper handles one request and reply at a time.
     if (this.#reply || files.length === 0) return "helper";
+    if (this.#native) {
+      const deadline = performance.now() + 5_000;
+      for (const file of files) {
+        const status = this.#native(file);
+        if (performance.now() >= deadline) return "helper";
+        if (status !== "ok") return status;
+      }
+      return "ok";
+    }
     const child = this.#child ?? this.#start();
     return new Promise(resolve => {
       const timeout = setTimeout(() => this.close(), 5_000);

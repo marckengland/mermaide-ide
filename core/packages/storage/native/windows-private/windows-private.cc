@@ -87,9 +87,24 @@ bool refused(std::string* diagnostic, const char* condition, DWORD error = ERROR
   return false;
 }
 
+// Match WindowsIdentity.Owner and WindowsPrincipal.IsInRole in the standalone
+// worktree verifier. Group ownership alone is not evidence of this account.
+bool administrativeDefault(PSID owner) {
+  HANDLE raw = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw)) return false;
+  Handle token(raw);
+  alignas(TOKEN_OWNER) unsigned char storage[sizeof(TOKEN_OWNER) + SECURITY_MAX_SID_SIZE]{};
+  DWORD size = 0;
+  if (!GetTokenInformation(token.value, TokenOwner, storage, sizeof(storage), &size)) return false;
+  PSID defaultOwner = reinterpret_cast<TOKEN_OWNER*>(storage)->Owner;
+  BOOL member = FALSE;
+  return defaultOwner && IsValidSid(defaultOwner) && EqualSid(defaultOwner, owner) &&
+         CheckTokenMembership(nullptr, owner, &member) && member;
+}
+
 // Storage may inherit the standard profile grants to SYSTEM and Administrators.
 // A named pipe uses a stricter DACL and requires the exact user's owner and grant.
-bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly = true, std::string* diagnostic = nullptr, int* reviewedMode = nullptr) {
+bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly = true, std::string* diagnostic = nullptr, int* reviewedMode = nullptr, bool worktree = false) {
   PSID owner = nullptr;
   PACL acl = nullptr;
   PSECURITY_DESCRIPTOR raw = nullptr;
@@ -104,7 +119,8 @@ bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly
   if (pipe && !(control & SE_DACL_PROTECTED)) return refused(diagnostic, "The pipe DACL is not protected");
   const bool own = equalSid(owner, self);
   const bool admin = !pipe && IsWellKnownSid(owner, WinBuiltinAdministratorsSid);
-  if (!own && !admin) return refused(diagnostic, "The owner is outside the trusted storage principals");
+  if (!own && (!admin || (worktree && !administrativeDefault(owner))))
+    return refused(diagnostic, worktree ? "owner" : "The owner is outside the trusted storage principals");
   bool selfAccess = false;
   for (DWORD i = 0; i < acl->AceCount; ++i) {
     void* rawAce = nullptr;
@@ -125,14 +141,15 @@ bool privateAcl(HANDLE handle, const Identity& self, bool pipe, bool privateOnly
     }
     const bool inheritOnly = (header->AceFlags & INHERIT_ONLY_ACE) != 0;
     if (pipe && (!user || header->AceFlags != 0)) return refused(diagnostic, "Unexpected pipe access entry");
-    const bool trusted = user || (!pipe && (IsWellKnownSid(sid, WinLocalSystemSid) || IsWellKnownSid(sid, WinBuiltinAdministratorsSid) || (inheritOnly && IsWellKnownSid(sid, WinCreatorOwnerSid))));
+    const bool trusted = user || (!pipe && (IsWellKnownSid(sid, WinLocalSystemSid) || IsWellKnownSid(sid, WinBuiltinAdministratorsSid) ||
+        (inheritOnly && IsWellKnownSid(sid, WinCreatorOwnerSid)) || (worktree && IsWellKnownSid(sid, WinCreatorOwnerRightsSid))));
     constexpr DWORD writes = FILE_WRITE_DATA | FILE_APPEND_DATA | FILE_WRITE_EA | FILE_WRITE_ATTRIBUTES |
         FILE_DELETE_CHILD | DELETE | WRITE_DAC | WRITE_OWNER | GENERIC_WRITE | GENERIC_ALL;
-    if (!trusted && (ace->Mask & (privateOnly ? 0xffffffffu : writes))) return refused(diagnostic, "An untrusted principal has access");
-    if (user && !inheritOnly && ((ace->Mask & FILE_ALL_ACCESS) == FILE_ALL_ACCESS || (ace->Mask & GENERIC_ALL))) selfAccess = true;
+    if (!trusted && (ace->Mask & (privateOnly ? 0xffffffffu : writes))) return refused(diagnostic, worktree ? "access" : "An untrusted principal has access");
+    if (user && !inheritOnly && ((ace->Mask & FILE_ALL_ACCESS) == FILE_ALL_ACCESS || (!worktree && (ace->Mask & GENERIC_ALL)))) selfAccess = true;
   }
   if ((!pipe && own) || selfAccess) return true;
-  return refused(diagnostic, "The current user has no verified full-access entry");
+  return refused(diagnostic, worktree ? "account" : "The current user has no verified full-access entry");
 }
 
 bool localPath(const std::wstring& path) {
@@ -154,7 +171,7 @@ bool localPath(const std::wstring& path) {
   }
   return true;
 }
-bool privatePath(const std::wstring& path, bool directory, bool privateOnly, std::string* diagnostic = nullptr) {
+bool privatePath(const std::wstring& path, bool directory, bool privateOnly, std::string* diagnostic = nullptr, bool worktree = false) {
   Identity self;
   if (!localPath(path)) return refused(diagnostic, "The path is redirected, missing or unsupported");
   if (!identity(GetCurrentProcess(), self)) return refused(diagnostic, "Could not inspect the current identity");
@@ -170,7 +187,7 @@ bool privatePath(const std::wstring& path, bool directory, bool privateOnly, std
   if (!(flags & FILE_PERSISTENT_ACLS)) return refused(diagnostic, "The volume has no persistent ACLs");
   if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
       (bool(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != directory) || (!directory && info.nNumberOfLinks != 1)) return refused(diagnostic, "Unexpected file type, reparse point or link count");
-  return privateAcl(file.value, self, false, privateOnly, diagnostic);
+  return privateAcl(file.value, self, false, privateOnly, diagnostic, nullptr, worktree);
 }
 
 bool validHex(const std::string& s) {
@@ -345,6 +362,20 @@ bool wideArg(napi_env env, napi_value value, std::wstring& result) {
   return result.find(L'\0') == std::wstring::npos;
 }
 #include "windows-acp.h"
+
+napi_value worktreeDirectory(napi_env env, napi_callback_info info) {
+  size_t argc = 1; napi_value argv[1]; std::wstring path;
+  if (napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr) != napi_ok || argc != 1 || !wideArg(env, argv[0], path))
+    return fail(env, "Invalid worktree directory request.");
+  try {
+    std::string status;
+    if (privatePath(path, true, true, &status, true)) status = "ok";
+    else if (status != "owner" && status != "account" && status != "access") status = "descriptor";
+    napi_value result;
+    if (napi_create_string_utf8(env, status.c_str(), status.size(), &result) == napi_ok) return result;
+  } catch (...) {}
+  return fail(env, "Worktree verification failed.");
+}
 
 napi_value verify(napi_env env, napi_callback_info info) {
   size_t argc = 3; napi_value argv[3]; std::wstring path; bool directory = false, privateOnly = true;
@@ -562,6 +593,7 @@ NAPI_MODULE_INIT() {
     {"closeAcpProfile", nullptr, closeAcpProfile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"runOfflineAcp", nullptr, runOfflineAcp, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"verifyPath", nullptr, verify, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"worktreeDirectory", nullptr, worktreeDirectory, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"reviewedMode", nullptr, reviewedMode, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"createReviewedFile", nullptr, createReviewedFile, nullptr, nullptr, nullptr, napi_default, nullptr},
     {"createDirectory", nullptr, createDirectory, nullptr, nullptr, nullptr, napi_default, nullptr},
