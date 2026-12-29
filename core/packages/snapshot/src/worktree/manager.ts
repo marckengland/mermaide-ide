@@ -61,14 +61,19 @@ export class WorktreeManager {
 
   /** Overlap Windows PowerShell startup with Core initialization. Only an
    * actual open can take ownership, and it still verifies every directory. */
-  static prepareOpen() {
+  static prepareOpen(dataDir: string) {
     let acl = process.platform === "win32" ? new WindowsDirectoryAcl() : undefined;
-    try { acl?.preload(); } catch { acl?.close(); acl = undefined; }
+    const preflight = acl?.preload(dataDir);
+    // Startup can stop before open. The original rejection is checked below.
+    void preflight?.catch(() => {});
     return {
       async open(options: WorktreeOptions) {
         const pending = acl;
         acl = undefined;
-        try { return await WorktreeManager.#open(options, pending); }
+        try {
+          await preflight;
+          return await WorktreeManager.#open(options, pending);
+        }
         catch (error) { pending?.close(); throw error; }
       },
       close() { acl?.close(); acl = undefined; },

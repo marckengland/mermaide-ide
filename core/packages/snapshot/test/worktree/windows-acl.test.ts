@@ -13,8 +13,8 @@ const icacls = (file: string, ...args: string[]) => execute(path.join(process.en
 it.runIf(process.platform === "win32")("checks fresh ACLs after verifier preload and closes unused startup helpers", async () => {
   const h = await fixture();
   const worktrees = path.join(h.dataDir, "worktrees");
-  const pending = WorktreeManager.prepareOpen();
-  const unused = WorktreeManager.prepareOpen();
+  const pending = WorktreeManager.prepareOpen(h.dataDir);
+  const unused = WorktreeManager.prepareOpen(h.dataDir);
   try {
     unused.close();
     await icacls(worktrees, "/grant", `${everyone}:(OI)(CI)(IO)W`);

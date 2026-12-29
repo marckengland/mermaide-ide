@@ -62,12 +62,12 @@ describe("migrate", () => {
     expect(() => migrate(db, coreMigrations)).toThrow(`The database is at schema version ${next}, newer than this build of Mermaide supports (${coreMigrations.length})`);
   });
 
-  it("applies each migration once when several processes migrate the same file at the same time", async () => {
+  it.each(["upgrade", "install"])("applies each migration once when several processes migrate the same file at the same time (%s)", async (mode) => {
     const path = tempDb();
     const worker = join(dirname(fileURLToPath(import.meta.url)), "support", "migrate-worker.ts");
     const run = () =>
       new Promise<{ code: number | null; stderr: string }>((resolve) => {
-        const child = spawn(process.execPath, [worker, path], { stdio: ["ignore", "ignore", "pipe"] });
+        const child = spawn(process.execPath, [worker, path, mode], { stdio: ["ignore", "ignore", "pipe"] });
         let stderr = "";
         child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
         child.on("exit", (code) => resolve({ code, stderr }));

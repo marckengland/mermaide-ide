@@ -538,19 +538,19 @@ export function pruneDatabaseBackups(file: string, keep: number): void {
 }
 
 /**
- * A first Windows Core startup otherwise flushes the WAL once for every
+ * A first Windows Core startup otherwise flushes each database WAL once per
  * released migration. Install only a pristine schema in one FULL transaction.
  * better-sqlite3 nests the existing numbered steps as savepoints. A failed
  * install leaves the database empty, ready to retry. Never put a backup or
  * an upgrade inside this transaction, even if another writer won the race.
  */
-export function initializeWorkspaceDatabase(db: Db): MigrationReport {
+export function initializeEmptyDatabase(db: Db, migrations: readonly Migration[] = coreMigrations): MigrationReport {
   const empty = () => db.prepare("SELECT 1 FROM main.sqlite_schema LIMIT 1").get() === undefined;
   if (!db.memory && !db.inTransaction && empty()) {
-    const installed = db.transaction(() => empty() ? migrate(db) : undefined).immediate();
+    const installed = db.transaction(() => empty() ? migrate(db, migrations) : undefined).immediate();
     if (installed) return installed;
   }
-  return migrate(db);
+  return migrate(db, migrations);
 }
 
 /**

@@ -90,9 +90,11 @@ export class WindowsDirectoryAcl {
   #reply: ((status: string) => void) | undefined;
   #tail: Promise<void> = Promise.resolve();
 
-  /** Launch only the fixed verifier. No path or ACL result is prefetched. */
-  preload(): void {
-    if (!this.#child) this.#start();
+  /** Exercise the system ACL reader on the already claimed Core directory.
+   * A refusal aborts preparation. A success never authorizes a later open. */
+  async preload(directory: string): Promise<void> {
+    const status = await this.#inspect([directory]).catch(() => "helper");
+    if (status !== "ok") throw unsafe(status);
   }
 
   verify(files: readonly string[]): Promise<void> {

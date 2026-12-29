@@ -1,6 +1,6 @@
 import { timeSortableId } from "@mermaide/engine";
 import { UsageRow, type UsageGroup, type UsageQuery } from "@mermaide/protocol";
-import { guarded, migrate, openDatabase, type Db } from "@mermaide/storage";
+import { guarded, initializeEmptyDatabase, migrate, openDatabase, type Db } from "@mermaide/storage";
 import { z } from "zod";
 import { LINE_ITEM_KINDS, splitCacheWrites, type CostBreakdown, type LineItemKind, type TokenCounts } from "./cost.ts";
 import type { CacheCall } from "./cache-health.ts";
@@ -178,7 +178,8 @@ const orderFor = (group: UsageGroup) => (group === "day" ? "key ASC" : "cost_usd
 export function openTelemetryStore(path: string, options: { readonly clock?: () => number } = {}): TelemetryStore {
   const db = openDatabase(path);
   try {
-    migrate(db, telemetryMigrations);
+    if (process.platform === "win32") initializeEmptyDatabase(db, telemetryMigrations);
+    else migrate(db, telemetryMigrations);
   } catch (error) {
     db.close();
     throw error;

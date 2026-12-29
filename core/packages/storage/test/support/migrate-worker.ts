@@ -1,6 +1,6 @@
 // Run by storage.test.ts in several processes at once: migrate the database at argv[2] with a
 // migration slow enough that the processes overlap.
-import { migrate, openDatabase, type Migration } from "../../src/index.ts";
+import { initializeEmptyDatabase, migrate, openDatabase, type Migration } from "../../src/index.ts";
 
 const path = process.argv[2];
 if (!path) throw new Error("usage: migrate-worker.ts <database>");
@@ -16,5 +16,6 @@ const migrations: Migration[] = [
   { version: 3, name: "three", sql: "CREATE TABLE three (x TEXT) STRICT;" },
 ];
 const db = openDatabase(path);
-migrate(db, migrations);
+if (process.argv[3] === "install") initializeEmptyDatabase(db, migrations);
+else migrate(db, migrations);
 db.close();
