@@ -1,3 +1,4 @@
+import { windowsStartupAclTiming } from "../../storage/src/windows-privacy.ts";
 import { MarketplaceService } from "./marketplace/service.ts";
 import { MarketplaceActivation } from "./marketplace/activation.ts";
 import { MarketplaceGallery } from "./marketplace/gallery.ts";
@@ -157,6 +158,14 @@ export { defaultConfigDir, defaultDataDir };
  */
 export async function serve(options: ServeOptions): Promise<{ ok: true; core: RunningCore } | { ok: false; error: ServeError }> {
   const calledAtMs = Date.now();
+  const timing = windowsStartupAclTiming();
+  let last = timing ? performance.now() : 0;
+  const phase = (name: string) => {
+    if (!timing) return;
+    const now = performance.now();
+    timing.phasesMs[name] = Math.round(now - last);
+    last = now;
+  };
   if (!TOKEN_PATTERN.test(options.token)) {
     if (typeof options.workspace !== "string") options.workspace.lock.release();
     return { ok: false, error: { kind: "bad_token", message: "The Core token must be at least 43 base64url characters (256 bits)" } };
@@ -283,10 +292,12 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     egress = new Egress({ auditLog: join(options.dataDir, "audit", "egress.jsonl"), ...networkFromEnv(process.env), ...persistedNetwork });
     if (egress.localOnly) options.logger.info("local-only mode: only loopback and allowlisted hosts are reachable");
     db = openDatabase(workspaceDbPath(options.dataDir, hash));
+    phase("database");
     audit = new ActionAuditRuntime(new ActionAuditLog({directory:join(realpathSync(options.dataDir),"audit"),readonly:!!options.diagnosticsOnly}),hash);
     if (!options.diagnosticsOnly) { try { audit.require({kind:"core.started",phase:"intent",status:"preparing"}); } catch { options.logger.error("Audit evidence is unavailable; new work is blocked. Open Doctor to inspect it."); } }
     // Pending migrations run after a backup (`core.db.bak-<version>`, R52.2). A core.db from a
     // newer Mermaide is refused: this Core doesn't start on it rather than guess at its tables.
+    phase("audit");
     let report: ReturnType<typeof migrate>;
     try {
       report = migrate(db);
@@ -297,6 +308,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     options.logger.info({ applied: report.applied, schemaVersion: report.current, backup: report.backup, workspace }, "database ready");
 
     // The OS keychain, unless MERMAIDE_KEYCHAIN=memory (tests) picks a per-process store, which is logged.
+    phase("migrations");
     const keychain = new Keychain({ warn: (message) => options.logger.warn(message) });
     let workspaceRouting: () => unknown = () => undefined;
     catalog = new CatalogService({
@@ -469,6 +481,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     // The OS sandbox (R10.4). The shell tool (and language servers that ask for it) start
     // through `sandbox.wrap(target, profileFromFloors(permissions.floors), …)`, as do command
     // hooks (4.5); 4.7's MCP servers will too.
+    phase("catalogAndCheckpoints");
     const sandbox = await Sandbox.detect({ egress });
     const sandboxStatus = sandbox.status();
     if (sandboxStatus.available) options.logger.info({ layers: sandboxStatus.layers, landlock: sandboxStatus.landlock, summary: describeLayers(sandboxStatus) }, "sandbox available");
@@ -810,6 +823,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     // The workspace lock proves the previous invocation owner is gone. Never resurrect its temporary grants or budget.
     if (!options.diagnosticsOnly) for (const job of jobs.recoverable("spec")) if ((job.payload as {recoverable?:boolean}).recoverable === false) jobs.block(job.id,Date.now());
     const turnStore = createTurnStore(db);
+    phase("configuration");
     const externalRuntime = new ExternalRuntime({ workspace, directory: join(options.dataDir, "external-agents"), dataDir: options.dataDir, network, sandbox, exclusion, policy: permissions, profile: sandboxProfile, engine: () => engine, journal: turnStore, ...( "snapshot" in checkpoints ? { snapshot: checkpoints.snapshot } : {}), tools: tools.tools, edits: tools.edits, todo: todoTool({ store: createTodoStore(db), events: { emit: event => engine!.events.emit(event) }, clock: Date.now }), redact: text => redactor.redact(text).text,
       usage: (request, report) => {
         const at = new Date(), call = externalUsageCall(request, report, { workspaceHash: hash, at, attribution: usageAttribution(request.sessionId) });
@@ -1058,6 +1072,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     });
     const verifier = new Verifier({ workspace, project, policy: permissions, run: (input) => hookRunner.run(input), redact: (text) => redactor.redact(text).text, approve });
     const specReadAccess = policyReadAccess({ policy: permissions, exclusion });
+    phase("engine");
     const boardSource = createBoardSource({ workspace, readAllowed: file => specReadAccess(file).allowed,
       approvedTasks: sha => boardText(join(options.dataDir, "specs", hash, "approved", sha), false).catch(() => null),
     });
@@ -1075,6 +1090,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
         },
       });
     } catch { options.logger.warn("Task worktree storage is unavailable; existing task resources were retained."); }
+    phase("worktrees");
     if (worktrees) {
       try {
         const manager = worktrees;
@@ -1269,6 +1285,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
         };
       },
     } });
+    phase("boardAndTools");
     app = createServer({
       ...(options.diagnosticsOnly ? { diagnosticsOnly: true } : {}),
       doctor,
@@ -1424,6 +1441,7 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
       if (event.type === SPEC_EVENT && typeof event.data === "object" && event.data !== null && "reason" in event.data && event.data.reason === "created") void configService.compile().catch((error: unknown) => options.logger.warn({ err: error }, "the config didn't compile after a spec was created"));
     });
     const port = await listenLoopback(app, options.port);
+    phase("server");
     listening = port;
     const companionEngine = engine, companionEgress = egress;
     const baseUrl = `http://127.0.0.1:${port}`;
@@ -1449,12 +1467,14 @@ export async function serve(options: ServeOptions): Promise<{ ok: true; core: Ru
     const handshake: Handshake = { port, version: options.version, protocol: PROTOCOL_VERSION, pid: process.pid };
     const run = { ...handshake, ...(options.daemon ? { owner: "daemon" as const } : {}), workspace, workspaceHash: hash, tokenSha256: sha256Hex(options.token), startedAt };
     attachBroker = await startAttachBroker({ dataDir: options.dataDir, run, token: options.token, signal: closing.signal });
+    phase("attachment");
     if (process.platform !== "win32" && !options.diagnosticsOnly) gitHookBroker = await startGitHookBroker({ dataDir: options.dataDir, run, hook: (input, signal) => { if (input.sessionId && !engine!.getSession(input.sessionId).ok) throw Error("Git hook session is unavailable."); return hooks.gitHook(input, AbortSignal.any([closing.signal,signal,AbortSignal.timeout(90000)])); }, signal: closing.signal });
     writeRunFile(runFile, run);
     wroteRunFile = true;
     if (!options.diagnosticsOnly) audit!.observe({type:"core.started",data:{}});
     // Ready: the caller writes the handshake next (R41.3 measures process start to handshake).
     dogfood?.recordStartup(Date.now() - (options.processStartMs ?? calledAtMs));
+    phase("ready");
     dogfood?.startIdleSampler(sampleIntervalMs(process.env));
 
     if (!options.diagnosticsOnly) catalog.start();

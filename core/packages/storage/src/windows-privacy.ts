@@ -30,7 +30,7 @@ export function windowsPrivacyBindingPath(): string {
 let loaded: NativePrivacy | undefined;
 // Optional test-only startup diagnostics. Each operation still reads the actual ACL.
 const startupTiming = process.platform === "win32" && process.env.MERMAIDE_TEST === "1" && process.env.MERMAIDE_STARTUP_ACL_TRACE === "1"
-  ? { verifiedPaths: 0, verificationMs: 0, createdDirectories: 0, creationMs: 0 } : undefined;
+  ? { verifiedPaths: 0, verificationMs: 0, createdDirectories: 0, creationMs: 0, phasesMs: {} as Record<string, number> } : undefined;
 export function windowsStartupAclTiming() { return startupTiming; }
 
 /** Native output is built from reviewed source, or loaded from the bundled Core layout.
