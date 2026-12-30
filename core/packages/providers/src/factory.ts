@@ -1,10 +1,4 @@
 import { createHash } from "node:crypto";
-import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createAzure } from "@ai-sdk/azure";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import type { Catalog, CatalogModel, ProviderInfo } from "@mermaide/catalog";
 import type { Egress } from "@mermaide/egress";
@@ -91,33 +85,26 @@ export class ProviderFactory {
     if(providerId.startsWith("plugin_")&&!plugin)return err({kind:"unsupported",message:"The reviewed plugin provider is unavailable."});
     const auth = plugin ? ok({kind:"key" as const,apiKey:undefined}) : await this.#auth(providerId, provider, sdk);
     if (!auth.ok) { this.#identities.delete(modelId); return auth; }
+    // Resolve only the selected SDK. Construct the model at dispatch so each
+    // request still uses the current session's guarded egress and admission.
+    let adapter: Adapter | undefined;
+    if (!plugin) {
+      try {
+        adapter = await loadAdapter(sdk, auth.value, providerId, upstreamId, provider, this.#options.hostRules ?? HOST_RULES);
+      } catch {
+        this.#identities.delete(modelId);
+        return err({ kind: "not_configured", message: "The provider adapter could not be loaded." });
+      }
+    }
     const pluginIdentity=this.#options.plugins?.identity?.(providerId);
     const providerIdentity = accountHash({ providerId, provider, auth: auth.value,...(pluginIdentity?{pluginIdentity}:{}) });
     const identity = { providerIdentity, modelIdentity: accountHash({ providerIdentity, modelId, model }) };
     this.#identities.set(modelId, { configuration: accountHash({ provider, model,...(pluginIdentity?{pluginIdentity}:{}) }), value: identity });
     const egress = this.#options.egress;
     const build = ({ sessionId, request, signal }: { readonly sessionId: string; readonly request:ModelRequest; readonly signal:AbortSignal }): LanguageModelV4 => {
-      if(plugin)return this.#options.plugins!.model(providerId,upstreamId,request,signal);
-      const fetch = egressFetch(egress, `model:${providerId}`, sessionId);
-      const credential = auth.value;
-      switch (credential.kind) {
-        case "bedrock": {
-          const bedrock = credential.auth;
-          // Explicit values only (an empty apiKey turns off the SDK's AWS_BEARER_TOKEN_BEDROCK
-          // fallback), so the SDK never reads the Core's own AWS environment.
-          const settings = bedrock.kind === "api_key" ? { apiKey: bedrock.apiKey } : { apiKey: "", accessKeyId: bedrock.accessKeyId, secretAccessKey: bedrock.secretAccessKey, ...(bedrock.sessionToken ? { sessionToken: bedrock.sessionToken } : {}) };
-          return createAmazonBedrock({ region: bedrock.region, baseURL: bedrockBaseUrl(bedrock, provider.api), ...settings, fetch })(upstreamId);
-        }
-        case "azure":
-          // The model id is the Azure deployment name.
-          return createAzure({ baseURL: credential.baseURL, apiKey: credential.apiKey, fetch }).responses(upstreamId);
-        case "key":
-          return keyedModel({ sdk, providerId, upstreamId, provider, apiKey: credential.apiKey, fetch, hostRules: this.#options.hostRules ?? HOST_RULES });
-        default: {
-          const _exhaustive: never = credential;
-          return _exhaustive;
-        }
-      }
+      if (plugin) return this.#options.plugins!.model(providerId, upstreamId, request, signal);
+      if (!adapter) throw new Error("The provider adapter is unavailable.");
+      return adapter(egressFetch(egress, `model:${providerId}`, sessionId));
     };
     const cache = this.#cachePolicy(sdk, providerId, upstreamId);
     return ok(
@@ -237,17 +224,36 @@ export function usesToolShim(model: CatalogModel): boolean {
   return model.capabilities?.toolShim ?? model.capabilities?.tools === false;
 }
 
-/** Providers that authenticate with one API key (or none, for local servers). */
-function keyedModel({ sdk, providerId, upstreamId, provider, apiKey, fetch, hostRules }: { readonly sdk: ProviderSdk; readonly providerId: string; readonly upstreamId: string; readonly provider: ProviderInfo; readonly apiKey: string | undefined; readonly fetch: typeof globalThis.fetch; readonly hostRules: readonly HostRule[] }): LanguageModelV4 {
+type Adapter = (fetch: typeof globalThis.fetch) => LanguageModelV4;
+
+async function loadAdapter(sdk: ProviderSdk, credential: Auth, providerId: string, upstreamId: string, provider: ProviderInfo, hostRules: readonly HostRule[]): Promise<Adapter> {
+  if (credential.kind === "bedrock") {
+    const { createAmazonBedrock } = await import("@ai-sdk/amazon-bedrock");
+    const bedrock = credential.auth;
+    // Explicit values only. An empty apiKey disables the SDK's ambient AWS token fallback.
+    const settings = bedrock.kind === "api_key" ? { apiKey: bedrock.apiKey } : { apiKey: "", accessKeyId: bedrock.accessKeyId, secretAccessKey: bedrock.secretAccessKey, ...(bedrock.sessionToken ? { sessionToken: bedrock.sessionToken } : {}) };
+    return fetch => createAmazonBedrock({ region: bedrock.region, baseURL: bedrockBaseUrl(bedrock, provider.api), ...settings, fetch })(upstreamId);
+  }
+  if (credential.kind === "azure") {
+    const { createAzure } = await import("@ai-sdk/azure");
+    return fetch => createAzure({ baseURL: credential.baseURL, apiKey: credential.apiKey, fetch }).responses(upstreamId);
+  }
+  const { apiKey } = credential;
   const key = apiKey ? { apiKey } : {};
   const api = provider.api ? { baseURL: provider.api } : {};
   switch (sdk) {
-    case "anthropic":
-      return createAnthropic({ ...key, ...api, fetch })(upstreamId);
-    case "openai":
-      return createOpenAI({ ...key, ...api, fetch }).responses(upstreamId);
-    case "google":
-      return createGoogleGenerativeAI({ ...key, ...api, fetch })(upstreamId);
+    case "anthropic": {
+      const { createAnthropic } = await import("@ai-sdk/anthropic");
+      return fetch => createAnthropic({ ...key, ...api, fetch })(upstreamId);
+    }
+    case "openai": {
+      const { createOpenAI } = await import("@ai-sdk/openai");
+      return fetch => createOpenAI({ ...key, ...api, fetch }).responses(upstreamId);
+    }
+    case "google": {
+      const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
+      return fetch => createGoogleGenerativeAI({ ...key, ...api, fetch })(upstreamId);
+    }
     case "openai-compatible":
     case "openrouter":
     case "ollama":
@@ -255,10 +261,13 @@ function keyedModel({ sdk, providerId, upstreamId, provider, apiKey, fetch, host
     case "deepseek":
     case "xai":
     case "mistral": {
-      const baseURL = provider.api ?? DEFAULT_BASE_URLS[sdk] ?? DEFAULT_BASE_URLS[providerId];
-      if (!baseURL) throw new Error(`${providerId} has no API base URL in the catalog`);
-      // Per-host strip lists (host-rules.ts) run on the finished Chat Completions body.
-      return createOpenAICompatible({ name: providerId, baseURL, ...key, includeUsage: true, fetch, transformRequestBody: (body) => applyHostRules(body, baseURL, hostRules) }).chatModel(upstreamId);
+      const { createOpenAICompatible } = await import("@ai-sdk/openai-compatible");
+      return fetch => {
+        const baseURL = provider.api ?? DEFAULT_BASE_URLS[sdk] ?? DEFAULT_BASE_URLS[providerId];
+        if (!baseURL) throw new Error(`${providerId} has no API base URL in the catalog`);
+        // Per-host strip lists run on the finished Chat Completions body.
+        return createOpenAICompatible({ name: providerId, baseURL, ...key, includeUsage: true, fetch, transformRequestBody: (body) => applyHostRules(body, baseURL, hostRules) }).chatModel(upstreamId);
+      };
     }
     case "amazon-bedrock":
     case "azure":
