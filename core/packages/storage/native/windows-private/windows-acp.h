@@ -325,10 +325,26 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   UINT count = GetSystemWindowsDirectoryW(windows, MAX_PATH);
   if (!count || count >= MAX_PATH) return refused(diagnostic, "ACP system root");
   // CreateProcessW resolves the registered profile using the *caller's*
-  // LOCALAPPDATA. The guardian has a scrubbed environment. Resolve its folder
-  // from the token, and never copy that environment into the offline child.
+  // LOCALAPPDATA. A scrubbed guardian has no USERPROFILE for expanding shell
+  // folders. Resolve it from our verified token, never the caller's environment.
+  // The child receives only the separate explicit environment below.
+  HANDLE rawToken = nullptr;
+  if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &rawToken))
+    return refused(diagnostic, "ACP guardian token", GetLastError());
+  Handle token(rawToken);
+  DWORD length = 0;
+  GetUserProfileDirectoryW(token.value, nullptr, &length);
+  if (!length || length > 32768) return refused(diagnostic, "ACP guardian profile size");
+  std::vector<wchar_t> profile(length);
+  if (!GetUserProfileDirectoryW(token.value, profile.data(), &length) || !localPath(profile.data()) ||
+      !SetEnvironmentVariableW(L"USERPROFILE", profile.data()))
+    return refused(diagnostic, "ACP guardian profile", GetLastError());
+  HANDLE rawUser = nullptr;
+  if (!DuplicateToken(token.value, SecurityImpersonation, &rawUser))
+    return refused(diagnostic, "ACP guardian user", GetLastError());
+  Handle user(rawUser);
   PWSTR local = nullptr;
-  HRESULT folder = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local);
+  HRESULT folder = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, user.value, &local);
   if (FAILED(folder)) {
     CoTaskMemFree(local);
     return refused(diagnostic, "ACP guardian folder", static_cast<DWORD>(folder));

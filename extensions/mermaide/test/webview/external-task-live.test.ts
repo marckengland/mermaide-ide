@@ -40,7 +40,7 @@ it('runs an external task through the real Core, review and verifier with attrib
     if (windows) {
       const history = await core.bridge.call('exportSession', { params: { id: session }, query: { format: 'json' } });
       if (history.ok) {
-        const stage = z.object({ content: z.string() }).parse(history.value).content.match(/ACP guardian (?:owner handle|owner mismatch|identity|parent identity|folder|environment)(?: \(Windows error \d{1,10}\))?/);
+        const stage = z.object({ content: z.string() }).parse(history.value).content.match(/ACP guardian (?:owner handle|owner mismatch|identity|parent identity|token|profile size|profile|user|folder|environment)(?: \(Windows error \d{1,10}\))?/);
         if (stage) console.error(stage[0]);
       }
     }
