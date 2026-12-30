@@ -266,8 +266,10 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   if (name.empty()) return refused(diagnostic, "Invalid ACP staging root");
   Identity self, parent;
   Handle owner(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, ownerPid));
-  if (!owner || !identity(GetCurrentProcess(), self) || !identity(owner.value, parent) || !sameIdentity(self, parent))
-    return refused(diagnostic, "ACP guardian owner");
+  if (!owner) return refused(diagnostic, "ACP guardian owner handle", GetLastError());
+  if (!identity(GetCurrentProcess(), self)) return refused(diagnostic, "ACP guardian identity");
+  if (!identity(owner.value, parent)) return refused(diagnostic, "ACP guardian parent identity");
+  if (!sameIdentity(self, parent)) return refused(diagnostic, "ACP guardian owner mismatch");
   // Core refuses pre-existing profiles. No shared SID, loopback exception or capabilities.
   PackageSid package;
   if (FAILED(DeriveAppContainerSidFromAppContainerName(name.c_str(), &package.value)))
@@ -327,7 +329,11 @@ bool offlineAcp(const std::wstring& root, DWORD ownerPid, std::string* diagnosti
   // from the token, and never copy that environment into the offline child.
   PWSTR local = nullptr;
   HRESULT folder = SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr, &local);
-  const bool ready = SUCCEEDED(folder) && local && *local && SetEnvironmentVariableW(L"LOCALAPPDATA", local);
+  if (FAILED(folder)) {
+    CoTaskMemFree(local);
+    return refused(diagnostic, "ACP guardian folder", static_cast<DWORD>(folder));
+  }
+  const bool ready = local && *local && SetEnvironmentVariableW(L"LOCALAPPDATA", local);
   CoTaskMemFree(local);
   if (!ready || !SetEnvironmentVariableW(L"TEMP", work.c_str()) || !SetEnvironmentVariableW(L"TMP", work.c_str()))
     return refused(diagnostic, "ACP guardian environment", GetLastError());

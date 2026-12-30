@@ -8,6 +8,8 @@ import { verifyWindowsPrivatePath } from '../../core/packages/storage/src/window
 async function loginFailureStage(call, session) {
   try {
     const { content } = await call('exportSession', { params: { id: session }, query: { format: 'json' } });
+    const guardian = content.match(/ACP guardian (?:owner handle|owner mismatch|identity|parent identity|folder|environment)(?: \(Windows error \d{1,10}\))?/);
+    if (guardian) return guardian[0];
     const known = [
       'ACP canonical path', 'ACP guardian', 'ACP process exit', 'ACP process', 'ACP launch', 'ACP token', 'ACP stdio',
       'ACP private', 'ACP desktop', 'ACP profile', 'ACP job', 'Windows storage requires', 'offline Windows ACP',

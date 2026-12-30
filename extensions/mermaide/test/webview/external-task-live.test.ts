@@ -34,7 +34,18 @@ it('runs an external task through the real Core, review and verifier with attrib
   await expect.poll(async () => (await pending())?.summary, { timeout: 20_000 }).toContain('subscription');
   expect(core.bodies).toHaveLength(0);
   expect((await core.bridge.call('answerAttention', { params: { id: (await pending())!.id }, body: { optionId: 'continue' } })).ok).toBe(true);
-  await expect.poll(async () => (await pending())?.kind, { timeout: 20_000 }).toBe('review');
+  try {
+    await expect.poll(async () => (await pending())?.kind, { timeout: 20_000 }).toBe('review');
+  } catch (error) {
+    if (windows) {
+      const history = await core.bridge.call('exportSession', { params: { id: session }, query: { format: 'json' } });
+      if (history.ok) {
+        const stage = z.object({ content: z.string() }).parse(history.value).content.match(/ACP guardian (?:owner handle|owner mismatch|identity|parent identity|folder|environment)(?: \(Windows error \d{1,10}\))?/);
+        if (stage) console.error(stage[0]);
+      }
+    }
+    throw error;
+  }
   expect(readFileSync(join(core.workspace, '.mermaide/specs/demo/tasks.md'), 'utf8')).not.toContain('- [x] 1.');
   expect((await core.bridge.call('answerAttention', { params: { id: (await pending())!.id }, body: { optionId: 'approve' } })).ok).toBe(true);
   await expect.poll(async () => (await state()).mode, { timeout: 30_000 }).toBeNull();
